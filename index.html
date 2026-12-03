@@ -107,6 +107,38 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .push-controls{margin:8px 0}
 @media(max-width:390px){.mobile-nav{gap:5px;padding-inline:8px}.mobile-nav button{font-size:.85rem;padding-inline:3px}}
 
+
+:root{--bg:#100d1b;--card:#211832;--ink:#fff8ef;--muted:#d1c6e0;--line:#594671;--pink:#fbb6d8;--gold:#ffd67d;--mint:#a4f5d2}
+body{background:radial-gradient(ellipse at 100% 0%,#49234c 0%,transparent 53%),radial-gradient(ellipse at 8% 40%,#153147 0%,transparent 52%),var(--bg)}
+main{width:min(100% - 26px,580px)}
+header{margin-bottom:7px}
+.card{padding:clamp(16px,5vw,26px);border-radius:22px;background:linear-gradient(170deg,#2b1e3f,var(--card) 70%);box-shadow:0 14px 38px #0b061580}
+.hero{text-align:start;display:grid;grid-template-columns:1fr 76px;gap:4px 12px;align-items:center;margin:0 0 17px}
+.hero h1{font-size:clamp(2rem,8vw,3.2rem);margin:0;line-height:1.14}
+.hero p{grid-column:1/-1;max-width:none;margin:5px 0 0}
+.hero .brand-icon{width:76px;height:76px;border-radius:21px;grid-column:2;grid-row:1;box-shadow:0 5px 16px #130c2a}
+.hero .join-title{grid-column:1/-1}
+.primary{background:var(--gold);color:#26172a;min-height:53px}
+.alt-start{margin:10px 0 0}
+.alt-start summary,.round-tools summary,.answer-review summary{min-height:42px;padding-block:5px;color:var(--muted);font-weight:700}
+.resume-link{display:inline-block;color:var(--mint);font-weight:700;padding:9px 0}
+.room-status,.turn-banner{padding:10px 12px;border-radius:13px;margin:7px 0 13px;background:#243d42;border:1px solid #4b7c70;color:#e7fff4;font-weight:700}
+.turn-banner.waiting{background:#372b47;border-color:#67537a;color:var(--ink)}
+.room-status strong{color:var(--mint)}
+.round-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.88rem;color:var(--muted);font-weight:700}
+.round-meta .score{padding:5px 8px;background:#3c2c48;color:var(--gold);border-radius:10px}
+.round-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
+.question{font-size:clamp(1.24rem,5vw,1.6rem);line-height:1.4;margin:10px 0 14px}
+.choice-grid button{min-height:58px;text-align:start;background:#36254d;border:1px solid #73578b}
+.choice-grid button:active,.choice-grid button:focus-visible{background:#49305b;border-color:var(--pink)}
+.choice-grid .choice-index{display:inline-grid;place-items:center;border-radius:6px;background:#513c63;color:var(--gold);width:21px;height:22px;margin-inline-end:6px;font-size:.77rem}
+.answer-review,.round-tools{margin-top:10px}
+.answer-review .answers{margin:3px 0 8px}
+.hint-preview{margin-bottom:11px;background:#3d3045;border-inline-start:3px solid var(--gold);padding:9px 11px;border-radius:10px}
+#sound-status:empty{display:none}
+@media(max-width:360px){.hero{grid-template-columns:1fr 58px}.hero .brand-icon{width:58px;height:58px}.choice-grid button{padding-inline:8px}}
+
 </style>
 </head>
 <body><main>
@@ -161,6 +193,7 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
   <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
   <label for="sound-volume">مستوى الصوت <output id="sound-level" for="sound-volume"></output></label>
   <input id="sound-volume" type="range" min="0" max="100" step="5">
+  <p id="sound-status" role="status"></p>
   <div class="row"><button type="button" id="sound-mute" aria-pressed="false">اكتم الصوت</button><button type="button" id="sound-preview">جرّب الصوت</button></div>
 </div></dialog>
 
@@ -436,78 +469,72 @@ const soundDialog=document.querySelector('#sound');
 const soundVolume=document.querySelector('#sound-volume');
 const soundMute=document.querySelector('#sound-mute');
 const soundLevel=document.querySelector('#sound-level');
-let audioContext=null, audioVolume=.45, audioMuted=false, lastSound=-Infinity, soundState=null;
+__SOUND_ENGINE__
+
+let audioContext=null, audioBus=null, audioVolume=.65, audioMuted=false, soundState=null;
+let media=null, mediaURL=null, mediaReady=false;
 try{
  const saved=JSON.parse(localStorage.getItem('eshara:audio')??'null');
  if(saved&&Number.isFinite(saved.volume))audioVolume=Math.max(0,Math.min(1,saved.volume));
  if(saved&&typeof saved.muted==='boolean')audioMuted=saved.muted;
 }catch{}
-
-const toneThemes={
- puzzle:{root:220,voice:'triangle',phrase:[0,3,7,12]},
- match:{root:277,voice:'sine',phrase:[0,7,12,16]},
- quiz:{root:262,voice:'triangle',phrase:[0,4,7,11]},
- estimate:{root:196,voice:'sine',phrase:[0,5,7,12]},
- vote:{root:247,voice:'triangle',phrase:[0,4,9,12]},
- order:{root:294,voice:'triangle',phrase:[0,2,5,9]}
-};
-function soundPattern(event,s){
- const theme=toneThemes[s?.kind]??toneThemes.puzzle;
- const question=(s?.topic??'')+(s?.prompt??s?.title??'');
- let seed=0;
- for(const letter of question)seed=(seed*31+letter.codePointAt(0))>>>0;
- const offset=[-3,-2,0,2,3,5][seed%6];
- const [low,mid,high,top]=theme.phrase;
- const options={
-   round:[[low,.09],[mid,.09],[high,.11],[top,.19]],
-   win:[[mid,.08],[high,.09],[top,.11],[top+5,.23]],
-   result:[[high,.11],[mid,.09],[low,.17]],
-   miss:[[mid,.07],[low-2,.12]],
-   message:[[high,.06],[top,.12]],
-   choice:[[mid,.06],[high,.09]],
-   order:[[(s?.step??0)*2+low,.06]],
-   undo:[[mid,.055],[low,.07]],
-   sticker:[[top,.06],[mid,.06],[top+4,.09]]
- };
- const phrase=options[event];
- const root=theme.root*2**(offset/12);
- return {voice:theme.voice,notes:phrase.map(([tone,length])=>[root*2**(tone/12),length])};
-}
 function activateAudio(){
  if(audioMuted||audioVolume===0)return;
  const Context=window.AudioContext||window.webkitAudioContext;
  if(!Context)return;
  try{
-   audioContext??=new Context();
-   if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+   if(!audioContext){
+     audioContext=new Context({latencyHint:'interactive'});
+     audioBus=audioContext.createGain();
+     audioBus.gain.value=audioVolume;
+     const limiter=audioContext.createDynamicsCompressor();
+     limiter.threshold.value=-7;
+     limiter.knee.value=12;
+     limiter.ratio.value=4;
+     audioBus.connect(limiter);
+     limiter.connect(audioContext.destination);
+   }
+   if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
  }catch{}
 }
-
-function playSound(event,context=state){
- if(!audioContext||audioContext.state!=='running'||audioMuted||audioVolume===0)return;
- const now=audioContext.currentTime;
- if(now-lastSound<(event==='order'?.045:.1))return;
- lastSound=now;
- const pattern=soundPattern(event,context);
- let time=now;
- for(const [frequency,length] of pattern.notes){
-   const oscillator=audioContext.createOscillator();
-   const gain=audioContext.createGain();
-   oscillator.type=pattern.voice;
-   oscillator.frequency.value=frequency;
-   gain.gain.setValueAtTime(.0001,time);
-   gain.gain.exponentialRampToValueAtTime(.22*audioVolume,time+.012);
-   gain.gain.exponentialRampToValueAtTime(.0001,time+length);
-   oscillator.connect(gain);gain.connect(audioContext.destination);
-   oscillator.start(time);oscillator.stop(time+length+.01);
-   time+=length+.018;
+function mediaCue(samples){
+ media??=new Audio();
+ if(mediaURL)URL.revokeObjectURL(mediaURL);
+ mediaURL=URL.createObjectURL(new Blob([cueWav(samples)],{type:'audio/wav'}));
+ media.src=mediaURL;
+ media.volume=audioVolume;
+ media.muted=audioMuted;
+ return media.play().then(()=>{mediaReady=true;});
+}
+function playSound(event,context=state,gesture=false){
+ if(audioMuted||audioVolume===0)return false;
+ if(audioContext?.state==='running'){
+   const samples=renderCue(event,context,audioContext.sampleRate);
+   const buffer=audioContext.createBuffer(1,samples.length,audioContext.sampleRate);
+   buffer.getChannelData(0).set(samples);
+   const source=audioContext.createBufferSource();
+   source.buffer=buffer;
+   source.connect(audioBus);
+   source.onended=()=>source.disconnect();
+   source.start();
+   return true;
  }
+ if(gesture||mediaReady)return mediaCue(renderCue(event,context));
+ return false;
+}
+function localCue(event,context=state){
+ activateAudio();
+ const result=playSound(event,context,true);
+ if(result instanceof Promise)result.catch(()=>{});
 }
 function updateAudioControls(){
  soundVolume.value=Math.round(audioVolume*100);
  soundLevel.value=digit(Math.round(audioVolume*100))+'٪';
  soundMute.textContent=audioMuted?'شغّل الصوت':'اكتم الصوت';
  soundMute.setAttribute('aria-pressed',String(audioMuted));
+ document.querySelector('#soundButton').textContent=audioMuted||audioVolume===0?'الصوت مقفول':'الصوت';
+ if(audioBus)audioBus.gain.value=audioMuted?0:audioVolume;
+ if(media){media.muted=audioMuted;media.volume=audioVolume;}
 }
 function saveAudio(){
  try{localStorage.setItem('eshara:audio',JSON.stringify({volume:audioVolume,muted:audioMuted}));}catch{}
@@ -519,24 +546,31 @@ function soundFor(s){
  const previous=soundState;
  soundState={round:s.round,phase:s.phase,latest,tries:s.guesses.length};
  if(!previous)return;
- if(s.phase==='reveal'&&previous.phase!=='reveal')playSound(s.earned?'win':'result');
- else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))playSound('round');
- else if(s.phase==='end'&&previous.phase!=='end')playSound('win');
- else if(s.kind==='puzzle'&&s.phase==='play'&&s.guesses.length>previous.tries)playSound('miss');
- else if(latest>previous.latest)playSound('message');
+ if(s.phase==='reveal'&&previous.phase!=='reveal')localTransition(s.earned?'win':'result',s);
+ else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))localTransition('round',s);
+ else if(s.phase==='end'&&previous.phase!=='end')localTransition('win',s);
+ else if(s.kind==='puzzle'&&s.phase==='play'&&s.guesses.length>previous.tries)localTransition('miss',s);
+ else if(latest>previous.latest)localTransition('message',s);
 }
-document.addEventListener('pointerdown',activateAudio,{passive:true});
+function localTransition(event,s){
+ if(document.hidden)return;
+ const result=playSound(event,s);
+ if(result instanceof Promise)result.catch(()=>{});
+}
+document.addEventListener('click',activateAudio,{capture:true});
 document.addEventListener('keydown',activateAudio);
 soundVolume.oninput=()=>{audioVolume=Number(soundVolume.value)/100;saveAudio();};
-soundMute.onclick=()=>{audioMuted=!audioMuted;saveAudio();};
+soundMute.onclick=()=>{audioMuted=!audioMuted;saveAudio();if(!audioMuted)localCue('ready');};
 document.querySelector('#sound-preview').onclick=async()=>{
+ const label=document.querySelector('#sound-status');
+ if(audioMuted||audioVolume===0){label.textContent='شغّل الصوت وارفع المستوى قبل التجربة.';return;}
  activateAudio();
- if(audioContext?.state==='suspended'&&!audioMuted&&audioVolume>0){
-   try{await audioContext.resume();}catch{}
- }
- const kinds=Object.keys(toneThemes);
- const kind=state?.kind??kinds[Math.floor(Math.random()*kinds.length)];
- playSound('round',{kind,prompt:'صوت تجريبي '+Math.floor(Math.random()*1000)});
+ try{
+   const result=playSound('win',state,true);
+   if(result instanceof Promise)await result;
+   if(!result)throw Error();
+   label.textContent='نغمة النجاح اتشغّلت.';
+ }catch{label.textContent='المتصفح ما سمحش بالصوت. جرّب تاني من الصفحة المفتوحة.';}
 };
 updateAudioControls();
 
@@ -556,32 +590,35 @@ async function api(action,extra={}){
 function draw(){
  const s=state;
  let markup;
- if(!s){
-   markup='<div class="hero"><div class="art"><img src="/icons/192.png" width="85" height="85" alt=""></div><h1>إشارة بين اتنين</h1><p>ألغاز وألعاب جماعية بالمصري.<br> العبوا من ٢ إلى ١٢ في أوضة خاصة.</p></div>'+
-   '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
+ if(!s&&key){
+   markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
+ }else if(!s){
+   markup=invite?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>اكتب الاسم ورمز الدعوة اللي وصل لك.</p></div>':'<div class="hero"><h1>إشارة<br>بين اتنين</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
+   markup+=
+   '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required>'+
    (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
-   (!invite?'<fieldset class="round-pick"><legend>اختار الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6"><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12" checked><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button>':'')+
-   '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
-   (invite?'<p><a href="/" class="button">الرئيسية</a></p>':/^[a-f0-9]{16}$/.test(lastRoom)?'<p><a href="/?room='+lastRoom+'" class="button">ارجع لآخر أوضة</a></p>':'<small>شارك الدعوة مع اللي هيلعبوا معاك.</small>');
+   '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button>'+
+   (!invite?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
+   (!invite&&/^[a-f0-9]{16}$/.test(lastRoom)?'<a href="/?room='+lastRoom+'" class="resume-link">ارجع لآخر أوضة</a>':'');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length?'كل المواضيع':s.topics.map(id=>topicLabels[id]).join('، '))+'</span></div>':'')+
-   (s.i===0 && s.inviteCode?'<p>شارك الرابط ورمز الدخول مع اللي هيلعبوا.</p><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div><button data-action="copy-invite">انسخ الدعوة والرمز مع بعض</button></div>':'')+
-   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'')+
-   (s.i===0?'<button class="primary spaced" data-action="start" '+(s.names.length<2?'disabled':'')+'>ابدأ اللعب</button>':'<p>إنت دخلت الأوضة. '+safe(s.names[0])+' يبدأ اللعب من عنده، وهتفتح الجولة هنا تلقائيًا.</p>')+
-   (s.names.length<2?'<p>لازم يدخل لاعب تاني على الأقل.</p>':'');
+   (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<p class="room-status">دخلت الأوضة. مستنيين '+safe(s.names[0])+' يبدأ.</p>')+
+   (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
+   (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك الدعوة</button><details class="round-tools"><summary>الرابط ورمز الدخول</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
+   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'');
  }else if(s.phase==='end'){
    markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+ready('again',s.i===0?'ابدأ لعبة جديدة':'اطلب لعبة جديدة',s);
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
-   markup='<div class="row tag"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span>'+digit(s.score)+' نقطة</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><small>'+s.names.map(safe).join('، ')+'</small>';
+   markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress>';
 
-   if(s.topic)markup+='<div class="topic-chips"><span class="topic-chip">'+safe(topicLabels[s.topic])+'</span></div>';
+   if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(topicLabels[s.topic])+'</span></div>';
    if(s.kind!=='puzzle'){
      const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
-     markup+='<h2 class="mode-label">'+title+'</h2><p class="question">'+safe(s.prompt)+'</p>';
+     markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
      if(reveal){
        if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
        if(s.kind==='estimate') markup+='<p class="clue">الرقم الصح <strong>'+digit(s.target)+'</strong>. '+safe(s.explanation)+'</p>';
@@ -594,7 +631,7 @@ function draw(){
          const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&Math.abs(value-s.target)===closest);
          return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
        });
-       markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><ul class="answers">'+answers.join('')+'</ul>';
+       markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><details class="answer-review"><summary>'+ (s.kind==='vote'?'شوف الأصوات':'شوف إجابات اللاعبين')+'</summary><ul class="answers">'+answers.join('')+'</ul></details>';
      }else{
        const rules={
          match:'اختار في سرّك. لو تلتين المجموعة اختاروا نفس الإجابة، تاخدوا نقطتين.',
@@ -605,7 +642,7 @@ function draw(){
        };
        markup+='<p>'+rules[s.kind]+'</p><p class="tag" id="response-count" aria-live="polite"></p>';
        if(s.selected!==null){
-         markup+='<p class="clue">إجابتك اتسجلت: '+answerLabel(s,s.selected)+'.</p>';
+         markup+='<p class="turn-banner waiting">إجابتك اتسجلت. مستنيين الباقي.</p><p>اختيارك: '+answerLabel(s,s.selected)+'.</p>';
        }else if(s.kind==='estimate'){
          markup+='<form id="estimate"><label for="guess">تخمينك</label><input id="guess" name="guess" dir="ltr" inputmode="numeric" maxlength="7" required><button class="primary">ثبّت الرقم</button></form>';
        }else if(s.kind==='order') markup+=orderControls(s);
@@ -614,11 +651,15 @@ function draw(){
    }else{
      markup+='<span class="mode-label">الإشارة</span><h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
-     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. '+safe(s.names[s.solver])+' معاه الاختيارات.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
-     else markup+='<p>إنت معاك الاختيارات. افتح الشات عشان تشوف التلميح اللي هيبعتهولك الفريق.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
+     else if(s.role==='guide') markup+='<p class="turn-banner">دورك تبعت التلميح لـ '+safe(s.names[s.solver])+'.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
+     else{
+       const hint=s.chat.findLast(entry=>entry.kind==='hint'&&entry.round===s.round);
+       markup+='<p class="turn-banner">دورك تختار الإجابة</p>'+
+         (hint?'<div class="hint-preview"><small>تلميح من '+safe(s.names[hint.i])+'</small><br>'+safe(hint.message)+'</div>':'<p>التلميح هيظهر هنا لما الفريق يبعته. عندك '+digit(2-s.guesses.length)+' محاولة.</p>')+options(s);
+     }
    }
    if(reveal) markup+=ready('next',s.round===s.total-1?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
-   if(s.i===0) markup+='<button class="host-control" data-action="'+(reveal?'advance':'close')+'">'+(reveal?'كمّل كصاحب الأوضة':'اقفل الجولة واعرض النتيجة')+'</button>';
+   if(s.i===0) markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':'close')+'">'+(reveal?'كمّل من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;}
  const count=document.querySelector('#response-count');
@@ -700,11 +741,14 @@ function ready(action,label,s){
  return '<button class="primary spaced" data-action="'+action+'" '+(s.ready[s.i]?'disabled':'')+'>'+(s.ready[s.i]?'مستنيين باقي اللاعبين…':label)+'</button>';
 }
 function options(s){
- return '<div class="grid">'+s.options.map((opt,i)=>'<button data-choice="'+i+'" '+(s.guesses.includes(i)?'disabled':'')+'>'+safe(opt)+(s.guesses.includes(i)?' ✗':'')+'</button>').join('')+'</div>';
+ return '<div class="grid choice-grid">'+s.options.map((opt,i)=>'<button data-choice="'+i+'" '+(s.guesses.includes(i)?'disabled':'')+'><span class="choice-index" aria-hidden="true">'+digit(i+1)+'</span>'+safe(opt)+(s.guesses.includes(i)?' ✗':'')+'</button>').join('')+'</div>';
 }
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
+ if(action==='choose'||action==='hint')localCue('choice');
+ if(action==='sticker'||action==='photo')localCue('sticker');
+ if(['create','join','next','again','say'].includes(action))localCue('ready');
  if(polling) await polling;
  try{
    const result=await api(action,extra);
@@ -718,8 +762,6 @@ async function run(action,extra={}){
    remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
    draw();
-   if(action==='choose'||action==='hint')playSound('choice');
-   if(action==='sticker'||action==='photo')playSound('sticker');
    showError();return true;
  }catch(error){
    showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
@@ -784,19 +826,24 @@ screen.addEventListener('click',async e=>{
    const link=document.querySelector('#link');
    const code=document.querySelector('#invite-code');
    try{
-     await navigator.clipboard.writeText('تعالى نلعب إشارة بين اتنين!\\n'+link.value+'\\nرمز الدخول: '+code.value);
+     const text='تعالى نلعب إشارة بين اتنين!\nرمز الدخول: '+code.value;
+     if(navigator.share){
+       await navigator.share({title:'إشارة بين اتنين',text,url:link.value});
+       return;
+     }
+     await navigator.clipboard.writeText(text+'\n'+link.value);
      showError('الدعوة والرمز اتنسخوا. ابعتهم للي عايز تعزمه.');
-   }catch{showError('استخدم زر «انسخ الدعوة» وزر «انسخ الرمز» عشان تبعتهم.');}
+   }catch(error){if(error.name!=='AbortError')showError('افتح «الرابط ورمز الدخول» وانسخ الدعوة.');}
  }else if(b.dataset.copy){
    const field=document.getElementById(b.dataset.copy);
    const label=field.getAttribute('aria-label');
    try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
    catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
  }else if(b.dataset.order!==undefined){
-   ordering.push(Number(b.dataset.order));playSound('order',{...state,step:ordering.length});draw();
+   ordering.push(Number(b.dataset.order));localCue('order',{...state,step:ordering.length});draw();
    screen.querySelector(ordering.length===4?'[data-action="confirm-order"]':'[data-order]:not([disabled])')?.focus();
  }else if(b.dataset.action==='undo-order'){
-   const removed=ordering.pop();playSound('undo');draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
+   const removed=ordering.pop();localCue('undo');draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
  }else if(b.dataset.action==='confirm-order'){
    const choice=ordering.reduce((code,value)=>code*4+value,0);
    run('choose',{round:state.round,choice});

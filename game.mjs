@@ -401,6 +401,7 @@ function update(r,i,b) {
      const [kind,id]=cardAt(r,r.round);
      if(kind!=='puzzle') return false;
      chatEntry.message=content(kind,id)[1];
+     chatEntry.round=r.round;
    }
    r.chatId=chatEntry.id;
    r.chat=[...r.chat,chatEntry].slice(-60);

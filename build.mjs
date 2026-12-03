@@ -1,7 +1,8 @@
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {topicPacks} from './topics.mjs';
 const labels=Object.fromEntries(Object.entries(topicPacks).map(([key,pack])=>[key,pack[0]]));
-const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels));
+const sound = (await readFile('audio.mjs','utf8')).replaceAll('export function ','function ');
+const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound);
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const paths = [
