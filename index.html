@@ -157,7 +157,7 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
   <ol id="help-items">
-    <li>صاحب الأوضة يبعت الرابط ورمز الدخول للي هيلعبوا. لما يبقوا اتنين على الأقل، يضغط «ابدأ اللعب».</li>
+    <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
     <li><strong>الإشارة</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
     <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
     <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
@@ -217,6 +217,9 @@ const screen=document.querySelector('#screen'), notice=document.querySelector('#
 const connectionNotice=document.querySelector('#connection-status');
 let pollTimer, pollController=null, failures=0;
 const query=new URL(location.href).searchParams;
+const codeOnly=query.get('join')==='code';
+const embeddedCode=new URLSearchParams(location.hash.slice(1)).get('code');
+const linkCode=/^[a-f0-9]{12}$/i.test(embeddedCode??'')?embeddedCode:'';
 let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
 let ordering=[], orderingKey='';
 const chatbox=document.querySelector('#chatbox');
@@ -619,24 +622,27 @@ async function api(action,extra,cancelSignal){
 }
 function draw(){
  const s=state;
+ const joining=Boolean(invite||codeOnly);
  let markup;
  if(!s&&key){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
-   markup=invite?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>اكتب الاسم ورمز الدعوة اللي وصل لك.</p></div>':'<div class="hero"><h1>إشارة<br>بين اتنين</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
+   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك وادخل.':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>إشارة<br>بين اتنين</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
    markup+=
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required>'+
-   (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
-   '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button>'+
-   (!invite?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
-   (!invite&&/^[a-f0-9]{16}$/.test(lastRoom)?'<a href="/?room='+lastRoom+'" class="resume-link">ارجع لآخر أوضة</a>':'');
+   (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
+   '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
+   (!joining?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
+   (!joining?'<a href="/?join=code" class="resume-link">معايا كود دعوة</a>':'')+
+   (!joining&&/^[a-f0-9]{16}$/.test(lastRoom)?'<br><a href="/?room='+lastRoom+'" class="resume-link">ارجع لآخر أوضة</a>':'');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
+   link.hash=s.inviteCode?'code='+s.inviteCode:'';
    markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length?'كل المواضيع':s.topics.map(id=>topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<p class="room-status">دخلت الأوضة. مستنيين '+safe(s.names[0])+' يبدأ.</p>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
-   (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك الدعوة</button><details class="round-tools"><summary>الرابط ورمز الدخول</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
-   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'');
+   (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
+   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
    markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+ready('again',s.i===0?'ابدأ لعبة جديدة':'اطلب لعبة جديدة',s);
  }else{
@@ -697,7 +703,7 @@ function draw(){
    const label=digit(s.count)+' من '+digit(s.names.length)+' جاوبوا';
    if(count.textContent!==label) count.textContent=label;
  }
- homeLink.hidden=!invite;
+ homeLink.hidden=!joining;
  gameButton.hidden=!s;
  document.querySelector('#pushButton').hidden=!s;
  chatButton.hidden=!s?.names[1];
@@ -846,7 +852,7 @@ screen.addEventListener('submit',e=>{
    run('choose',{round:state.round,choice:Number(input)});
    return;
  }
- if(invite)run('join',{name:fields.get('name'),code:fields.get('code')});
+ if(invite||codeOnly)run('join',{name:fields.get('name'),code:linkCode||fields.get('code')});
  else run('create',{name:fields.get('name'),rounds:Number(fields.get('rounds')),topics:selectedTopics,recent});
 });
 screen.addEventListener('click',async e=>{
@@ -855,16 +861,15 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='topics'){openTopics();}
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');
-   const code=document.querySelector('#invite-code');
    try{
-     const text='تعالى نلعب إشارة بين اتنين!\nرمز الدخول: '+code.value;
+     const text='تعالى نلعب إشارة بين اتنين!';
      if(navigator.share){
        await navigator.share({title:'إشارة بين اتنين',text,url:link.value});
        return;
      }
      await navigator.clipboard.writeText(text+'\n'+link.value);
-     showError('الدعوة والرمز اتنسخوا. ابعتهم للي عايز تعزمه.');
-   }catch(error){if(error.name!=='AbortError')showError('افتح «الرابط ورمز الدخول» وانسخ الدعوة.');}
+     showError('رابط الدعوة اتنسخ. ابعته للي عايز تعزمه.');
+   }catch(error){if(error.name!=='AbortError')showError('افتح «نسخ الرابط أو كود الدعوة» وانسخ الرابط.');}
  }else if(b.dataset.copy){
    const field=document.getElementById(b.dataset.copy);
    const label=field.getAttribute('aria-label');

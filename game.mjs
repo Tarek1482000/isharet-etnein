@@ -487,6 +487,14 @@ export default {
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
+   const code=typeof b.code==='string'?b.code.toLowerCase().replace(/[\s-]/g,''):'';
+   if(b.action==='join'&&!b.id){
+     if(!/^[a-f0-9]{12}$/.test(code))return json({error:'اكتب كود الدعوة كامل.'},400);
+     const {results}=await db.prepare("SELECT id FROM rooms WHERE json_extract(data, '$.inviteCode')=? AND expires>=? LIMIT 2").bind(code,now).all();
+     if(!results.length)return json({error:'كود الدعوة مش صحيح أو الأوضة انتهت.'},404);
+     if(results.length>1)return json({error:'استخدم رابط الدعوة للدخول للأوضة.'},409);
+     b.id=results[0].id;
+   }
    if(typeof b.id!=='string'||!/^[a-f0-9]{16}$/.test(b.id)) return json({error:'رابط الدعوة مش صحيح.'},400);
    let savedImageId;
    for(let attempt=0;attempt<16;attempt++){
@@ -502,7 +510,6 @@ export default {
        if(r.names.length>=capacity) return json({error:'الأوضة مليانة. الحد الأقصى ١٢ لاعب.'},409);
        if(!name) return json({error:'اكتب اسمك الأول.'},400);
        if(!r.inviteCode) return json({error:'الدعوة قديمة. اطلب من صاحب الأوضة يفتح أوضة جديدة.'},409);
-       const code=typeof b.code==='string'?b.code.trim().toLowerCase():'';
        if(code!==r.inviteCode) return json({error:'رمز الدخول مش صحيح. اطلب الرمز من صاحب الأوضة.'},403);
        const token=hex(24);
        const seat=r.names.length;
