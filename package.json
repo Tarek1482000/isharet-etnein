@@ -1,0 +1,15 @@
+{
+  "name": "isharet-etnein",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs --standalone",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}
