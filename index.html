@@ -32,7 +32,7 @@ header{min-height:48px}
 .back,.top-home{display:inline-grid;place-items:center;min-height:44px;padding:8px 11px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px}
 .top-home{font-weight:700}
 .mobile-nav{position:fixed;inset:auto 0 0;z-index:2;display:flex;justify-content:center;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:#1c1532f5;border-top:1px solid var(--line);box-shadow:0 -8px 25px #110c24aa}
-.mobile-nav button{flex:0 1 142px;font-size:.91rem;padding:5px 9px}
+.mobile-nav button{flex:0 1 142px;min-width:0;font-size:.91rem;padding:5px 9px}
 .mobile-nav .nav-current{color:var(--gold);border-color:#a87aab}
 #unread{margin-inline-start:4px;color:var(--gold)}
 dialog{padding:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0;position:fixed;inset:auto 0 0;width:min(100%,620px);max-width:100%;max-height:min(88dvh,720px);margin:0 auto}
@@ -57,6 +57,8 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 .hint-actions .row{justify-content:flex-start}
 .hint-actions form{grid-template-columns:minmax(0,1fr) auto}
 #chat-status,#hint-feedback{margin:0}
+#sound-volume{min-height:44px;padding:0;accent-color:var(--pink)}
+#sound-level{color:var(--gold);margin-inline-start:8px}
 </style>
 </head>
 <body><main>
@@ -67,6 +69,7 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
   <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
   <button type="button" id="helpButton">الشرح</button>
+  <button type="button" id="soundButton">الصوت</button>
 </nav>
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
@@ -91,6 +94,13 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
   <div class="sticker-grid" id="stickers" hidden></div>
   <p class="error" id="chat-status" role="status"></p>
 </div></dialog>
+
+<dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
+  <label for="sound-volume">مستوى الصوت <output id="sound-level" for="sound-volume"></output></label>
+  <input id="sound-volume" type="range" min="0" max="100" step="5">
+  <div class="row"><button type="button" id="sound-mute" aria-pressed="false">اكتم الصوت</button><button type="button" id="sound-preview">جرّب الصوت</button></div>
+</div></dialog>
 </main>
 <script>
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
@@ -110,8 +120,18 @@ const stickerArt={
  spark:['✨','إشارة'],laugh:['😂','ضحك'],heart:['💜','قلب'],think:['🤔','بفكر'],
  clap:['👏','برافو'],rocket:['🚀','يلا بينا'],eyes:['👀','شايفك'],fire:['🔥','ولّعت']
 };
-let openDialog=null, readChat=0, recipientMarkup='', lastRoom='';
-try{lastRoom=localStorage.getItem('eshara:last-room')??'';}catch{}
+let openDialog=null, readChat=0, recipientMarkup='', lastRoom='', recent=[];
+try{
+ lastRoom=localStorage.getItem('eshara:last-room')??'';
+ const saved=JSON.parse(localStorage.getItem('eshara:recent')??'[]');
+ if(Array.isArray(saved))recent=saved.slice(-240);
+}catch{}
+function remember(s){
+ if(!Array.isArray(s.recent))return;
+ if(recent.length===s.recent.length&&recent.every((item,i)=>item===s.recent[i]))return;
+ recent=s.recent;
+ try{localStorage.setItem('eshara:recent',JSON.stringify(recent));}catch{}
+}
 if(history.state?.sheet) history.replaceState(null,'');
 function openSheet(dialog){
  if(openDialog===dialog)return;
@@ -130,7 +150,7 @@ function dismissSheet(){
 window.addEventListener('popstate',()=>{
  if(openDialog){openDialog.close();openDialog=null;}
 });
-for(const dialog of [help,chatbox]){
+for(const dialog of [help,chatbox,document.querySelector('#sound')]){
  dialog.querySelector('[data-close]').onclick=dismissSheet;
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
 }
@@ -140,6 +160,86 @@ if(!query.has('join')){
 }
 const safe=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const digit=n=>Number(n).toLocaleString('ar-EG');
+
+const soundDialog=document.querySelector('#sound');
+const soundVolume=document.querySelector('#sound-volume');
+const soundMute=document.querySelector('#sound-mute');
+const soundLevel=document.querySelector('#sound-level');
+let audioContext=null, audioVolume=.45, audioMuted=false, lastSound=-Infinity, soundState=null;
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:audio')??'null');
+ if(saved&&Number.isFinite(saved.volume))audioVolume=Math.max(0,Math.min(1,saved.volume));
+ if(saved&&typeof saved.muted==='boolean')audioMuted=saved.muted;
+}catch{}
+const tunes={
+ tap:[[440,.045]],
+ round:[[440,.07],[660,.11]],
+ win:[[523,.08],[659,.08],[784,.14]],
+ result:[[440,.075],[392,.13]],
+ message:[[760,.055],[950,.065]]
+};
+function activateAudio(){
+ if(audioMuted||audioVolume===0)return;
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(!Context)return;
+ try{
+   audioContext??=new Context();
+   if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+ }catch{}
+}
+function playSound(name){
+ if(!audioContext||audioContext.state!=='running'||audioMuted||audioVolume===0)return;
+ const now=audioContext.currentTime;
+ if(now-lastSound<.13)return;
+ lastSound=now;
+ let time=now;
+ for(const [frequency,length] of tunes[name]){
+   const tone=audioContext.createOscillator();
+   const gain=audioContext.createGain();
+   tone.type='sine';
+   tone.frequency.value=frequency;
+   gain.gain.setValueAtTime(.0001,time);
+   gain.gain.exponentialRampToValueAtTime(.17*audioVolume,time+.012);
+   gain.gain.exponentialRampToValueAtTime(.0001,time+length);
+   tone.connect(gain);gain.connect(audioContext.destination);
+   tone.start(time);tone.stop(time+length+.01);
+   time+=length+.012;
+ }
+}
+function updateAudioControls(){
+ soundVolume.value=Math.round(audioVolume*100);
+ soundLevel.value=digit(Math.round(audioVolume*100))+'٪';
+ soundMute.textContent=audioMuted?'شغّل الصوت':'اكتم الصوت';
+ soundMute.setAttribute('aria-pressed',String(audioMuted));
+}
+function saveAudio(){
+ try{localStorage.setItem('eshara:audio',JSON.stringify({volume:audioVolume,muted:audioMuted}));}catch{}
+ updateAudioControls();
+}
+function soundFor(s){
+ if(!s){soundState=null;return;}
+ const latest=s.chat.filter(entry=>entry.i!==s.i).at(-1)?.id??0;
+ const previous=soundState;
+ soundState={round:s.round,phase:s.phase,latest};
+ if(!previous)return;
+ if(s.phase==='reveal'&&previous.phase!=='reveal')playSound(s.earned?'win':'result');
+ else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))playSound('round');
+ else if(s.phase==='end'&&previous.phase!=='end')playSound('win');
+ else if(latest>previous.latest)playSound('message');
+}
+document.addEventListener('pointerdown',activateAudio,{passive:true});
+document.addEventListener('keydown',activateAudio);
+soundVolume.oninput=()=>{audioVolume=Number(soundVolume.value)/100;saveAudio();};
+soundMute.onclick=()=>{audioMuted=!audioMuted;saveAudio();};
+document.querySelector('#sound-preview').onclick=async()=>{
+ activateAudio();
+ if(audioContext?.state==='suspended'&&!audioMuted&&audioVolume>0){
+   try{await audioContext.resume();}catch{}
+ }
+ playSound('round');
+};
+updateAudioControls();
+
 function showError(message=''){
  notice.textContent=message;
  document.querySelector('#chat-status').textContent=openDialog===chatbox?message:'';
@@ -218,6 +318,7 @@ function draw(){
  gameButton.hidden=!s;
  chatButton.hidden=!s?.names[1];
  drawChat(s);
+ soundFor(s);
 }
 function recipients(s,selected='all',includeAll=true){
  const list=s.names.map((name,i)=>i===s.i?'':'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+safe(name)+'</option>').join('');
@@ -284,14 +385,16 @@ async function run(action,extra={}){
      history.replaceState(null,'','/?room='+invite);
    }
    state=result.state;
+   remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
-   draw();showError();return true;
+   draw();if(action==='choose'||action==='sticker'||action==='hint')playSound('tap');showError();return true;
  }catch(error){
    showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
    return false;
  }finally{busy=false;}
 }
 document.querySelector('#helpButton').onclick=()=>openSheet(help);
+document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
 chatButton.onclick=()=>openSheet(chatbox);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
 stickerToggle.onclick=()=>{
@@ -316,7 +419,8 @@ screen.addEventListener('submit',e=>{
    run('choose',{round:state.round,choice:Number(input)});
    return;
  }
- run(invite?'join':'create',{name:fields.get('name'),code:fields.get('code')});
+ if(invite)run('join',{name:fields.get('name'),code:fields.get('code')});
+ else run('create',{name:fields.get('name'),recent});
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
@@ -340,6 +444,7 @@ async function refresh(){
  try{
    const result=await api('state');
    state=result.state;
+   remember(state);
    try{localStorage.setItem('eshara:last-room',invite);}catch{}
    draw();
  }catch(error){
