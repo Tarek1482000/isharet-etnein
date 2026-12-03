@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "إشارة بين اتنين",
+  "short_name": "إشارة",
+  "description": "ألعاب جماعية بالمصري من لاعبين لحد ١٢ لاعب.",
+  "lang": "ar-EG",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#15102b",
+  "theme_color": "#15102b",
+  "icons": [
+    {"src":"/icons/192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icons/512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/icons/maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

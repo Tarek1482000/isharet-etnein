@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ar-EG" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#15102b"><title>إشارة بين اتنين</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#15102b"><title>إشارة بين اتنين</title>
 <style>
 :root{color-scheme:dark;--bg:#15102b;--card:#211937;--ink:#fff6ed;--muted:#d0c0e0;--line:#54416a;--pink:#f7a3bb;--gold:#ffe0a2}
 *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 72% 0%,#402351 0%,transparent 62%),var(--bg);color:var(--ink);font:17px/1.65 system-ui,sans-serif}
@@ -26,35 +26,124 @@ details{margin-top:16px;padding:10px 14px;background:#211937;border:1px solid va
 .chat{display:grid;gap:8px}.messages{max-height:155px;overflow:auto;overflow-wrap:anywhere}.message{margin:3px 0}.send{grid-template-columns:minmax(0,1fr) auto}
 progress{width:100%;height:9px;accent-color:var(--pink);display:block;margin:10px 0 19px}
 .copy{direction:ltr;margin:8px 0;display:block}.mono{font-variant-numeric:tabular-nums} ol{padding-inline-start:22px;color:var(--muted)} label{font-weight:700}
+[hidden]{display:none!important}
+main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{min-height:48px}
+.back,.top-home{display:inline-grid;place-items:center;min-height:44px;padding:8px 11px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px}
+.top-home{font-weight:700}
+.mobile-nav{position:fixed;inset:auto 0 0;z-index:2;display:flex;justify-content:center;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:#1c1532f5;border-top:1px solid var(--line);box-shadow:0 -8px 25px #110c24aa}
+.mobile-nav button{flex:0 1 142px;font-size:.91rem;padding:5px 9px}
+.mobile-nav .nav-current{color:var(--gold);border-color:#a87aab}
+#unread{margin-inline-start:4px;color:var(--gold)}
+dialog{padding:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0;position:fixed;inset:auto 0 0;width:min(100%,620px);max-width:100%;max-height:min(88dvh,720px);margin:0 auto}
+dialog::backdrop{background:#100921b8}
+.sheet-inner{display:grid;gap:10px;padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sheet-head h2{margin:0;font-size:1.25rem}
+#help-items{margin:0;padding-inline-start:24px}
+#help-items li+li{margin-top:8px}
+#chatbox .messages{max-height:clamp(100px,37dvh,285px);min-height:100px;padding:4px;overscroll-behavior:contain}
+.bubble{margin:4px 0 8px;max-width:89%;width:fit-content;background:#332449;padding:7px 11px;border-radius:14px;overflow-wrap:anywhere}
+.bubble.own{margin-inline-start:auto;background:#54334b}
+.bubble small{display:block;color:var(--gold);line-height:1.35}
+.bubble .sticker-art{font-size:2.4rem;line-height:1.35}
+.sticker-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sticker-grid button{font-size:1.7rem;padding:4px}
+select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--line);min-height:48px;border-radius:12px;padding:5px 10px;width:100%}
+.recipient{display:grid;gap:4px}
+.chat-compose{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.chat-compose button{padding:5px 10px}
+.hint-actions{display:grid;gap:8px;margin:12px 0}
+.hint-actions .row{justify-content:flex-start}
+.hint-actions form{grid-template-columns:minmax(0,1fr) auto}
+#chat-status,#hint-feedback{margin:0}
 </style>
 </head>
 <body><main>
-<header><strong>✦ إشارة بين اتنين</strong><button type="button" id="helpButton">طريقة اللعب</button></header>
+<header><strong>✦ إشارة بين اتنين</strong><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a></header>
 <section id="screen" class="card"></section>
 <p class="error" id="notice" role="status"></p>
-<details id="help"><summary>دليل اللعب</summary><ol>
-<li>كل واحد يلعب من موبايله. صاحب الأوضة يبعت رابط الدعوة ورمز الدخول للي هيلعبوا معاه. لما يوصل العدد لاتنين على الأقل، يضغط «ابدأ اللعب».</li>
-<li>في جولات «الإشارة»، لاعب واحد يشوف الاختيارات والباقي يشوفوا التلميح. الدور بيتبدل كل لغز. اتكلموا في شات الأوضة اللي تحت. ممكن كمان تفتحوا مكالمة عندكم وتلعبوا وأنتم بتتكلموا. عندكم محاولتين، والنقطتين للأولى أو نقطة للتانية.</li>
-<li>في «نفس الموجة»، كل لاعب يختار في سرّه. تكسبوا نقطتين لو ثلثين اللاعبين اختاروا نفس الإجابة.</li>
-<li>في «سؤال سريع» كل لاعب بيجاوب على السؤال. في «أقرب رقم» كل واحد بيخمّن رقم، وبعد الجولة هتشوفوا مين كان الأقرب. لو نص المجموعة جاوب صح أو قرّب كفاية تكسبوا نقطة، ولو ثلثينها تكسبوا نقطتين.</li>
-<li>فيه ١٠ جولات و٢٠ نقطة ممكنة. بعد النتيجة الكل يقدر يضغط «جاهز». لو حد اتأخر، صاحب الأوضة يقدر يقفل الجولة أو ينقلكم للجولة اللي بعدها.</li>
-<li>الأوضة صالحة لمدة ٢٤ ساعة. لو الصفحة اتقفلت، افتحوا رابط الأوضة من سجل المتصفح عشان ترجعوا لمكانكم. رابط الدعوة مخصص لدخول لاعب جديد.</li>
-</ol></details>
-<details id="chatbox" hidden><summary>شات الأوضة</summary><div class="chat"><div class="messages" id="messages" role="log"></div><form class="send" id="chat"><input name="message" aria-label="رسالة" placeholder="اكتب تلميح أو رسالة…" maxlength="180" required><button>ابعت</button></form></div></details>
+<nav class="mobile-nav" aria-label="التنقل في اللعبة">
+  <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
+  <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
+  <button type="button" id="helpButton">الشرح</button>
+</nav>
+<dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
+  <ol id="help-items">
+    <li>صاحب الأوضة يبعت الرابط ورمز الدخول للي هيلعبوا. لما يبقوا اتنين على الأقل، يضغط «ابدأ اللعب».</li>
+    <li><strong>الإشارة</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
+    <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
+    <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
+    <li>بعد كل نتيجة اضغطوا «جاهز». صاحب الأوضة يقدر يكمّل لو حد اتأخر. الأوضة صالحة لمدة ٢٤ ساعة.</li>
+  </ol>
+  <details><summary>إضافة اللعبة للشاشة الرئيسية</summary><p>على iPhone افتح اللعبة في Safari، واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». على Android افتح قائمة Chrome واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p></details>
+</div></dialog>
+<dialog id="chatbox" aria-labelledby="chat-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <div class="messages" id="messages" role="log" aria-label="الرسائل"></div>
+  <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
+  <form class="chat-compose" id="chat">
+    <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" required>
+    <button type="button" id="sticker-toggle" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
+    <button class="primary">ابعت</button>
+  </form>
+  <div class="sticker-grid" id="stickers" hidden></div>
+  <p class="error" id="chat-status" role="status"></p>
+</div></dialog>
 </main>
 <script>
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
 const query=new URL(location.href).searchParams;
-let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered='', wasPlaying=false;
+let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
 const chatbox=document.querySelector('#chatbox');
+const help=document.querySelector('#help');
 const messages=document.querySelector('#messages');
+const chatRecipient=document.querySelector('#chat-recipient');
+const chatButton=document.querySelector('#chatButton');
+const gameButton=document.querySelector('#gameButton');
+const unread=document.querySelector('#unread');
+const homeLink=document.querySelector('#home-link');
+const stickerPicker=document.querySelector('#stickers');
+const stickerToggle=document.querySelector('#sticker-toggle');
+const stickerArt={
+ spark:['✨','إشارة'],laugh:['😂','ضحك'],heart:['💜','قلب'],think:['🤔','بفكر'],
+ clap:['👏','برافو'],rocket:['🚀','يلا بينا'],eyes:['👀','شايفك'],fire:['🔥','ولّعت']
+};
+let openDialog=null, readChat=0, recipientMarkup='', lastRoom='';
+try{lastRoom=localStorage.getItem('eshara:last-room')??'';}catch{}
+if(history.state?.sheet) history.replaceState(null,'');
+function openSheet(dialog){
+ if(openDialog===dialog)return;
+ if(openDialog)openDialog.close();
+ else history.pushState({sheet:true},'');
+ openDialog=dialog;
+ dialog.showModal();
+ if(dialog===chatbox){drawChat(state);messages.scrollTop=messages.scrollHeight;}
+}
+function dismissSheet(){
+ if(!openDialog)return;
+ openDialog.close();
+ openDialog=null;
+ if(history.state?.sheet) history.back();
+}
+window.addEventListener('popstate',()=>{
+ if(openDialog){openDialog.close();openDialog=null;}
+});
+for(const dialog of [help,chatbox]){
+ dialog.querySelector('[data-close]').onclick=dismissSheet;
+ dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
+}
 const storageKey=()=> 'eshara:'+invite;
 if(!query.has('join')){
  try{key=JSON.parse(sessionStorage.getItem(storageKey())??localStorage.getItem(storageKey()));}catch{}
 }
 const safe=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const digit=n=>Number(n).toLocaleString('ar-EG');
-function showError(message=''){notice.textContent=message;}
+function showError(message=''){
+ notice.textContent=message;
+ document.querySelector('#chat-status').textContent=openDialog===chatbox?message:'';
+}
 async function api(action,extra={}){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:invite,token:key,...extra}),signal:AbortSignal.timeout?.(9000)});
  const data=await response.json();
@@ -69,7 +158,7 @@ function draw(){
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
    (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
    '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
-   (invite?'<p><a href="/" class="button">افتح أوضة جديدة</a></p>':'<small>ابعت رابط الدعوة للي هيلعبوا معاك.</small>');
+   (invite?'<p><a href="/" class="button">الرئيسية</a></p>':/^[a-f0-9]{16}$/.test(lastRoom)?'<p><a href="/?room='+lastRoom+'" class="button">ارجع لآخر أوضة</a></p>':'<small>شارك الدعوة مع اللي هيلعبوا معاك.</small>');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من '+digit(s.capacity)+' · '+s.names.map(safe).join('، ')+'</p>'+
@@ -113,8 +202,8 @@ function draw(){
    }else{
      markup+='<h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
-     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. ابعته في الشات لـ '+safe(s.names[s.solver])+' أو قوله في المكالمة.</p><p class="clue">'+safe(s.clue)+'</p><small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
-     else markup+='<p>إنت معاك الاختيارات. شوف التلميح اللي شريكك هيبعته في الشات أو يقوله في المكالمة.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
+     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. '+safe(s.names[s.solver])+' معاه الاختيارات.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
+     else markup+='<p>إنت معاك الاختيارات. افتح الشات عشان تشوف التلميح اللي هيبعتهولك الفريق.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
    }
    if(reveal) markup+=ready('next',s.round===s.total-1?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
    if(s.i===0) markup+='<button class="host-control" data-action="'+(reveal?'advance':'close')+'">'+(reveal?'كمّل كصاحب الأوضة':'اقفل الجولة واعرض النتيجة')+'</button>';
@@ -125,12 +214,56 @@ function draw(){
    const label=digit(s.count)+' من '+digit(s.names.length)+' جاوبوا';
    if(count.textContent!==label) count.textContent=label;
  }
- chatbox.hidden=!s?.names[1];
- const playing=Boolean(s && s.phase==='play');
- if(playing&&!wasPlaying) chatbox.open=true;
- wasPlaying=playing;
- const log=s?.chat.map(x=>'<div class="message"><strong>'+safe(s.names[x.i])+'</strong> · '+safe(x.message)+'</div>').join('')||'';
- if(log!==chatRendered){messages.innerHTML=log;messages.scrollTop=messages.scrollHeight;chatRendered=log;}
+ homeLink.hidden=!invite;
+ gameButton.hidden=!s;
+ chatButton.hidden=!s?.names[1];
+ drawChat(s);
+}
+function recipients(s,selected='all',includeAll=true){
+ const list=s.names.map((name,i)=>i===s.i?'':'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+safe(name)+'</option>').join('');
+ return (includeAll?'<option value="all">الكل</option>':'')+list;
+}
+function hintControls(s){
+ return '<div class="hint-actions"><button data-action="hint-all">ابعت التلميح للكل</button>'+
+   '<form id="hint-direct"><select name="recipient" aria-label="مين يستقبل التلميح">'+recipients(s,s.solver,false)+'</select>'+
+   '<button>ابعت له</button></form><p class="tag" id="hint-feedback" role="status"></p></div>';
+}
+function target(value){
+ return value==='all'?null:Number(value);
+}
+function drawChat(s){
+ if(!s?.names[1]){unread.hidden=true;return;}
+ const list=recipients(s);
+ if(list!==recipientMarkup){
+   const previous=chatRecipient.value;
+   chatRecipient.innerHTML=list;
+   if(Array.from(chatRecipient.options).some(option=>option.value===previous))chatRecipient.value=previous;
+   recipientMarkup=list;
+ }
+ let latest=0, hasUnread=false;
+ const log=s.chat.map(entry=>{
+   const own=entry.i===s.i;
+   latest=Math.max(latest,entry.id??0);
+   if(!own&&(entry.id??0)>readChat)hasUnread=true;
+   const audience=entry.to==null?'':own?' · إلى '+safe(s.names[entry.to]):' · خاص ليك';
+   const label=(own?'إنت':safe(s.names[entry.i]))+audience+(entry.kind==='hint'?' · تلميح':'');
+   const art=stickerArt[entry.sticker];
+   return '<div class="bubble'+(own?' own':'')+'"><small>'+label+'</small>'+
+     (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
+ }).join('');
+ if(log!==chatRendered){
+   messages.innerHTML=log||'<p>الشات لسه فاضي.</p>';
+   messages.scrollTop=messages.scrollHeight;
+   chatRendered=log;
+ }
+ if(openDialog===chatbox)readChat=Math.max(readChat,latest);
+ unread.hidden=openDialog===chatbox||!hasUnread;
+}
+async function sendHint(to){
+ if(await run('hint',{round:state.round,to})){
+   const feedback=document.querySelector('#hint-feedback');
+   if(feedback)feedback.textContent=to===null?'التلميح اتبعت للكل.':'التلميح اتبعت لـ '+state.names[to]+'.';
+ }
 }
 function ready(action,label,s){
  return '<button class="primary spaced" data-action="'+action+'" '+(s.ready[s.i]?'disabled':'')+'>'+(s.ready[s.i]?'مستنيين باقي اللاعبين…':label)+'</button>';
@@ -150,15 +283,33 @@ async function run(action,extra={}){
      try{localStorage.setItem(storageKey(),JSON.stringify(key));}catch{}
      history.replaceState(null,'','/?room='+invite);
    }
-   state=result.state;draw();showError();return true;
+   state=result.state;
+   try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
+   draw();showError();return true;
  }catch(error){
    showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
    return false;
  }finally{busy=false;}
 }
-document.querySelector('#helpButton').onclick=()=>{const h=document.querySelector('#help');h.open=true;h.scrollIntoView({block:'nearest'});};
+document.querySelector('#helpButton').onclick=()=>openSheet(help);
+chatButton.onclick=()=>openSheet(chatbox);
+gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
+stickerToggle.onclick=()=>{
+ stickerPicker.hidden=!stickerPicker.hidden;
+ stickerToggle.setAttribute('aria-expanded',String(!stickerPicker.hidden));
+};
+stickerPicker.innerHTML=Object.entries(stickerArt).map(([key,[art,label]])=>'<button type="button" data-sticker="'+key+'" aria-label="'+label+'">'+art+'</button>').join('');
+stickerPicker.addEventListener('click',async event=>{
+ const button=event.target.closest('[data-sticker]');
+ if(button&&await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)})){
+   stickerPicker.hidden=true;
+   stickerToggle.setAttribute('aria-expanded','false');
+   stickerToggle.focus();
+ }
+});
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
+ if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
  if(e.target.id==='estimate'){
    const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
    if(!/^\d+$/.test(input)||Number(input)>100000){showError('اكتب رقم صحيح من صفر لـ ١٠٠٬٠٠٠.');return;}
@@ -175,20 +326,28 @@ screen.addEventListener('click',async e=>{
    const label=field.getAttribute('aria-label');
    try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
    catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
- }else if(b.dataset.choice!==undefined) run('choose',{round:state.round,choice:Number(b.dataset.choice)});
+ }else if(b.dataset.action==='hint-all') sendHint(null);
+ else if(b.dataset.choice!==undefined) run('choose',{round:state.round,choice:Number(b.dataset.choice)});
  else if(b.dataset.action) run(b.dataset.action,{round:state.round});
 });
 document.querySelector('#chat').addEventListener('submit',async e=>{
  e.preventDefault();const input=e.target.elements.message, message=input.value;
- if(await run('say',{message})&&input.value===message)input.value='';
+ if(await run('say',{message,to:target(chatRecipient.value)})&&input.value===message)input.value='';
 });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 draw();
 async function refresh(){
  try{
    const result=await api('state');
-   state=result.state;draw();
+   state=result.state;
+   try{localStorage.setItem('eshara:last-room',invite);}catch{}
+   draw();
  }catch(error){
-   if([403,404].includes(error.code)){key=null;state=null;draw();}
+   if([403,404].includes(error.code)){
+     key=null;state=null;lastRoom='';
+     try{localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());localStorage.removeItem('eshara:last-room');}catch{}
+     dismissSheet();draw();
+   }
    if(!busy) showError(error.code?error.message:'الاتصال اتقطع. الصفحة بتحاول تتصل تاني.');
  }
 }

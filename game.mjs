@@ -50,6 +50,7 @@ const estimates = [
  ['كام سم في ١٢ متر ونص؟',1250,70,'المتر فيه ١٠٠ سم.'],
 ];
 const capacity = 12;
+const stickers = new Set(['spark','laugh','heart','think','clap','rocket','eyes','fire']);
 const duration = 86400000;
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const pick = (pool,count) => {
@@ -90,7 +91,8 @@ function tally(r,kind,id){
 }
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
- const result = {names,round,phase,score,guesses,chat,ready,i,total:r.order.length,capacity};
+ const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
+ const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity};
  if (i===0 && phase==='wait') result.inviteCode=r.inviteCode;
  if (phase==='wait' || phase==='end') return result;
  const [kind,id]=cardAt(r,round);
@@ -128,10 +130,24 @@ function update(r,i,b) {
    r.phase='play';
    return true;
  }
- if(b.action==='say' && r.names[1]) {
-   const message=typeof b.message==='string'?b.message.trim().slice(0,180):'';
-   if(!message) return false;
-   r.chat=[...r.chat,{i,message}].slice(-20);
+ if(['say','sticker','hint'].includes(b.action) && r.names[1]) {
+   const to=b.to??null;
+   if(to!==null&&(!Number.isInteger(to)||to<0||to>=r.names.length||to===i)) return false;
+   const chatEntry={i,to,kind:b.action,id:(r.chatId??0)+1};
+   if(b.action==='say'){
+     chatEntry.message=typeof b.message==='string'?b.message.trim().slice(0,180):'';
+     if(!chatEntry.message) return false;
+   }else if(b.action==='sticker'){
+     if(!stickers.has(b.sticker)) return false;
+     chatEntry.sticker=b.sticker;
+   }else{
+     if(r.phase!=='play'||b.round!==r.round||i===solver(r)) return false;
+     const [kind,id]=cardAt(r,r.round);
+     if(kind!=='puzzle') return false;
+     chatEntry.message=puzzles[id][1];
+   }
+   r.chatId=chatEntry.id;
+   r.chat=[...r.chat,chatEntry].slice(-60);
    return true;
  }
  if(b.action==='again' && r.phase==='end'){
@@ -176,6 +192,12 @@ function update(r,i,b) {
 export default {
  async fetch(request,env) {
    const path=new URL(request.url).pathname;
+   if(request.method==='GET' && Object.hasOwn(ASSETS,path)){
+     const [contentType,base64]=ASSETS[path];
+     return new Response(Uint8Array.from(atob(base64),char=>char.charCodeAt(0)),{
+       headers:{'Content-Type':contentType,'Cache-Control':path==='/sw.js'?'no-cache':'public, max-age=3600'}
+     });
+   }
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;
