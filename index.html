@@ -139,10 +139,12 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 #sound-status:empty{display:none}
 @media(max-width:360px){.hero{grid-template-columns:1fr 58px}.hero .brand-icon{width:58px;height:58px}.choice-grid button{padding-inline:8px}}
 
+.connection{padding:9px 11px;border-radius:12px;background:#3b2b3e;color:var(--gold);font-size:.9rem;margin:0 0 9px}.connection:empty{display:none}
 </style>
 </head>
 <body><main>
 <header><strong>✦ إشارة بين اتنين</strong><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a></header>
+<p id="connection-status" class="connection" role="status"></p>
 <section id="screen" class="card"></section>
 <p class="error" id="notice" role="status"></p>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
@@ -212,6 +214,8 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 </main>
 <script>
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
+const connectionNotice=document.querySelector('#connection-status');
+let pollTimer, pollController=null, failures=0;
 const query=new URL(location.href).searchParams;
 let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
 let ordering=[], orderingKey='';
@@ -448,7 +452,7 @@ pushSwitch.onclick=async()=>{
    updatePushUi();
  }catch(error){
    updatePushUi();
-   if(Notification.permission!=='denied')pushStatus.textContent=error.code?error.message:'التنبيهات ما اتفعّلتش. جرّب من إعدادات المتصفح.';
+   if(Notification.permission!=='denied')pushStatus.textContent=error.httpStatus?error.message:'التنبيهات ما اتفعّلتش. جرّب من إعدادات المتصفح.';
  }finally{pushBusy=false;pushSwitch.disabled=!pushManager||!serverPushKey||!state;}
 };
 async function registerNotifications(){
@@ -578,14 +582,40 @@ function showError(message=''){
  notice.textContent=message;
  document.querySelector('#chat-status').textContent=openDialog===chatbox?message:'';
 }
-function apiRequest(action,extra={}){
- return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:invite,token:key,...extra}),signal:AbortSignal.timeout?.(9000)});
+class GameReplyError extends Error {
+ constructor(message,httpStatus){
+   super(message);
+   this.httpStatus=httpStatus;
+ }
 }
-async function api(action,extra={}){
- const response=await apiRequest(action,extra);
- const data=await response.json();
- if(!response.ok) throw Object.assign(new Error(data.error||'الاتصال اتقطع. جرّب تاني.'),{code:response.status});
- return data;
+async function apiRequest(action,extra={},cancelSignal,read=response=>response){
+ const controller=new AbortController();
+ const cancel=()=>controller.abort();
+ if(cancelSignal?.aborted)cancel();
+ else cancelSignal?.addEventListener('abort',cancel,{once:true});
+ const timer=setTimeout(cancel,action==='state'?6500:12000);
+ try{
+   const response=await fetch('/api',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({action,id:invite,token:key,...extra}),signal:controller.signal
+   });
+   return await read(response);
+ }finally{
+   clearTimeout(timer);
+   cancelSignal?.removeEventListener('abort',cancel);
+ }
+}
+async function api(action,extra,cancelSignal){
+ return apiRequest(action,extra,cancelSignal,async response=>{
+   const data=await response.json();
+   if(!response.ok){
+     if(typeof data?.error==='string'&&/[\u0600-\u06ff]/.test(data.error)){
+       throw new GameReplyError(data.error,response.status);
+     }
+     throw new Error('Invalid API response');
+   }
+   return data;
+ });
 }
 function draw(){
  const s=state;
@@ -749,6 +779,7 @@ async function run(action,extra={}){
  if(action==='choose'||action==='hint')localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
+ pollController?.abort();
  if(polling) await polling;
  try{
    const result=await api(action,extra);
@@ -761,12 +792,12 @@ async function run(action,extra={}){
    state=result.state;
    remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
-   draw();
+   failures=0;reconnecting();draw();
    showError();return true;
  }catch(error){
-   showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
+   showError(error.httpStatus?error.message:'الاتصال اتأخر. لو الخطوة ما كملتش، جرّب تاني.');
    return false;
- }finally{busy=false;}
+ }finally{busy=false;scheduleSync(0);}
 }
 document.querySelector('#helpButton').onclick=()=>openSheet(help);
 document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
@@ -857,28 +888,58 @@ document.querySelector('#chat').addEventListener('submit',async e=>{
 });
 registerNotifications();
 draw();
-async function refresh(){
+function reconnecting(message=''){
+ connectionNotice.textContent=message;
+}
+async function refresh(signal){
  try{
-   const result=await api('state');
+   const result=await api('state',undefined,signal);
+   if(signal.aborted)return;
    state=result.state;
+   failures=0;
+   reconnecting();
    remember(state);
    try{localStorage.setItem('eshara:last-room',invite);}catch{}
    draw();
  }catch(error){
-   if([403,404].includes(error.code)){
-     key=null;state=null;lastRoom='';
+   // Moving away from the app or submitting an answer cancels only this read.
+   if(signal.aborted)return;
+   if([403,404].includes(error.httpStatus)){
      try{localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());localStorage.removeItem('eshara:last-room');}catch{}
-     dismissSheet();draw();
+     key=null;state=null;lastRoom='';
+     reconnecting();dismissSheet();draw();showError(error.message);
+     return;
    }
-   if(!busy) showError(error.code?error.message:'الاتصال اتقطع. الصفحة بتحاول تتصل تاني.');
+   failures++;
+   if(failures>=2||navigator.onLine===false)reconnecting('الاتصال اتقطع. بنحاول نرجّعك للأوضة…');
  }
 }
-(async function sync(){
- if(key && !busy){
-   polling=refresh();
-   await polling;
-   polling=null;
+function scheduleSync(delay){
+ clearTimeout(pollTimer);
+ if(key&&!document.hidden)pollTimer=setTimeout(sync,delay);
+}
+async function sync(){
+ if(!key||document.hidden||busy||polling)return;
+ const request=new AbortController();
+ pollController=request;
+ polling=refresh(request.signal);
+ try{await polling;}
+ finally{
+   polling=null;pollController=null;
+   if(!busy)scheduleSync(failures?Math.min(5500,900+failures*1000):(state?.names.length??0)>4?1900:1300);
  }
- setTimeout(sync,(state?.names.length??0)>4?1900:1300);
-})();
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+   clearTimeout(pollTimer);
+   pollController?.abort();
+ }else if(polling){
+   polling.then(()=>scheduleSync(0));
+ }else scheduleSync(0);
+});
+window.addEventListener('online',()=>scheduleSync(0));
+window.addEventListener('offline',()=>{
+ if(key)reconnecting('النت فصل. هنكمّل أول ما يرجع.');
+});
+scheduleSync(0);
 </script></body></html>
