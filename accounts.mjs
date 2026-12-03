@@ -1,0 +1,70 @@
+import {pbkdf2, timingSafeEqual} from 'node:crypto';
+
+const sessionAge=90*86400;
+const accountCookie='__Host-lamma';
+const accountHash=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toHex();
+const passwordHash=(password,salt)=>new Promise((resolve,reject)=>{
+ pbkdf2(password,salt,600000,32,'sha256',(error,digest)=>error?reject(error):resolve(digest));
+});
+function sessionToken(request){
+ const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-lamma=([a-f0-9]{64})(?:;|$)/)?.[1];
+ return token;
+}
+async function accountProfile(db,request){
+ const token=sessionToken(request);
+ if(!token)return null;
+ return db.prepare('SELECT a.username,a.gender FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?')
+   .bind(await accountHash(token),Date.now()).first();
+}
+function withAccountCookie(body,value,age){
+ const response=json(body);
+ response.headers.set('Set-Cookie',accountCookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age);
+ return response;
+}
+async function accountRoute(request,db){
+ if(request.method==='GET')return json({profile:await accountProfile(db,request)});
+ if(request.method!=='POST')return json({error:'الطلب غير صالح.'},405);
+ if(request.headers.get('Origin')!==new URL(request.url).origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'الطلب غير صالح.'},403);
+ let body;
+ try{
+   if(Number(request.headers.get('Content-Length'))>2048)return json({error:'الطلب طويل.'},413);
+   body=await request.json();
+   if(!body||typeof body!=='object')throw new Error();
+ }catch{return json({error:'الطلب غير صالح.'},400);}
+ if(body.action==='logout'){
+   const token=sessionToken(request);
+   if(token)await db.prepare('DELETE FROM account_sessions WHERE token_hash=?').bind(await accountHash(token)).run();
+   return withAccountCookie({profile:null},'',0);
+ }
+ const registering=body.action==='register';
+ if(!registering&&body.action!=='login')return json({error:'الطلب غير صالح.'},400);
+ const username=typeof body.username==='string'?body.username.trim().normalize('NFKC'):'';
+ const password=body.password;
+ if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
+ if(typeof password!=='string'||password.length<12||password.length>128)return json({error:'كلمة السر من ١٢ لـ١٢٨ حرف.'},400);
+ if(registering&&!['male','female','unsure'].includes(body.gender))return json({error:'اختار ذكر أو أنثى أو مش متأكد.'},400);
+ const now=Date.now();
+ const bucket=Math.floor(now/900000);
+ const limiter=await accountHash(bucket+':'+(request.headers.get('CF-Connecting-IP')??'local'));
+ const count=await db.prepare('INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts').bind(limiter,bucket).first();
+ if(!count)return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
+ const usernameKey=username.toLowerCase();
+ let profile;
+ if(registering){
+   const salt=hex(16);
+   const hash=(await passwordHash(password,salt)).toString('hex');
+   const created=await db.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) VALUES (?,?,?,?,?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender')
+     .bind(usernameKey,username,body.gender,salt,hash).first();
+   if(!created)return json({error:'اسم المستخدم مستخدم. اختار اسم تاني أو سجّل دخول.'},409);
+   profile=created;
+ }else{
+   const stored=await db.prepare('SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?').bind(usernameKey).first();
+   const digest=await passwordHash(password,stored?.salt??'00000000000000000000000000000000');
+   if(!stored||!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'اسم المستخدم أو كلمة السر غلط.'},401);
+   profile={username:stored.username,gender:stored.gender};
+ }
+ const token=hex(32);
+ await db.prepare('INSERT INTO account_sessions (token_hash,username_key,expires) VALUES (?,?,?)')
+   .bind(await accountHash(token),usernameKey,now+sessionAge*1000).run();
+ return withAccountCookie({profile},token,sessionAge);
+}

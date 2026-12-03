@@ -2,7 +2,7 @@
 <html lang="ar-EG" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#15102b"><title>إشارة بين اتنين</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#15102b"><title>لمّة لعب</title>
 <style>
 :root{color-scheme:dark;--bg:#15102b;--card:#211937;--ink:#fff6ed;--muted:#d0c0e0;--line:#54416a;--pink:#f7a3bb;--gold:#ffe0a2}
 *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 72% 0%,#402351 0%,transparent 62%),var(--bg);color:var(--ink);font:17px/1.65 system-ui,sans-serif}
@@ -157,10 +157,30 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .saved-topic button{min-height:36px;min-width:34px;padding:1px 5px;font-size:1rem}
 .wiki-source{font-size:.86rem;color:var(--muted)}
 .wiki-source a{color:var(--mint)}
+
+.chat-compose{grid-template-columns:minmax(0,1fr) auto auto auto}
+.chat-compose .tool{min-width:44px;padding-inline:6px}
+.attachment{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px;background:#302644;border-radius:12px}
+.attachment span{flex:1 1 130px;overflow-wrap:anywhere}
+.attachment .primary{width:auto}
+.media-bubble{min-width:min(200px,100%);overflow:visible}
+.media-bubble img,.media-bubble video{display:block;max-width:100%;max-height:34dvh;border-radius:10px;margin-top:5px}
+.media-bubble img:not([src]){min-width:110px;min-height:80px;background:#3b2d50}
+.media-download{display:block;margin-top:7px;color:var(--mint);font-size:.88rem}
+.message-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0}
+.message-menu{margin:0;padding:0;background:transparent;border:0;position:relative}
+.message-menu summary{list-style:none;display:grid;place-items:center;min-height:30px;min-width:33px;line-height:1;font-weight:900;padding:0}
+.message-menu summary::-webkit-details-marker{display:none}
+.message-menu button{display:block;background:#362744;color:#ffb7cb;margin-top:4px;font-size:.82rem;min-height:36px;padding:3px 8px}
+@media(max-width:350px){.chat-compose{gap:4px}.chat-compose button{padding-inline:6px}.chat-compose .tool{min-width:37px}}
+
+#account-button{min-height:44px;padding:0 12px;font-size:.9rem}
+.header-actions{display:flex;align-items:center;gap:8px}
+#account-mode{margin-top:10px}
 </style>
 </head>
 <body><main>
-<header><strong>✦ إشارة بين اتنين</strong><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a></header>
+<header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <section id="screen" class="card"></section>
 <p class="error" id="notice" role="status"></p>
@@ -171,6 +191,26 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
   <button type="button" id="soundButton">الصوت</button>
   <button type="button" id="pushButton" hidden>التنبيه</button>
 </nav>
+<dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
+  <form id="account-form">
+    <label for="account-username">اسم المستخدم</label>
+    <input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" required>
+    <label for="account-password">كلمة السر</label>
+    <input id="account-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+    <div id="account-gender-field" hidden>
+      <label for="account-gender">اختار وصفك</label>
+      <select id="account-gender" name="gender" disabled><option value="">اختار…</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+    </div>
+    <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
+  </form>
+  <button type="button" id="account-mode">اعمل حساب جديد</button>
+  <div id="account-profile" hidden>
+    <p id="account-identity"></p>
+    <button type="button" id="account-logout">سجّل خروج</button>
+  </div>
+  <p class="error" id="account-notice" role="status"></p>
+</div></dialog>
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
   <ol id="help-items">
@@ -190,9 +230,12 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
   <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
   <form class="chat-compose" id="chat">
     <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" required>
-    <button type="button" id="sticker-toggle" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
+    <button type="button" id="chat-attach" class="tool" aria-label="أرفق صورة أو فيديو">📎</button>
+    <button type="button" id="sticker-toggle" class="tool" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
     <button class="primary">ابعت</button>
   </form>
+  <input type="file" id="chat-file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" hidden>
+  <div class="attachment" id="attachment" hidden><span id="attachment-name"></span><button type="button" class="primary" id="send-media">ابعت الملف</button><button type="button" id="cancel-media">إلغاء</button></div>
   <div class="sticker-panel" id="stickers" hidden>
     <div class="sticker-tabs" aria-label="أقسام الملصقات">
       <button type="button" data-sticker-tab="photos" aria-pressed="true">ملصقاتك</button>
@@ -239,6 +282,7 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 </div></dialog>
 </main>
 <script>
+let profile=null;
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
 const connectionNotice=document.querySelector('#connection-status');
 let pollTimer, pollController=null, failures=0;
@@ -262,6 +306,135 @@ const stickerArt={
  spark:['✨','إشارة'],laugh:['😂','ضحك'],heart:['💜','قلب'],think:['🤔','بفكر'],
  clap:['👏','برافو'],rocket:['🚀','يلا بينا'],eyes:['👀','شايفك'],fire:['🔥','ولّعت']
 };
+
+
+const mediaInput=document.querySelector('#chat-file');
+const attachmentBox=document.querySelector('#attachment');
+const attachmentName=document.querySelector('#attachment-name');
+const sendMediaButton=document.querySelector('#send-media');
+const chatFiles=new Map();
+let pendingAttachment=null;
+const mediaExtensions={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'};
+const supportedMedia=new Set(Object.values(mediaExtensions));
+function mediaRequest(path,id,options={}){
+ const headers={'X-Chat-Room':invite,'X-Chat-Media':id,Authorization:'Bearer '+key,...options.headers};
+ return fetch(path,{...options,method:'POST',headers,signal:AbortSignal.timeout?.(45000)});
+}
+function mediaFileId(){
+ return [...crypto.getRandomValues(new Uint8Array(12))].map(number=>number.toString(16).padStart(2,'0')).join('');
+}
+function showAttachment(file){
+ if(!file)return;
+ const type=supportedMedia.has(file.type)?file.type:mediaExtensions[file.name.split('.').at(-1).toLowerCase()];
+ if(!type){showError('اختار صورة أو فيديو MP4 أو WebM أو MOV.');return;}
+ if(file.size>8*1024*1024){showError('الحد الأقصى للملف ٨ ميجابايت.');return;}
+ pendingAttachment={file,type,id:mediaFileId()};
+ attachmentName.textContent=file.name;
+ attachmentBox.hidden=false;
+ setStickerPanel(false);
+ showError();
+}
+function clearAttachment(){
+ pendingAttachment=null;
+ attachmentBox.hidden=true;
+ mediaInput.value='';
+}
+async function postAttachment(){
+ if(busy||!pendingAttachment)return;
+ const upload=pendingAttachment;
+ const to=target(chatRecipient.value);
+ const headers={'Content-Type':upload.type};
+ if(to!==null)headers['X-Chat-To']=String(to);
+ busy=true;
+ sendMediaButton.disabled=true;
+ document.querySelector('#cancel-media').disabled=true;
+ sendMediaButton.textContent='جاري الإرسال…';
+ pollController?.abort();
+ if(polling)await polling;
+ try{
+   const response=await mediaRequest('/chat-media/upload',upload.id,{headers,body:upload.file});
+   const data=await response.json();
+   if(!response.ok)throw new GameReplyError(data.error??'الملف ما اتبعتش.',response.status);
+   state=data.state;
+   failures=0;reconnecting();draw();clearAttachment();showError();
+   localTransition('sticker',state);
+ }catch(error){
+   showError(error.httpStatus?error.message:'الاتصال اتأخر. اضغط ابعت الملف عشان تحاول تاني.');
+ }finally{
+   busy=false;sendMediaButton.disabled=false;document.querySelector('#cancel-media').disabled=false;
+   sendMediaButton.textContent='ابعت الملف';
+   scheduleSync(0);
+ }
+}
+async function loadChatFile(id){
+ if(chatFiles.has(id))return chatFiles.get(id);
+ const pending=(async()=>{
+   const response=await mediaRequest('/chat-media/file',id);
+   if(!response.ok)throw new Error('File unavailable');
+   const blob=await response.blob();
+   if(!state?.chat.some(entry=>entry.mediaId===id))throw new Error('File removed');
+   return {url:URL.createObjectURL(blob),type:blob.type};
+ })();
+ chatFiles.set(id,pending);
+ pending.catch(()=>{if(chatFiles.get(id)===pending)chatFiles.delete(id);});
+ return pending;
+}
+async function showChatImage(image){
+ try{
+   const asset=await loadChatFile(image.dataset.mediaImage);
+   if(image.isConnected)image.src=asset.url;
+ }catch{if(image.isConnected)image.alt='الصورة مش متاحة';}
+}
+const mediaObserver=typeof IntersectionObserver==='function'
+ ?new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){
+     mediaObserver.unobserve(entry.target);
+     showChatImage(entry.target);
+   }
+ },{root:messages,rootMargin:'45px'}):null;
+function bindChatFiles(){
+ const active=new Set(state?.chat.map(entry=>entry.mediaId).filter(Boolean));
+ for(const [id,task] of chatFiles){
+   if(!active.has(id)){
+     chatFiles.delete(id);
+     task.then(file=>URL.revokeObjectURL(file.url)).catch(()=>{});
+   }
+ }
+ if(openDialog!==chatbox)return;
+ mediaObserver?.disconnect();
+ for(const image of messages.querySelectorAll('img[data-media-image]:not([src])')){
+   if(mediaObserver)mediaObserver.observe(image);else showChatImage(image);
+ }
+}
+async function showChatVideo(button){
+ const id=button.dataset.video;
+ button.disabled=true;
+ button.textContent='بنفتح الفيديو…';
+ try{
+   const file=await loadChatFile(id);
+   if(!button.isConnected)return;
+   const player=document.createElement('video');
+   player.controls=true;
+   player.playsInline=true;
+   player.preload='metadata';
+   player.src=file.url;
+   player.setAttribute('aria-label','فيديو في الشات');
+   const download=document.createElement('a');
+   download.href=file.url;
+   download.download='lammet-leab.'+({ 'video/webm':'webm','video/quicktime':'mov'}[file.type]??'mp4');
+   download.className='media-download';
+   download.textContent='نزّل الفيديو';
+   button.replaceWith(player,download);
+ }catch{
+   button.disabled=false;
+   button.textContent='جرّب تفتح الفيديو تاني';
+ }
+}
+function messageActions(entry,own){
+ if(!own||!Number.isSafeInteger(entry.id))return '';
+ return '<details class="message-menu"><summary aria-label="خيارات رسالتك">⋯</summary>'+
+   '<button type="button" data-delete="'+entry.id+'">حذف للجميع</button></details>';
+}
 
 const photoShelf=document.querySelector('#photo-shelf');
 const photoInput=document.querySelector('#sticker-file');
@@ -376,7 +549,7 @@ function openSheet(dialog){
  else history.pushState({sheet:true},'');
  openDialog=dialog;
  dialog.showModal();
- if(dialog===chatbox){drawChat(state);messages.scrollTop=messages.scrollHeight;}
+ if(dialog===chatbox){setStickerPanel(false);drawChat(state);messages.scrollTop=messages.scrollHeight;}
 }
 function dismissSheet(){
  if(!openDialog)return;
@@ -432,6 +605,72 @@ function renderTopicChoices(selected){
  }).join('');
  countTopics();
 }
+const accountPanel=document.querySelector('#account-panel');
+const accountForm=document.querySelector('#account-form');
+const accountButton=document.querySelector('#account-button');
+const accountMode=document.querySelector('#account-mode');
+const accountSubmit=document.querySelector('#account-submit');
+const accountGender=accountForm.elements.gender;
+const accountNotice=document.querySelector('#account-notice');
+const accountLogout=document.querySelector('#account-logout');
+let registering=false;
+let accountBusy=false;
+function renderAccount(){
+ accountButton.textContent=profile?'حسابي':'دخول';
+ accountForm.hidden=accountMode.hidden=Boolean(profile);
+ document.querySelector('#account-profile').hidden=!profile;
+ document.querySelector('#account-identity').textContent=profile?profile.username+' · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]):'';
+ document.querySelector('#account-gender-field').hidden=!registering;
+ accountGender.disabled=!registering;
+ accountGender.required=registering;
+ accountForm.elements.password.autocomplete=registering?'new-password':'current-password';
+ accountSubmit.textContent=registering?'اعمل الحساب':'سجّل دخول';
+ accountMode.textContent=registering?'عندي حساب':'اعمل حساب جديد';
+ const playerName=screen.querySelector('#name');
+ if(playerName){
+   if(profile||playerName.readOnly)playerName.value=profile?.username??'';
+   playerName.readOnly=Boolean(profile);
+ }
+}
+async function accountRequest(body){
+ const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+ const response=await fetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error);
+ return result.profile;
+}
+async function changeAccount(payload){
+ if(accountBusy)return;
+ accountBusy=true;
+ accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=true;
+ accountNotice.textContent='';
+ try{
+   profile=await accountRequest(payload);
+   accountForm.reset();
+   registering=false;
+   renderAccount();
+   dismissSheet();
+ }catch(error){
+   accountNotice.textContent=error.name==='Error'?error.message:'الاتصال اتأخر. جرّب تاني.';
+ }finally{
+   accountBusy=false;
+   accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=false;
+ }
+}
+accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel);};
+accountMode.onclick=()=>{registering=!registering;accountNotice.textContent='';renderAccount();};
+accountForm.onsubmit=event=>{
+ event.preventDefault();
+ changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
+};
+accountLogout.onclick=()=>changeAccount({action:'logout'});
+window.addEventListener('pageshow',async()=>{
+ if(accountBusy)return;
+ try{
+   const found=await accountRequest();
+   if(!accountBusy){profile=found;renderAccount();}
+ }catch{}
+});
 function openTopics(){renderTopicChoices(selectedTopics);openSheet(topicDialog);}
 document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
 document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
@@ -789,9 +1028,9 @@ function draw(){
  if(!s&&key){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
-   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك وادخل.':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>إشارة<br>بين اتنين</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
+   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك وادخل.':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>لمّة لعب</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
    markup+=
-   '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required>'+
+   '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
    '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
    (!joining?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
@@ -919,8 +1158,15 @@ function drawChat(s){
    const audience=entry.to==null?'':own?' · إلى '+safe(s.names[entry.to]):' · خاص ليك';
    const label=(own?'إنت':safe(s.names[entry.i]))+audience+(entry.kind==='hint'?' · تلميح':'');
    const art=stickerArt[entry.sticker];
-   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'"><small>'+label+'</small><img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"></div>';
-   return '<div class="bubble'+(own?' own':'')+'"><small>'+label+'</small>'+
+   const head='<div class="message-head"><small>'+label+'</small>'+messageActions(entry,own)+'</div>';
+   if(entry.mediaId){
+     const file=entry.mime?.startsWith('image/')
+       ?'<img data-media-image="'+safe(entry.mediaId)+'" alt="صورة في الشات">'
+       :'<button type="button" data-video="'+safe(entry.mediaId)+'">افتح الفيديو</button>';
+     return '<div class="bubble media-bubble'+(own?' own':'')+'">'+head+file+'</div>';
+   }
+   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'">'+head+'<img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"></div>';
+   return '<div class="bubble'+(own?' own':'')+'">'+head+
      (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
  }).join('');
  if(log!==chatRendered){
@@ -931,6 +1177,7 @@ function drawChat(s){
  if(openDialog===chatbox)readChat=Math.max(readChat,latest);
  unread.hidden=openDialog===chatbox||!hasUnread;
  bindPhotoImages();
+ bindChatFiles();
 }
 async function sendHint(to){
  if(await run('hint',{round:state.round,to})){
@@ -976,6 +1223,18 @@ document.querySelector('#pushButton').onclick=()=>{updatePushUi();openSheet(push
 chatButton.onclick=()=>openSheet(chatbox);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
 stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
+document.querySelector('#chat-attach').onclick=()=>{setStickerPanel(false);mediaInput.click();};
+mediaInput.onchange=()=>{showAttachment(mediaInput.files[0]);mediaInput.value='';};
+sendMediaButton.onclick=postAttachment;
+document.querySelector('#cancel-media').onclick=clearAttachment;
+messages.addEventListener('click',async event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.video){showChatVideo(button);return;}
+ if(button.dataset.delete!==undefined){
+   if(await run('delete-message',{messageId:Number(button.dataset.delete)}))showError('اتحذفت للجميع.');
+ }
+});
 document.querySelector('#add-sticker').onclick=()=>photoInput.click();
 document.querySelector('#paste-sticker').onclick=async()=>{
  try{
@@ -1004,9 +1263,12 @@ stickerPicker.addEventListener('click',async event=>{
  }
  const image=button.dataset.photo!==undefined?personalStickers[Number(button.dataset.photo)]:null;
  let sent=false;
+ if(!image&&!button.dataset.sticker)return;
+ setStickerPanel(false);
+ stickerToggle.focus();
  if(image) sent=await run('photo',{data:image.split(',')[1],to:target(chatRecipient.value)});
- else if(button.dataset.sticker) sent=await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)});
- if(sent){setStickerPanel(false);stickerToggle.focus();}
+ else sent=await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)});
+ if(!sent)setStickerPanel(true);
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
@@ -1027,9 +1289,9 @@ screen.addEventListener('click',async e=>{
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');
    try{
-     const text='تعالى نلعب إشارة بين اتنين!';
+     const text='تعالى نلعب لمّة لعب!';
      if(navigator.share){
-       await navigator.share({title:'إشارة بين اتنين',text,url:link.value});
+       await navigator.share({title:'لمّة لعب',text,url:link.value});
        return;
      }
      await navigator.clipboard.writeText(text+'\n'+link.value);

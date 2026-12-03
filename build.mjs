@@ -6,6 +6,8 @@ const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JS
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');
+const media = await readFile('chat-media.mjs','utf8');
+const accounts = await readFile('accounts.mjs','utf8');
 const paths = [
   ['/manifest.webmanifest','manifest.webmanifest','application/manifest+json'],
   ['/sw.js','sw.js','text/javascript; charset=utf-8'],
@@ -16,7 +18,7 @@ const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,t
 )));
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\n';
-await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+game);
+await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+game);
 if (!process.argv.includes('--standalone')) {
   await mkdir('dist/.openai',{recursive:true});
   await copyFile('.openai/hosting.json','dist/.openai/hosting.json');

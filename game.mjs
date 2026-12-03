@@ -420,6 +420,10 @@ function photoType(data){
  if(signature.startsWith('\x89PNG\r\n\x1a\n'))return 'image/png';
  return null;
 }
+function appendChat(r,entry){
+ r.chatId=(r.chatId??0)+1;
+ r.chat=[...r.chat,{...entry,id:r.chatId}].slice(-60);
+}
 function update(r,i,b,now,web) {
  if(b.action==='start' && i===0 && r.phase==='wait' && r.names.length>=2){
    r.phase='play';
@@ -429,7 +433,7 @@ function update(r,i,b,now,web) {
  if(['say','sticker','hint','photo'].includes(b.action) && r.names[1]) {
    const to=b.to??null;
    if(to!==null&&(!Number.isInteger(to)||to<0||to>=r.names.length||to===i)) return false;
-   const chatEntry={i,to,kind:b.action,id:(r.chatId??0)+1};
+   const chatEntry={i,to,kind:b.action};
    if(b.action==='say'){
      chatEntry.message=typeof b.message==='string'?b.message.trim().slice(0,180):'';
      if(!chatEntry.message) return false;
@@ -446,8 +450,7 @@ function update(r,i,b,now,web) {
      chatEntry.message=content(kind,id)[1];
      chatEntry.round=r.round;
    }
-   r.chatId=chatEntry.id;
-   r.chat=[...r.chat,chatEntry].slice(-60);
+   appendChat(r,chatEntry);
    return true;
  }
  if(b.action==='again' && r.phase==='end'){
@@ -497,7 +500,11 @@ function update(r,i,b,now,web) {
 export default {
  scheduled(event,env,ctx){
    const now=Date.now();
-   if(event.cron==='15 * * * *')ctx.waitUntil(env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run());
+   if(event.cron==='15 * * * *')ctx.waitUntil(env.DB.batch([
+     env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(now),
+     env.DB.prepare('DELETE FROM account_sessions WHERE expires < ?').bind(now),
+     env.DB.prepare('DELETE FROM account_limits WHERE bucket < ?').bind(Math.floor(now/900000)-1)
+   ]));
    else ctx.waitUntil(checkLateRooms(env,now));
  },
  async fetch(request,env,ctx) {
@@ -510,6 +517,8 @@ export default {
    }
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
+   if(path==='/account')return accountRoute(request,env.DB);
+   if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;
    try{
@@ -533,7 +542,8 @@ export default {
        return topic?json({topic}):json({error:'الموضوع ده مفيهوش معلومات كفاية لأسئلة واضحة. جرّب موضوع أوسع.'},422);
      }catch{return json({error:'مصدر البحث مش متاح حاليًا. جرّب تاني بعد شوية.'},503);}
    }
-   const name=typeof b.name==='string'?b.name.trim().slice(0,22):'';
+   const profile=(b.action==='create'||b.action==='join')?await accountProfile(db,request):null;
+   const name=profile?.username??(typeof b.name==='string'?b.name.trim().slice(0,22):'');
    if(b.action==='create'){
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
@@ -604,9 +614,14 @@ export default {
        return json({state:view(r,i)});
      }
      const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,r.topics):undefined;
-     if(!update(r,i,action,now,web))return json({state:view(r,i)});
+     const deleted=b.action==='delete-message'?r.chat.find(entry=>entry.i===i&&entry.id===b.messageId):null;
+     if(b.action==='delete-message'){
+       if(!deleted)return json({error:'تقدر تحذف رسالة بعتها بنفسك ولسه موجودة.'},404);
+       r.chat=r.chat.filter(entry=>entry.id!==deleted.id);
+     }else if(!update(r,i,action,now,web))return json({state:view(r,i)});
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
+       if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
        const message=phaseNotice(previousPhase,r.phase);
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
