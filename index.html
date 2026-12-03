@@ -8,6 +8,7 @@
 *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 72% 0%,#402351 0%,transparent 62%),var(--bg);color:var(--ink);font:17px/1.65 system-ui,sans-serif}
 main{width:min(100% - 32px,620px);margin:auto;padding:22px 0 36px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 button,input,a{font:inherit} button,.button{cursor:pointer;border:1px solid var(--line);border-radius:13px;min-height:48px;padding:9px 14px;background:#312348;color:var(--ink);font-weight:700;text-decoration:none;text-align:center}
+ .question{color:var(--ink);font-size:1.13rem;font-weight:700}.answers{padding:0;list-style:none;display:grid;gap:6px}.answers li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 12px;background:#302246;border:1px solid var(--line);border-radius:10px}.host-control{margin-top:14px}
 button:disabled{cursor:default;opacity:.65}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .primary{background:var(--pink);color:#2d1330;border-color:transparent;width:100%}
 .card{background:var(--card);border:1px solid var(--line);border-radius:25px;padding:clamp(16px,5vw,32px);box-shadow:0 20px 60px #0f091c75}
@@ -34,8 +35,9 @@ progress{width:100%;height:9px;accent-color:var(--pink);display:block;margin:10p
 <details id="help"><summary>دليل اللعب</summary><ol>
 <li>كل واحد يلعب من موبايله. صاحب الأوضة يبعت رابط الدعوة ورمز الدخول للي هيلعبوا معاه. لما يوصل العدد لاتنين على الأقل، يضغط «ابدأ اللعب».</li>
 <li>في جولات «الإشارة»، لاعب واحد يشوف الاختيارات والباقي يشوفوا التلميح. الدور بيتبدل كل لغز. اتكلموا في شات الأوضة اللي تحت. ممكن كمان تفتحوا مكالمة عندكم وتلعبوا وأنتم بتتكلموا. عندكم محاولتين، والنقطتين للأولى أو نقطة للتانية.</li>
-<li>في جولات «نفس الموجة»، كل واحد يختار في سرّه. الاختيارات بتتكشف بعد ما الكل يختار، وليكم نقطتين لو كلكم اخترتوا نفس الإجابة.</li>
-<li>فيه ٦ جولات و١٢ نقطة ممكنة. بعد كل نتيجة اضغطوا «جاهز» عشان تكملوا. تقدروا تبدأوا لعبة جديدة في نفس الأوضة بعد النتيجة.</li>
+<li>في «نفس الموجة»، كل لاعب يختار في سرّه. تكسبوا نقطتين لو ثلثين اللاعبين اختاروا نفس الإجابة.</li>
+<li>في «سؤال سريع» كل لاعب بيجاوب على السؤال. في «أقرب رقم» كل واحد بيخمّن رقم، وبعد الجولة هتشوفوا مين كان الأقرب. لو نص المجموعة جاوب صح أو قرّب كفاية تكسبوا نقطة، ولو ثلثينها تكسبوا نقطتين.</li>
+<li>فيه ١٠ جولات و٢٠ نقطة ممكنة. بعد النتيجة الكل يقدر يضغط «جاهز». لو حد اتأخر، صاحب الأوضة يقدر يقفل الجولة أو ينقلكم للجولة اللي بعدها.</li>
 <li>الأوضة صالحة لمدة ٢٤ ساعة. لو الصفحة اتقفلت، افتحوا رابط الأوضة من سجل المتصفح عشان ترجعوا لمكانكم. رابط الدعوة مخصص لدخول لاعب جديد.</li>
 </ol></details>
 <details id="chatbox" hidden><summary>شات الأوضة</summary><div class="chat"><div class="messages" id="messages" role="log"></div><form class="send" id="chat"><input name="message" aria-label="رسالة" placeholder="اكتب تلميح أو رسالة…" maxlength="180" required><button>ابعت</button></form></div></details>
@@ -63,39 +65,66 @@ function draw(){
  const s=state;
  let markup;
  if(!s){
-   markup='<div class="hero"><div class="art" aria-hidden="true"><span>✦</span></div><h1>إشارة بين اتنين</h1><p>ست جولات بين ألغاز واختيارات سرّية. العبوا من ٢ إلى ٤ لاعبين.</p></div>'+
+   markup='<div class="hero"><div class="art" aria-hidden="true"><span>✦</span></div><h1>إشارة بين اتنين</h1><p>١٠ جولات من ٤ أنواع. العبوا من ٢ إلى ١٢ لاعب في أوضة خاصة.</p></div>'+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
    (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
    '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
    (invite?'<p><a href="/" class="button">افتح أوضة جديدة</a></p>':'<small>ابعت رابط الدعوة للي هيلعبوا معاك.</small>');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
-   markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من ٤ · '+s.names.map(safe).join('، ')+'</p>'+
+   markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من '+digit(s.capacity)+' · '+s.names.map(safe).join('، ')+'</p>'+
    (s.i===0 && s.inviteCode?'<p>ابعت رابط الدعوة ورمز الدخول للي هيلعبوا معاك. كل واحد يفتح الرابط عنده ويدخل الرمز.</p><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ رابط الدعوة</button><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ رمز الدخول</button>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'')+
    (s.i===0?'<button class="primary spaced" data-action="start" '+(s.names.length<2?'disabled':'')+'>ابدأ اللعب</button>':'<p>إنت دخلت الأوضة. '+safe(s.names[0])+' يبدأ اللعب من عنده، وهتفتح الجولة هنا تلقائيًا.</p>')+
    (s.names.length<2?'<p>لازم يدخل لاعب تاني على الأقل.</p>':'');
  }else if(s.phase==='end'){
-   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من ١٢</strong> نقطة مع بعض.</p>'+ready('again','العبوا من جديد',s);
+   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+ready('again',s.i===0?'ابدأ لعبة جديدة':'اطلب لعبة جديدة',s);
  }else{
    const reveal=s.phase==='reveal';
-   markup='<div class="row tag"><span>الجولة '+digit(s.round+1)+' من ٦</span><span>'+digit(s.score)+' نقطة</span></div><progress max="6" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><small>'+s.names.map(safe).join('، ')+'</small>';
-   if(s.kind==='match'){
-     markup+='<h2>نفس الموجة</h2><p>'+safe(s.prompt)+'</p>';
+   markup='<div class="row tag"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span>'+digit(s.score)+' نقطة</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><small>'+s.names.map(safe).join('، ')+'</small>';
+
+   if(s.kind!=='puzzle'){
+     const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم'}[s.kind];
+     markup+='<h2>'+title+'</h2><p class="question">'+safe(s.prompt)+'</p>';
      if(reveal){
-       markup+='<p class="clue">'+s.names.map((name,i)=>'<strong>'+safe(name)+'</strong> اختار '+safe(s.options[s.reveal[i]])).join('<br>')+'</p><p>'+ (s.reveal.every(choice=>choice===s.reveal[0])?'نفس الاختيار! كسبتوا نقطتين.':'اختياراتكم مختلفة. اسألوا بعض عن السبب!')+'</p>';
-     }else if(s.selected!==null){
-       markup+='<p class="clue">اخترت '+safe(s.options[s.selected])+'. مستنيين باقي الاختيارات…</p>';
-     }else markup+='<p>اختار في سرّك. هتشوفوا الإجابات أول ما الكل يختار.</p>'+options(s);
+       if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
+       if(s.kind==='estimate') markup+='<p class="clue">الرقم الصح <strong>'+digit(s.target)+'</strong>. '+safe(s.explanation)+'</p>';
+       const closest=s.kind==='estimate'?Math.min(...s.reveal.filter(value=>value!==null).map(value=>Math.abs(value-s.target))):null;
+       const answers=s.names.map((name,i)=>{
+         const value=s.reveal[i];
+         const label=value===null?'ما جاوبش':s.kind==='estimate'?digit(value):safe(s.options[value]);
+         const highlight=value!==null&&(s.kind==='quiz'?value===s.answer:s.kind==='estimate'&&Math.abs(value-s.target)===closest);
+         return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
+       });
+       markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><ul class="answers">'+answers.join('')+'</ul>';
+     }else{
+       const rules={
+         match:'اختار في سرّك. لو تلتين المجموعة اختاروا نفس الإجابة، تاخدوا نقطتين.',
+         quiz:'جاوب من غير ما تشارك اختيارك. الإجابة الصح بتظهر بعد ما الجولة تقفل.',
+         estimate:'اكتب رقم. التخمين يتحسب قريب لو الفرق في حدود '+digit(s.margin)+'.'
+       };
+       markup+='<p>'+rules[s.kind]+'</p><p class="tag" id="response-count" aria-live="polite"></p>';
+       if(s.selected!==null){
+         markup+='<p class="clue">إجابتك اتسجلت: '+(s.kind==='estimate'?digit(s.selected):safe(s.options[s.selected]))+'.</p>';
+       }else if(s.kind==='estimate'){
+         markup+='<form id="estimate"><label for="guess">تخمينك</label><input id="guess" name="guess" dir="ltr" inputmode="numeric" maxlength="7" required><button class="primary">ثبّت الرقم</button></form>';
+       }else markup+=options(s);
+     }
    }else{
      markup+='<h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
-     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. ابعته في شات الأوضة تحت، أو قوله في المكالمة.</p><p class="clue">'+safe(s.clue)+'</p><small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
+     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. ابعته في الشات لـ '+safe(s.names[s.solver])+' أو قوله في المكالمة.</p><p class="clue">'+safe(s.clue)+'</p><small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
      else markup+='<p>إنت معاك الاختيارات. شوف التلميح اللي شريكك هيبعته في الشات أو يقوله في المكالمة.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
    }
-   if(reveal) markup+=ready('next',s.round===5?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
+   if(reveal) markup+=ready('next',s.round===s.total-1?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
+   if(s.i===0) markup+='<button class="host-control" data-action="'+(reveal?'advance':'close')+'">'+(reveal?'كمّل كصاحب الأوضة':'اقفل الجولة واعرض النتيجة')+'</button>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;}
+ const count=document.querySelector('#response-count');
+ if(count){
+   const label=digit(s.count)+' من '+digit(s.names.length)+' جاوبوا';
+   if(count.textContent!==label) count.textContent=label;
+ }
  chatbox.hidden=!s?.names[1];
  const playing=Boolean(s && s.phase==='play');
  if(playing&&!wasPlaying) chatbox.open=true;
@@ -130,6 +159,12 @@ async function run(action,extra={}){
 document.querySelector('#helpButton').onclick=()=>{const h=document.querySelector('#help');h.open=true;h.scrollIntoView({block:'nearest'});};
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
+ if(e.target.id==='estimate'){
+   const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
+   if(!/^\d+$/.test(input)||Number(input)>100000){showError('اكتب رقم صحيح من صفر لـ ١٠٠٬٠٠٠.');return;}
+   run('choose',{round:state.round,choice:Number(input)});
+   return;
+ }
  run(invite?'join':'create',{name:fields.get('name'),code:fields.get('code')});
 });
 screen.addEventListener('click',async e=>{
@@ -163,6 +198,6 @@ async function refresh(){
    await polling;
    polling=null;
  }
- setTimeout(sync,1300);
+ setTimeout(sync,(state?.names.length??0)>4?1900:1300);
 })();
 </script></body></html>
