@@ -221,12 +221,70 @@ function permute(kind,card){
 function sanitizeRecent(value){
  return Array.isArray(value)?value.slice(-240).filter(key=>typeof key==='string'&&/^[a-f0-9]{8}$/.test(key)):[];
 }
-function sequence(recent=[],rounds=12){
+
+function chosenTopics(value){
+ const valid=Array.isArray(value)?[...new Set(value.filter(key=>typeof key==='string'&&Object.hasOwn(TOPICS,key)))]:[];
+ return valid.length?valid:Object.keys(TOPICS);
+}
+const themedRiddles={"science":["بيبان في السما بالليل. ساعات تشوفه كامل وساعات تشوف منه حتة، وهو بيعكس ضوء الشمس.","القمر","المريخ","سحابة","مذنب"],"egypt":["عندي جسم أسد ورأس إنسان، واقف جنب الأهرامات. أنا مين؟","أبو الهول","رمسيس","فنار إسكندرية","تمثال الكاتب"],"places":["بتفرجك على بلاد وطرق وأنهار في إيدك، وبتقدر تطويها وتحطها في الشنطة.","خريطة ورق","جواز سفر","بوصلة","تذكرة"],"sport":["بتلبسني في إيدك في مباراة ملاكمة، عشان أحمي إيدك وانت بتلعب.","قفاز ملاكمة","حذاء جري","واقي ركبة","عصابة رأس"],"film":["ورا الكواليس. بيقفّل اللقطة بصوت خَبطة، وعليه اسم المشهد والمحاولة.","كلاكيت","كشاف","مكبر صوت","تذكرة"],"food":["أنا بودرة بتضيفها للعجين وتستنى، وبساعده يعلى لما الظروف مناسبة.","خميرة","سكر بودرة","كاكاو","نشا"],"tech":["بتنقل كلامك لجهاز أو مكالمة، وتقدر تكتمه لو مش عايز حد يسمعك.","ميكروفون","شاحن","كاميرا","شاشة"],"words":["اسم علامة فيها خط منحني وتحته نقطة. مكانها المعتاد آخر الكلام اللي بيطلب إجابة.","علامة استفهام","فاصلة","نقطة","علامة تعجب"],"math":["عدد من ١ لحد ١٠. لو ضربته في نفسه يطلع نفس العدد.","١","٢","٥","٩"],"nature":["أفتح جناحات ملونة، وقبل ما أطير كنت يرقة. أنا إيه؟","فراشة","نحلة","بطريق","عصفور"],"art":["معايا دائرة اختيار الألوان في شغل الرسم. الفنان ممكن يحط عليها الألوان عشان يخلطها.","لوحة خلط الألوان","مبراة","برواز","مسطرة"],"daily":["بيديني اتجاه حتى وأنا من غير إنترنت، والإبرة بتشاور ناحية الشمال.","بوصلة","ميزان","ترمومتر","كشاف"]};
+const matchPrompts=[
+ 'تختاروا إيه لو معاكم قرار واحد؟','هتجرّبوا إيه أول مرة؟','تختاروا إيه لحد عيد ميلاده النهاردة؟',
+ 'تختاروا إيه لو ناويين تعملوا ذكرى جديدة؟','تبدأوا بإيه لو معاكو نص ساعة بس؟','ترشّحوا إيه لضيف أول مرة يخرج معاكم؟'
+];
+function themedCard(kind,topic,seen){
+ const [label,scene,group,item,choices,questions,order]=TOPICS[topic];
+ const a=between(11,78), b=between(3,24), when=pairs[1][between(0,pairs[1].length-1)];
+ if(kind==='match')return ['في '+scene+' '+when+'، '+matchPrompts[between(0,matchPrompts.length-1)],choices];
+ if(kind==='vote')return ['في '+scene+' '+when+'، مين فينا '+voteTraits[between(0,voteTraits.length-1)]+'؟'];
+ if(kind==='order'){
+   const card=[order[0],order.slice(1),'قارن البداية والنهاية، وبعدها رتّب اللي بينهم.'];
+   if(!seen.has(fingerprint(kind,card)))return card;
+   const numbers=[a,a+b,a+2*b,a+3*b];
+   const asc=Math.random()<.5;
+   return ['في '+scene+'، رتّب عدد الـ'+item+' '+(asc?'من الأقل للأكتر':'من الأكتر للأقل')+'، اللي بيبدأ من '+ar(a)+' لحد '+ar(a+3*b)+'.',
+     (asc?numbers:numbers.reverse()).map(ar),'المهم تبدأ من الطرف المطلوب، مش من أول كارت ظاهر.'];
+ }
+ if(kind==='quiz'){
+   const bank=shuffled(questions).map(question=>{
+     const [prompt,...options]=question.split('|');
+     return [prompt,options,0,'الإجابة هي '+options[0]+'.'];
+   });
+   const available=bank.find(card=>!seen.has(fingerprint(kind,card)));
+   if(available)return available;
+ }
+ const total=a*b;
+ const prompt='في '+scene+' فيه '+ar(a)+' × «'+group+'»، وكل واحدة فيها '+ar(b)+' × «'+item+'». العدد الكلي كام؟';
+ if(kind==='estimate')return [prompt,total,Math.max(10,Math.round(total*.08)),'العدد الكلي '+ar(a)+' × '+ar(b)+' = '+ar(total)+'.'];
+ if(kind==='quiz')return [prompt,[total,total+b,total-b,total+a].map(ar),0,'اضرب عدد المجموعات في عدد العناصر جوه كل مجموعة.'];
+ const [riddle,...alternatives]=themedRiddles[topic];
+ const authored=[label,riddle,alternatives,0];
+ if(!seen.has(fingerprint(kind,authored)))return authored;
+ const clue='الرمز في '+scene+' بيبدأ بـ '+ar(a)+'، وبعدها '+ar(a+b)+'، وبعدها '+ar(a+2*b)+'. نفس الزيادة كل مرة. اختار الرقم اللي بعدهم.';
+ const answer=a+3*b;
+ return [label,clue,[answer,answer+b,answer-1,answer+1].map(ar),0];
+}
+
+function sequence(recent=[],rounds=12,topics=null){
  const seen=new Set(recent);
  const modes=['puzzle','match','quiz','estimate','vote','order'];
  const tail=rounds===6?modes.slice(1):[...modes.slice(1),...modes];
+ let topicOrder=topics?shuffled(topics):[];
  const order=['puzzle',...shuffled(tail)]
    .map(kind=>{
+     if(topics){
+       if(!topicOrder.length)topicOrder=shuffled(topics);
+       const topic=topicOrder.pop();
+       let card=themedCard(kind,topic,seen);
+       for(let attempt=0;seen.has(fingerprint(kind,card))&&attempt<100;attempt++)card=themedCard(kind,topic,seen);
+       // A heavily used category can exhaust its fixed preference prompts.
+       if(seen.has(fingerprint(kind,card))&&(kind==='match'||kind==='vote')){
+         let version=between(100,99999);
+         const prompt=card[0];
+         do{card=[prompt+' / بطاقة '+ar(version++),...card.slice(1)];}while(seen.has(fingerprint(kind,card)));
+       }
+       seen.add(fingerprint(kind,card));
+       return [kind,permute(kind,card),topic];
+     }
      const unused=shuffled(freshBanks[kind]).filter(card=>!seen.has(fingerprint(kind,card)));
      let card=unused.length&&Math.random()<.7?unused[0]:factories[kind]();
      while(seen.has(fingerprint(kind,card)))card=factories[kind]();
@@ -263,13 +321,14 @@ function tally(r,kind,id){
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
- const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity};
+ const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,topics:r.topics};
  if(i===0){
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
  }
  if (phase==='wait' || phase==='end') return result;
- const [kind,id]=cardAt(r,round);
+ const [kind,id,topic]=cardAt(r,round);
+ if(topic)result.topic=topic;
  if (kind!=='puzzle') {
    const reveal=phase==='reveal';
    const count=r.answers.filter(value=>value!==null).length;
@@ -355,7 +414,7 @@ function update(r,i,b) {
        const [kind,id]=cardAt(r,index);
        return fingerprint(kind,content(kind,id));
      });
-     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12,r.topics),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
      resetRound(r);
    }
    return true;
@@ -395,7 +454,7 @@ export default {
  scheduled(_event,env,ctx){
    ctx.waitUntil(env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(Date.now()).run());
  },
- async fetch(request,env) {
+ async fetch(request,env,ctx) {
    const path=new URL(request.url).pathname;
    if(request.method==='GET' && Object.hasOwn(ASSETS,path)){
      const [contentType,base64]=ASSETS[path];
@@ -403,6 +462,7 @@ export default {
        headers:{'Content-Type':contentType,'Cache-Control':path==='/sw.js'?'no-cache':'public, max-age=3600'}
      });
    }
+   if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;
@@ -421,7 +481,8 @@ export default {
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
      const rounds=b.rounds===6?6:12;
-     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,...sequence(sanitizeRecent(b.recent),rounds),answers:[null],guesses:[],ready:[false],chat:[]};
+     const topics=chosenTopics(b.topics);
+     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,...sequence(sanitizeRecent(b.recent),rounds,topics),answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -446,11 +507,15 @@ export default {
        const seat=r.names.length;
        r.names.push(name);r.keys.push(token);r.answers.push(null);r.ready.push(false);
        const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
-       if(saved.meta.changes) return json({id:b.id,token,state:view(r,seat)});
+       if(saved.meta.changes){
+         if(seat===1&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'لاعب تاني وصل. الأوضة جاهزة تبدأ.',seat,0));
+         return json({id:b.id,token,state:view(r,seat)});
+       }
        continue;
      }
      const i=typeof b.token==='string'?r.keys.indexOf(b.token):-1;
      if(i<0) return json({error:'الدخول للأوضة محتاج رابط الدعوة أو نفس المتصفح اللي دخلت منه.'},403);
+     if(b.action==='push-on'||b.action==='push-off')return updatePush(env,b.id,i,b.action,b.subscription);
      if(b.action==='sticker-image')return roomImage(db,b.id,r,i,b.imageId);
      if(b.action==='photo'&&!savedImageId){
        const to=b.to??null;
@@ -464,10 +529,15 @@ export default {
        if(!stored.meta.changes)return json({error:'الأوضة وصلت للحد بتاع ملصقات الصور.'},409);
        savedImageId=imageId;
      }
+     const previousPhase=r.phase;
      const action=b.action==='photo'?{...b,imageId:savedImageId}:b;
      if(b.action==='state'||!update(r,i,action)) return json({state:view(r,i)});
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
-     if(saved.meta.changes) return json({state:view(r,i)});
+     if(saved.meta.changes){
+       const message=phaseNotice(previousPhase,r.phase);
+       if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
+       return json({state:view(r,i)});
+     }
    }
    return json({error:'الأوضة مشغولة لحظة. جرّب تاني.'},503);
  }

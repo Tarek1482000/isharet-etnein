@@ -1,6 +1,9 @@
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
-const html = await readFile('index.html','utf8');
+import {topicPacks} from './topics.mjs';
+const labels=Object.fromEntries(Object.entries(topicPacks).map(([key,pack])=>[key,pack[0]]));
+const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels));
 const game = await readFile('game.mjs','utf8');
+const push = await readFile('push.mjs','utf8');
 const paths = [
   ['/manifest.webmanifest','manifest.webmanifest','application/manifest+json'],
   ['/sw.js','sw.js','text/javascript; charset=utf-8'],
@@ -10,8 +13,8 @@ const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,t
   [url,[type,await readFile('pwa/'+file,'base64')]]
 )));
 await mkdir('dist/server',{recursive:true});
-const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\n';
-await writeFile('dist/server/index.js',payload+game);
+const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\n';
+await writeFile('dist/server/index.js',payload+push+'\n'+game);
 if (!process.argv.includes('--standalone')) {
   await mkdir('dist/.openai',{recursive:true});
   await copyFile('.openai/hosting.json','dist/.openai/hosting.json');

@@ -96,6 +96,17 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .order-slots li{padding:5px 9px;border:1px dashed var(--line);border-radius:9px;min-height:42px;color:var(--muted)}
 .order-slots li.filled{color:var(--mint);border-style:solid;background:#263746}
 .order-actions{margin-top:10px}.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
+
+.topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.topic-option{display:flex;align-items:center;gap:7px;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:6px 8px;background:#2b1e41;font-size:.91rem;cursor:pointer}
+.topic-option:has(input:checked){border-color:var(--mint);background:#243748;color:var(--mint)}
+.topic-option input{margin:0;width:19px;height:19px;min-height:0;padding:0;accent-color:var(--mint);flex:none}
+.topic-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:7px}
+.topic-chip{display:inline-block;background:#43334d;padding:4px 9px;border-radius:9px;font-size:.82rem;color:var(--gold)}
+#topic-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.push-controls{margin:8px 0}
+@media(max-width:390px){.mobile-nav{gap:5px;padding-inline:8px}.mobile-nav button{font-size:.85rem;padding-inline:3px}}
+
 </style>
 </head>
 <body><main>
@@ -107,6 +118,7 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
   <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
   <button type="button" id="helpButton">الشرح</button>
   <button type="button" id="soundButton">الصوت</button>
+  <button type="button" id="pushButton" hidden>التنبيه</button>
 </nav>
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
@@ -150,6 +162,19 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
   <label for="sound-volume">مستوى الصوت <output id="sound-level" for="sound-volume"></output></label>
   <input id="sound-volume" type="range" min="0" max="100" step="5">
   <div class="row"><button type="button" id="sound-mute" aria-pressed="false">اكتم الصوت</button><button type="button" id="sound-preview">جرّب الصوت</button></div>
+</div></dialog>
+
+<dialog id="topics" aria-labelledby="topics-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="topics-title">مواضيع الماتش</h2><button type="button" data-close>رجوع</button></div>
+  <div class="row"><button type="button" id="topics-all">اختار الكل</button><button type="button" id="topics-clear">امسح الاختيار</button></div>
+  <p>لو اخترت مواضيع أكتر من عدد الجولات، كل ماتش هياخد عيّنة منها.</p><div class="topic-grid" id="topic-grid"></div>
+  <button class="primary" type="button" id="topics-apply">ثبّت الاختيار</button>
+</div></dialog>
+<dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <p>فعّلها علشان تعرف لما اللعب يبدأ أو جولة تتغيّر. اضغط التنبيه عشان ترجع لنفس الأوضة.</p>
+  <p id="push-status" role="status"></p>
+  <button class="primary" type="button" id="push-switch" disabled>فعّل التنبيهات</button>
 </div></dialog>
 </main>
 <script>
@@ -296,7 +321,7 @@ function dismissSheet(){
 window.addEventListener('popstate',()=>{
  if(openDialog){openDialog.close();openDialog=null;}
 });
-for(const dialog of [help,chatbox,document.querySelector('#sound')]){
+for(const dialog of [help,chatbox,document.querySelector('#sound'),document.querySelector('#topics'),document.querySelector('#notifications')]){
  dialog.querySelector('[data-close]').onclick=dismissSheet;
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
 }
@@ -306,6 +331,106 @@ if(!query.has('join')){
 }
 const safe=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const digit=n=>Number(n).toLocaleString('ar-EG');
+
+const topicLabels=__TOPIC_LABELS__;
+const topicIds=Object.keys(topicLabels);
+const topicDialog=document.querySelector('#topics');
+const topicGrid=document.querySelector('#topic-grid');
+const topicApply=document.querySelector('#topics-apply');
+let selectedTopics=topicIds;
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:topics')??'null');
+ if(Array.isArray(saved)&&saved.length)selectedTopics=topicIds.filter(id=>saved.includes(id));
+ if(!selectedTopics.length)selectedTopics=topicIds;
+}catch{}
+function clearTopicForm(all){
+ for(const box of topicGrid.querySelectorAll('input'))box.checked=all;
+ countTopics();
+}
+function countTopics(){
+ const count=topicGrid.querySelectorAll('input:checked').length;
+ topicApply.disabled=count===0;
+ topicApply.textContent=count===topicIds.length?'ثبّت الاختيار · الكل':'ثبّت الاختيار · '+digit(count);
+}
+function openTopics(){
+ topicGrid.innerHTML=topicIds.map(id=>'<label class="topic-option"><input type="checkbox" value="'+id+'" '+
+    (selectedTopics.includes(id)?'checked':'')+'><span>'+safe(topicLabels[id])+'</span></label>').join('');
+ countTopics();
+ openSheet(topicDialog);
+}
+document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
+document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
+topicGrid.onchange=countTopics;
+topicApply.onclick=()=>{
+ selectedTopics=Array.from(topicGrid.querySelectorAll('input:checked'),box=>box.value);
+ try{localStorage.setItem('eshara:topics',JSON.stringify(selectedTopics));}catch{}
+ const label=document.querySelector('#topic-button span');
+ if(label)label.textContent=topicSelectionLabel();
+ dismissSheet();
+};
+function topicSelectionLabel(){
+ if(selectedTopics.length===topicIds.length)return 'الكل';
+ if(selectedTopics.length===1)return topicLabels[selectedTopics[0]];
+ return digit(selectedTopics.length)+' مواضيع';
+}
+const pushDialog=document.querySelector('#notifications');
+const pushSwitch=document.querySelector('#push-switch');
+const pushStatus=document.querySelector('#push-status');
+const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let pushManager=null, serverPushKey=null, pushKnown=false, pushBusy=false;
+function pushEnabled(){
+ try{return localStorage.getItem('eshara:push:'+invite)==='on';}catch{return false;}
+}
+function updatePushUi(){
+ const turnedOn=pushEnabled();
+ pushSwitch.textContent=turnedOn?'اقفل التنبيهات':'فعّل التنبيهات';
+ pushSwitch.disabled=!pushManager||!serverPushKey||pushBusy||!state;
+ if(!pushSupported){
+   pushStatus.textContent='لو على iPhone، ضيف اللعبة للشاشة الرئيسية وافتحها من الأيقونة عشان تقدر تفعّل التنبيهات.';
+ }else if(Notification.permission==='denied'){
+   pushStatus.textContent='المتصفح مانع التنبيهات. اسمح بيها من إعدادات الموقع.';
+ }else if(!pushKnown){
+   pushStatus.textContent='بنتأكد إن التنبيهات متاحة…';
+ }else if(!serverPushKey){
+   pushStatus.textContent='التنبيهات مش متاحة حاليًا.';
+ }else{
+   pushStatus.textContent=turnedOn?'التنبيهات شغالة للأوضة دي على الجهاز ده.':'التنبيهات مقفولة للأوضة دي.';
+ }
+}
+function decodePushKey(value){
+ const binary=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));
+ return Uint8Array.from(binary,char=>char.charCodeAt(0));
+}
+pushSwitch.onclick=async()=>{
+ if(pushBusy||pushSwitch.disabled)return;
+ pushBusy=true;
+ const turnedOn=pushEnabled();
+ try{
+   // Starting subscribe directly from this tap allows Safari to show permission.
+   const subscription=turnedOn?await pushManager.getSubscription():await pushManager.subscribe({
+     userVisibleOnly:true,applicationServerKey:decodePushKey(serverPushKey)
+   });
+   if(subscription)await api(turnedOn?'push-off':'push-on',{subscription:subscription.toJSON()});
+   localStorage.setItem('eshara:push:'+invite,turnedOn?'off':'on');
+   updatePushUi();
+ }catch(error){
+   updatePushUi();
+   if(Notification.permission!=='denied')pushStatus.textContent=error.code?error.message:'التنبيهات ما اتفعّلتش. جرّب من إعدادات المتصفح.';
+ }finally{pushBusy=false;pushSwitch.disabled=!pushManager||!serverPushKey||!state;}
+};
+async function registerNotifications(){
+ if(!('serviceWorker' in navigator))return;
+ try{
+   await navigator.serviceWorker.register('/sw.js');
+   if(pushSupported){
+     const registration=await navigator.serviceWorker.ready;
+     pushManager=registration.pushManager;
+     const response=await fetch('/push-key');
+     serverPushKey=(await response.json()).key;
+   }
+ }catch{}finally{pushKnown=true;updatePushUi();}
+}
+
 
 const soundDialog=document.querySelector('#sound');
 const soundVolume=document.querySelector('#sound-volume');
@@ -317,13 +442,37 @@ try{
  if(saved&&Number.isFinite(saved.volume))audioVolume=Math.max(0,Math.min(1,saved.volume));
  if(saved&&typeof saved.muted==='boolean')audioMuted=saved.muted;
 }catch{}
-const tunes={
- tap:[[440,.045]],
- round:[[440,.07],[660,.11]],
- win:[[523,.08],[659,.08],[784,.14]],
- result:[[440,.075],[392,.13]],
- message:[[760,.055],[950,.065]]
+
+const toneThemes={
+ puzzle:{root:220,voice:'triangle',phrase:[0,3,7,12]},
+ match:{root:277,voice:'sine',phrase:[0,7,12,16]},
+ quiz:{root:262,voice:'triangle',phrase:[0,4,7,11]},
+ estimate:{root:196,voice:'sine',phrase:[0,5,7,12]},
+ vote:{root:247,voice:'triangle',phrase:[0,4,9,12]},
+ order:{root:294,voice:'triangle',phrase:[0,2,5,9]}
 };
+function soundPattern(event,s){
+ const theme=toneThemes[s?.kind]??toneThemes.puzzle;
+ const question=(s?.topic??'')+(s?.prompt??s?.title??'');
+ let seed=0;
+ for(const letter of question)seed=(seed*31+letter.codePointAt(0))>>>0;
+ const offset=[-3,-2,0,2,3,5][seed%6];
+ const [low,mid,high,top]=theme.phrase;
+ const options={
+   round:[[low,.09],[mid,.09],[high,.11],[top,.19]],
+   win:[[mid,.08],[high,.09],[top,.11],[top+5,.23]],
+   result:[[high,.11],[mid,.09],[low,.17]],
+   miss:[[mid,.07],[low-2,.12]],
+   message:[[high,.06],[top,.12]],
+   choice:[[mid,.06],[high,.09]],
+   order:[[(s?.step??0)*2+low,.06]],
+   undo:[[mid,.055],[low,.07]],
+   sticker:[[top,.06],[mid,.06],[top+4,.09]]
+ };
+ const phrase=options[event];
+ const root=theme.root*2**(offset/12);
+ return {voice:theme.voice,notes:phrase.map(([tone,length])=>[root*2**(tone/12),length])};
+}
 function activateAudio(){
  if(audioMuted||audioVolume===0)return;
  const Context=window.AudioContext||window.webkitAudioContext;
@@ -333,23 +482,25 @@ function activateAudio(){
    if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
  }catch{}
 }
-function playSound(name){
+
+function playSound(event,context=state){
  if(!audioContext||audioContext.state!=='running'||audioMuted||audioVolume===0)return;
  const now=audioContext.currentTime;
- if(now-lastSound<.13)return;
+ if(now-lastSound<(event==='order'?.045:.1))return;
  lastSound=now;
+ const pattern=soundPattern(event,context);
  let time=now;
- for(const [frequency,length] of tunes[name]){
-   const tone=audioContext.createOscillator();
+ for(const [frequency,length] of pattern.notes){
+   const oscillator=audioContext.createOscillator();
    const gain=audioContext.createGain();
-   tone.type='sine';
-   tone.frequency.value=frequency;
+   oscillator.type=pattern.voice;
+   oscillator.frequency.value=frequency;
    gain.gain.setValueAtTime(.0001,time);
-   gain.gain.exponentialRampToValueAtTime(.17*audioVolume,time+.012);
+   gain.gain.exponentialRampToValueAtTime(.22*audioVolume,time+.012);
    gain.gain.exponentialRampToValueAtTime(.0001,time+length);
-   tone.connect(gain);gain.connect(audioContext.destination);
-   tone.start(time);tone.stop(time+length+.01);
-   time+=length+.012;
+   oscillator.connect(gain);gain.connect(audioContext.destination);
+   oscillator.start(time);oscillator.stop(time+length+.01);
+   time+=length+.018;
  }
 }
 function updateAudioControls(){
@@ -366,11 +517,12 @@ function soundFor(s){
  if(!s){soundState=null;return;}
  const latest=s.chat.filter(entry=>entry.i!==s.i).at(-1)?.id??0;
  const previous=soundState;
- soundState={round:s.round,phase:s.phase,latest};
+ soundState={round:s.round,phase:s.phase,latest,tries:s.guesses.length};
  if(!previous)return;
  if(s.phase==='reveal'&&previous.phase!=='reveal')playSound(s.earned?'win':'result');
  else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))playSound('round');
  else if(s.phase==='end'&&previous.phase!=='end')playSound('win');
+ else if(s.kind==='puzzle'&&s.phase==='play'&&s.guesses.length>previous.tries)playSound('miss');
  else if(latest>previous.latest)playSound('message');
 }
 document.addEventListener('pointerdown',activateAudio,{passive:true});
@@ -382,7 +534,9 @@ document.querySelector('#sound-preview').onclick=async()=>{
  if(audioContext?.state==='suspended'&&!audioMuted&&audioVolume>0){
    try{await audioContext.resume();}catch{}
  }
- playSound('round');
+ const kinds=Object.keys(toneThemes);
+ const kind=state?.kind??kinds[Math.floor(Math.random()*kinds.length)];
+ playSound('round',{kind,prompt:'صوت تجريبي '+Math.floor(Math.random()*1000)});
 };
 updateAudioControls();
 
@@ -406,12 +560,12 @@ function draw(){
    markup='<div class="hero"><div class="art"><img src="/icons/192.png" width="85" height="85" alt=""></div><h1>إشارة بين اتنين</h1><p>ألغاز وألعاب جماعية بالمصري.<br> العبوا من ٢ إلى ١٢ في أوضة خاصة.</p></div>'+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
    (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
-   (!invite?'<fieldset class="round-pick"><legend>اختار الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6"><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12" checked><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset>':'')+
+   (!invite?'<fieldset class="round-pick"><legend>اختار الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6"><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12" checked><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button>':'')+
    '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
    (invite?'<p><a href="/" class="button">الرئيسية</a></p>':/^[a-f0-9]{16}$/.test(lastRoom)?'<p><a href="/?room='+lastRoom+'" class="button">ارجع لآخر أوضة</a></p>':'<small>شارك الدعوة مع اللي هيلعبوا معاك.</small>');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
-   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+
+   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length?'كل المواضيع':s.topics.map(id=>topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0 && s.inviteCode?'<p>شارك الرابط ورمز الدخول مع اللي هيلعبوا.</p><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div><button data-action="copy-invite">انسخ الدعوة والرمز مع بعض</button></div>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'')+
    (s.i===0?'<button class="primary spaced" data-action="start" '+(s.names.length<2?'disabled':'')+'>ابدأ اللعب</button>':'<p>إنت دخلت الأوضة. '+safe(s.names[0])+' يبدأ اللعب من عنده، وهتفتح الجولة هنا تلقائيًا.</p>')+
@@ -424,6 +578,7 @@ function draw(){
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
    markup='<div class="row tag"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span>'+digit(s.score)+' نقطة</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><small>'+s.names.map(safe).join('، ')+'</small>';
 
+   if(s.topic)markup+='<div class="topic-chips"><span class="topic-chip">'+safe(topicLabels[s.topic])+'</span></div>';
    if(s.kind!=='puzzle'){
      const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><p class="question">'+safe(s.prompt)+'</p>';
@@ -473,6 +628,7 @@ function draw(){
  }
  homeLink.hidden=!invite;
  gameButton.hidden=!s;
+ document.querySelector('#pushButton').hidden=!s;
  chatButton.hidden=!s?.names[1];
  drawChat(s);
  soundFor(s);
@@ -561,7 +717,10 @@ async function run(action,extra={}){
    state=result.state;
    remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
-   draw();if(action==='choose'||action==='sticker'||action==='photo'||action==='hint')playSound('tap');showError();return true;
+   draw();
+   if(action==='choose'||action==='hint')playSound('choice');
+   if(action==='sticker'||action==='photo')playSound('sticker');
+   showError();return true;
  }catch(error){
    showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
    return false;
@@ -569,6 +728,7 @@ async function run(action,extra={}){
 }
 document.querySelector('#helpButton').onclick=()=>openSheet(help);
 document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
+document.querySelector('#pushButton').onclick=()=>{updatePushUi();openSheet(pushDialog);};
 chatButton.onclick=()=>openSheet(chatbox);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
 stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
@@ -614,12 +774,13 @@ screen.addEventListener('submit',e=>{
    return;
  }
  if(invite)run('join',{name:fields.get('name'),code:fields.get('code')});
- else run('create',{name:fields.get('name'),rounds:Number(fields.get('rounds')),recent});
+ else run('create',{name:fields.get('name'),rounds:Number(fields.get('rounds')),topics:selectedTopics,recent});
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
- if(b.dataset.action==='copy-invite'){
+ if(b.dataset.action==='topics'){openTopics();}
+ else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');
    const code=document.querySelector('#invite-code');
    try{
@@ -632,10 +793,10 @@ screen.addEventListener('click',async e=>{
    try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
    catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
  }else if(b.dataset.order!==undefined){
-   ordering.push(Number(b.dataset.order));draw();
+   ordering.push(Number(b.dataset.order));playSound('order',{...state,step:ordering.length});draw();
    screen.querySelector(ordering.length===4?'[data-action="confirm-order"]':'[data-order]:not([disabled])')?.focus();
  }else if(b.dataset.action==='undo-order'){
-   const removed=ordering.pop();draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
+   const removed=ordering.pop();playSound('undo');draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
  }else if(b.dataset.action==='confirm-order'){
    const choice=ordering.reduce((code,value)=>code*4+value,0);
    run('choose',{round:state.round,choice});
@@ -647,7 +808,7 @@ document.querySelector('#chat').addEventListener('submit',async e=>{
  e.preventDefault();const input=e.target.elements.message, message=input.value;
  if(await run('say',{message,to:target(chatRecipient.value)})&&input.value===message)input.value='';
 });
-if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+registerNotifications();
 draw();
 async function refresh(){
  try{
