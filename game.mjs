@@ -327,6 +327,10 @@ const view = (r,i) => {
    if(phase==='wait') result.inviteCode=r.inviteCode;
  }
  if (phase==='wait' || phase==='end') return result;
+ if(phase==='play'&&Number.isFinite(r.dueAt)){
+   result.dueAt=r.dueAt;
+   result.serverTime=Date.now();
+ }
  const [kind,id,topic]=cardAt(r,round);
  if(topic)result.topic=topic;
  if (kind!=='puzzle') {
@@ -349,16 +353,46 @@ const view = (r,i) => {
    ...(player!==i||phase==='reveal'?{clue}:{}),
    ...(phase==='reveal'?{answer,success:guesses.includes(answer),earned:r.earned??(guesses.includes(answer)?3-guesses.length:0)}:{})};
 };
+
+const answerWindow=60000;
+function waitingPlayers(r){
+ const [kind]=cardAt(r,r.round);
+ if(kind==='puzzle')return [solver(r)];
+ return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
+}
+async function remindLate(env,id,version,r,now){
+ if(r.phase!=='play'||!Number.isFinite(r.dueAt)||r.dueAt>now||r.reminded)return;
+ const waiting=waitingPlayers(r);
+ if(!waiting.length)return;
+ const claimed=await env.DB.prepare("UPDATE rooms SET data=json_set(data,'$.reminded',1), version=version+1 WHERE id=? AND version=?")
+   .bind(id,version).run();
+ if(claimed.meta.changes)await notifyPlayers(env,id,'وقت الرد عدى. الجولة لسه مفتوحة، ارجع كمّل.',-1,waiting);
+}
+async function checkLateRooms(env,now){
+ const {results}=await env.DB.prepare(`
+   SELECT id,version,data FROM rooms
+   WHERE json_extract(data,'$.phase')='play'
+     AND json_extract(data,'$.reminded')=0
+     AND json_extract(data,'$.dueAt')<=?
+     AND expires>=?
+   ORDER BY json_extract(data,'$.dueAt') LIMIT 1
+ `).bind(now,now).all();
+ for(const row of results)await remindLate(env,row.id,row.version,JSON.parse(row.data),now);
+}
+
 function finishRound(r,points){
  r.score+=points;
  r.earned=points;
  r.phase='reveal';
+ r.dueAt=null;
 }
-function resetRound(r){
+function resetRound(r,now){
  r.answers=r.names.map(()=>null);
  r.ready=r.names.map(()=>false);
  r.guesses=[];
  r.earned=0;
+ r.dueAt=r.phase==='play'?now+answerWindow:null;
+ r.reminded=false;
 }
 async function roomImage(db,roomId,r,i,imageId){
  if(typeof imageId!=='string'||!/^[a-f0-9]{24}$/.test(imageId)||
@@ -378,9 +412,10 @@ function photoType(data){
  if(signature.startsWith('\x89PNG\r\n\x1a\n'))return 'image/png';
  return null;
 }
-function update(r,i,b) {
+function update(r,i,b,now) {
  if(b.action==='start' && i===0 && r.phase==='wait' && r.names.length>=2){
    r.phase='play';
+   resetRound(r,now);
    return true;
  }
  if(['say','sticker','hint','photo'].includes(b.action) && r.names[1]) {
@@ -416,7 +451,7 @@ function update(r,i,b) {
        return fingerprint(kind,content(kind,id));
      });
      Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12,r.topics),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
-     resetRound(r);
+     resetRound(r,now);
    }
    return true;
  }
@@ -426,7 +461,7 @@ function update(r,i,b) {
    if(b.action==='advance'||r.ready.every(Boolean)){
      r.round++;
      r.phase=r.round===r.order.length?'end':'play';
-     resetRound(r);
+     resetRound(r,now);
    }
    return true;
  }
@@ -452,8 +487,10 @@ function update(r,i,b) {
  return true;
 }
 export default {
- scheduled(_event,env,ctx){
-   ctx.waitUntil(env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(Date.now()).run());
+ scheduled(event,env,ctx){
+   const now=Date.now();
+   if(event.cron==='15 * * * *')ctx.waitUntil(env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run());
+   else ctx.waitUntil(checkLateRooms(env,now));
  },
  async fetch(request,env,ctx) {
    const path=new URL(request.url).pathname;
@@ -524,6 +561,7 @@ export default {
      const i=typeof b.token==='string'?r.keys.indexOf(b.token):-1;
      if(i<0) return json({error:'الدخول للأوضة محتاج رابط الدعوة أو نفس المتصفح اللي دخلت منه.'},403);
      if(b.action==='push-on'||b.action==='push-off')return updatePush(env,b.id,i,b.action,b.subscription);
+     if(b.action==='push-presence')return setPushPresence(env,b.id,i,b,now);
      if(b.action==='sticker-image')return roomImage(db,b.id,r,i,b.imageId);
      if(b.action==='photo'&&!savedImageId){
        const to=b.to??null;
@@ -539,7 +577,11 @@ export default {
      }
      const previousPhase=r.phase;
      const action=b.action==='photo'?{...b,imageId:savedImageId}:b;
-     if(b.action==='state'||!update(r,i,action)) return json({state:view(r,i)});
+     if(b.action==='state'){
+       if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,row.version,r,now));
+       return json({state:view(r,i)});
+     }
+     if(!update(r,i,action,now))return json({state:view(r,i)});
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        const message=phaseNotice(previousPhase,r.phase);

@@ -140,6 +140,11 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 @media(max-width:360px){.hero{grid-template-columns:1fr 58px}.hero .brand-icon{width:58px;height:58px}.choice-grid button{padding-inline:8px}}
 
 .connection{padding:9px 11px;border-radius:12px;background:#3b2b3e;color:var(--gold);font-size:.9rem;margin:0 0 9px}.connection:empty{display:none}
+.round-timer{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #4b7c70;border-radius:10px;background:#243d42;color:var(--mint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.round-timer.urgent{border-color:var(--gold);color:var(--gold);background:#443442}
+.round-timer.late{border-color:var(--pink);color:var(--pink)}
+#round-timer-status{font-size:.86rem;color:var(--gold);margin:2px 0 8px}
+#round-timer-status:empty{display:none}
 </style>
 </head>
 <body><main>
@@ -163,7 +168,7 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
     <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
     <li><strong>مين فينا؟</strong> · صوّتوا لاسم من الأوضة. لو ثلثينكم اختاروا نفس الشخص، تكسبوا نقطتين.</li>
     <li><strong>رتّبها</strong> · اضغط على الكروت بالترتيب المطلوب وبعدين ثبّت إجابتك. نقاطها زي «سؤال سريع».</li>
-    <li>بعد كل نتيجة اضغطوا «جاهز». صاحب الأوضة يقدر يكمّل لو حد اتأخر. الأوضة صالحة لمدة ٢٤ ساعة.</li>
+    <li>الجولة ليها عدّاد دقيقة. لو الوقت عدى، لسه تقدروا تجاوبوا. بعد كل نتيجة اضغطوا «جاهز». صاحب الأوضة يقدر يكمّل لو حد اتأخر. الأوضة صالحة لمدة ٢٤ ساعة.</li>
   </ol>
   <details><summary>إضافة اللعبة للشاشة الرئيسية</summary><p>على iPhone افتح اللعبة في Safari، واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». على Android افتح قائمة Chrome واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p></details>
 </div></dialog>
@@ -207,7 +212,7 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 </div></dialog>
 <dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
-  <p>فعّلها علشان تعرف لما اللعب يبدأ أو جولة تتغيّر. اضغط التنبيه عشان ترجع لنفس الأوضة.</p>
+  <p>لو الصفحة في الخلفية، التنبيه هيوصلك عند بداية الجولة أو لو دورك اتأخر. اضغط عليه عشان ترجع لنفس الأوضة.</p>
   <p id="push-status" role="status"></p>
   <button class="primary" type="button" id="push-switch" disabled>فعّل التنبيهات</button>
 </div></dialog>
@@ -421,6 +426,23 @@ let pushManager=null, serverPushKey=null, pushKnown=false, pushBusy=false;
 function pushEnabled(){
  try{return localStorage.getItem('eshara:push:'+invite)==='on';}catch{return false;}
 }
+
+let devicePushEndpoint='', presenceAt=0, presenceRoom='', presenceStamp=0;
+function publishPresence(visible,force=false){
+ if(!devicePushEndpoint||!key||!invite||!pushEnabled())return;
+ const now=Date.now();
+ if(!force&&presenceRoom===invite&&now-presenceAt<23000)return;
+ presenceRoom=invite;presenceAt=now;
+ presenceStamp=Math.max(now,presenceStamp+1);
+ const stamp=presenceStamp;
+ fetch('/api',{
+   method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+   body:JSON.stringify({action:'push-presence',id:invite,token:key,endpoint:devicePushEndpoint,visible,stamp})
+ }).catch(()=>{if(presenceStamp===stamp)presenceAt=0;});
+}
+window.addEventListener('pagehide',()=>publishPresence(false,true));
+window.addEventListener('pageshow',()=>publishPresence(!document.hidden,true));
+
 function updatePushUi(){
  const turnedOn=pushEnabled();
  pushSwitch.textContent=turnedOn?'اقفل التنبيهات':'فعّل التنبيهات';
@@ -452,6 +474,8 @@ pushSwitch.onclick=async()=>{
    });
    if(subscription)await api(turnedOn?'push-off':'push-on',{subscription:subscription.toJSON()});
    localStorage.setItem('eshara:push:'+invite,turnedOn?'off':'on');
+   devicePushEndpoint=subscription?.endpoint??'';
+   if(!turnedOn)publishPresence(!document.hidden,true);
    updatePushUi();
  }catch(error){
    updatePushUi();
@@ -465,6 +489,8 @@ async function registerNotifications(){
    if(pushSupported){
      const registration=await navigator.serviceWorker.ready;
      pushManager=registration.pushManager;
+     devicePushEndpoint=(await pushManager.getSubscription())?.endpoint??'';
+     publishPresence(!document.hidden,true);
      const response=await fetch('/push-key');
      serverPushKey=(await response.json()).key;
    }
@@ -620,6 +646,45 @@ async function api(action,extra,cancelSignal){
    return data;
  });
 }
+
+const timerDigits=new Intl.NumberFormat('ar-EG',{minimumIntegerDigits:2,useGrouping:false});
+let clockInterval, clockDue, serverSkew=0, clockCue=0;
+function updateRoundClock(s){
+ const dial=document.querySelector('#round-timer');
+ if(!dial||!s?.dueAt){
+   clearInterval(clockInterval);
+   clockInterval=null;clockDue=null;clockCue=0;
+   return;
+ }
+ if(clockDue!==s.dueAt){
+   clockDue=s.dueAt;
+   clockCue=0;
+ }
+ serverSkew=s.serverTime-Date.now();
+ if(!clockInterval)clockInterval=setInterval(paintRoundClock,250);
+ paintRoundClock();
+}
+function paintRoundClock(){
+ const s=state, dial=document.querySelector('#round-timer');
+ if(!s?.dueAt||!dial)return;
+ const remaining=Math.max(0,Math.ceil((s.dueAt-Date.now()-serverSkew)/1000));
+ const display=timerDigits.format(Math.floor(remaining/60))+':'+timerDigits.format(remaining%60);
+ const time=dial.querySelector('time');
+ if(time.textContent!==display)time.textContent=display;
+ dial.classList.toggle('urgent',remaining<=10);
+ dial.classList.toggle('late',remaining===0);
+ const status=document.querySelector('#round-timer-status');
+ const waiting=s.kind==='puzzle'?1:s.names.length-s.count;
+ const text=remaining===0?'الوقت عدى. مستنيين '+(waiting===1?'رد واحد.':digit(waiting)+' ردود.'):remaining<=10?'آخر عشر ثواني.':'';
+ if(status.textContent!==text)status.textContent=text;
+ const cue=remaining===0?2:remaining<=10?1:0;
+ if(cue>clockCue){
+   clockCue=cue;
+   const owesAnswer=s.kind==='puzzle'?s.role==='solve':s.selected===null;
+   if(owesAnswer||s.i===0)localTransition(cue===2?'reminder':'countdown',s);
+ }
+}
+
 function draw(){
  const s=state;
  const joining=Boolean(invite||codeOnly);
@@ -649,7 +714,7 @@ function draw(){
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
-   markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress>';
+   markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span>'+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(topicLabels[s.topic])+'</span></div>';
    if(s.kind!=='puzzle'){
@@ -709,6 +774,8 @@ function draw(){
  chatButton.hidden=!s?.names[1];
  drawChat(s);
  soundFor(s);
+ updateRoundClock(s);
+ if(!document.hidden)publishPresence(true);
 }
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
@@ -941,6 +1008,7 @@ function resumeUpdates(){
  else scheduleSync(0);
 }
 document.addEventListener('visibilitychange',()=>{
+ publishPresence(!document.hidden,true);
  if(document.hidden){
    clearTimeout(pollTimer);
    pollController?.abort();
