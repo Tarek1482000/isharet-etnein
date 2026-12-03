@@ -222,8 +222,8 @@ function sanitizeRecent(value){
  return Array.isArray(value)?value.slice(-240).filter(key=>typeof key==='string'&&/^[a-f0-9]{8}$/.test(key)):[];
 }
 
-function chosenTopics(value){
- const valid=Array.isArray(value)?[...new Set(value.filter(key=>typeof key==='string'&&Object.hasOwn(TOPICS,key)))]:[];
+function chosenTopics(value,web={}){
+ const valid=Array.isArray(value)?[...new Set(value.filter(key=>typeof key==='string'&&(Object.hasOwn(TOPICS,key)||Object.hasOwn(web,key))))]:[];
  return valid.length?valid:Object.keys(TOPICS);
 }
 const themedRiddles={"science":["بيبان في السما بالليل. ساعات تشوفه كامل وساعات تشوف منه حتة، وهو بيعكس ضوء الشمس.","القمر","المريخ","سحابة","مذنب"],"egypt":["عندي جسم أسد ورأس إنسان، واقف جنب الأهرامات. أنا مين؟","أبو الهول","رمسيس","فنار إسكندرية","تمثال الكاتب"],"places":["بتفرجك على بلاد وطرق وأنهار في إيدك، وبتقدر تطويها وتحطها في الشنطة.","خريطة ورق","جواز سفر","بوصلة","تذكرة"],"sport":["بتلبسني في إيدك في مباراة ملاكمة، عشان أحمي إيدك وانت بتلعب.","قفاز ملاكمة","حذاء جري","واقي ركبة","عصابة رأس"],"film":["ورا الكواليس. بيقفّل اللقطة بصوت خَبطة، وعليه اسم المشهد والمحاولة.","كلاكيت","كشاف","مكبر صوت","تذكرة"],"food":["أنا بودرة بتضيفها للعجين وتستنى، وبساعده يعلى لما الظروف مناسبة.","خميرة","سكر بودرة","كاكاو","نشا"],"tech":["بتنقل كلامك لجهاز أو مكالمة، وتقدر تكتمه لو مش عايز حد يسمعك.","ميكروفون","شاحن","كاميرا","شاشة"],"words":["اسم علامة فيها خط منحني وتحته نقطة. مكانها المعتاد آخر الكلام اللي بيطلب إجابة.","علامة استفهام","فاصلة","نقطة","علامة تعجب"],"math":["عدد من ١ لحد ١٠. لو ضربته في نفسه يطلع نفس العدد.","١","٢","٥","٩"],"nature":["أفتح جناحات ملونة، وقبل ما أطير كنت يرقة. أنا إيه؟","فراشة","نحلة","بطريق","عصفور"],"art":["معايا دائرة اختيار الألوان في شغل الرسم. الفنان ممكن يحط عليها الألوان عشان يخلطها.","لوحة خلط الألوان","مبراة","برواز","مسطرة"],"daily":["بيديني اتجاه حتى وأنا من غير إنترنت، والإبرة بتشاور ناحية الشمال.","بوصلة","ميزان","ترمومتر","كشاف"]};
@@ -264,8 +264,8 @@ function themedCard(kind,topic,seen){
  return [label,clue,[answer,answer+b,answer-1,answer+1].map(ar),0];
 }
 
-function sequence(recent=[],rounds=12,topics=null){
- const seen=new Set(recent);
+function sequence(recent=[],rounds=12,topics=null,web={}){
+ const seen=new Set(recent), usedWeb=new Set();
  const modes=['puzzle','match','quiz','estimate','vote','order'];
  const tail=rounds===6?modes.slice(1):[...modes.slice(1),...modes];
  let topicOrder=topics?shuffled(topics):[];
@@ -274,6 +274,14 @@ function sequence(recent=[],rounds=12,topics=null){
      if(topics){
        if(!topicOrder.length)topicOrder=shuffled(topics);
        const topic=topicOrder.pop();
+       if(web[topic]){
+         const available=shuffled(web[topic].deck).filter(card=>!usedWeb.has(fingerprint('quiz',card)));
+         const chosen=available.find(card=>!seen.has(fingerprint('quiz',card)))??available[0];
+         if(!chosen)return null;
+         const key=fingerprint('quiz',chosen);
+         usedWeb.add(key);seen.delete(key);seen.add(key);
+         return ['quiz',permute('quiz',chosen),topic];
+       }
        let card=themedCard(kind,topic,seen);
        for(let attempt=0;seen.has(fingerprint(kind,card))&&attempt<100;attempt++)card=themedCard(kind,topic,seen);
        // A heavily used category can exhaust its fixed preference prompts.
@@ -290,7 +298,7 @@ function sequence(recent=[],rounds=12,topics=null){
      while(seen.has(fingerprint(kind,card)))card=factories[kind]();
      seen.add(fingerprint(kind,card));
      return [kind,permute(kind,card)];
-   });
+   }).filter(Boolean);
  return {order,recent:[...seen].slice(-240)};
 }
 const hex = bytes => [...crypto.getRandomValues(new Uint8Array(bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
@@ -321,7 +329,7 @@ function tally(r,kind,id){
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
- const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,topics:r.topics};
+ const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,topics:r.topics,webLabels:r.webLabels};
  if(i===0){
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
@@ -341,10 +349,10 @@ const view = (r,i) => {
      const [prompt,target,margin,explanation]=content(kind,id);
      return {...shared,prompt,margin,...(reveal?{target,explanation}:{})};
    }
-   const [prompt,options,answer,explanation]=content(kind,id);
+   const [prompt,options,answer,explanation,source]=content(kind,id);
    if(kind==='vote')return {...shared,prompt,options:names,reveal:null,
      ...(reveal?{votes:names.map((_,index)=>r.answers.filter(value=>value===index).length)}:{})};
-   return {...shared,prompt,options,...(reveal&&(kind==='quiz'||kind==='order')?{answer,explanation}:{})};
+   return {...shared,prompt,options,...(reveal&&(kind==='quiz'||kind==='order')?{answer,explanation,source}:{})};
  }
  const [title,clue,options,answer]=content(kind,id);
  const player=solver(r);
@@ -412,7 +420,7 @@ function photoType(data){
  if(signature.startsWith('\x89PNG\r\n\x1a\n'))return 'image/png';
  return null;
 }
-function update(r,i,b,now) {
+function update(r,i,b,now,web) {
  if(b.action==='start' && i===0 && r.phase==='wait' && r.names.length>=2){
    r.phase='play';
    resetRound(r,now);
@@ -450,7 +458,7 @@ function update(r,i,b,now) {
        const [kind,id]=cardAt(r,index);
        return fingerprint(kind,content(kind,id));
      });
-     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12,r.topics),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12,r.topics,web),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
      resetRound(r,now);
    }
    return true;
@@ -513,14 +521,28 @@ export default {
    }catch{return json({error:'الطلب غير صالح.'},400);}
    const db=env.DB;
    const now=Date.now();
+   if(b.action==='topic-search'||b.action==='topic-import'){
+     try{
+       if(b.action==='topic-search'){
+         const query=typeof b.query==='string'?b.query.trim().slice(0,80):'';
+         if(query.length<2)return json({error:'اكتب موضوع من حرفين على الأقل.'},400);
+         return json({results:await wikiSearch(query)});
+       }
+       if(!Number.isSafeInteger(b.pageId)||b.pageId<1||b.pageId>999999999999)return json({error:'اختار موضوع من نتائج البحث.'},400);
+       const topic=await buildWikiTopic(db,b.pageId);
+       return topic?json({topic}):json({error:'الموضوع ده مفيهوش معلومات كفاية لأسئلة واضحة. جرّب موضوع أوسع.'},422);
+     }catch{return json({error:'مصدر البحث مش متاح حاليًا. جرّب تاني بعد شوية.'},503);}
+   }
    const name=typeof b.name==='string'?b.name.trim().slice(0,22):'';
    if(b.action==='create'){
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
      const rounds=b.rounds===6?6:12;
-     const topics=chosenTopics(b.topics);
-     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,...sequence(sanitizeRecent(b.recent),rounds,topics),answers:[null],guesses:[],ready:[false],chat:[]};
+     const web=await loadWikiTopics(db,b.topics);
+     const topics=chosenTopics(b.topics,web);
+     const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
+     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,webLabels,...sequence(sanitizeRecent(b.recent),rounds,topics,web),answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -581,7 +603,8 @@ export default {
        if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,row.version,r,now));
        return json({state:view(r,i)});
      }
-     if(!update(r,i,action,now))return json({state:view(r,i)});
+     const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,r.topics):undefined;
+     if(!update(r,i,action,now,web))return json({state:view(r,i)});
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        const message=phaseNotice(previousPhase,r.phase);

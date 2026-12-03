@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS web_topics (
+  page_id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  deck TEXT NOT NULL,
+  refreshed INTEGER NOT NULL
+);

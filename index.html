@@ -145,6 +145,18 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .round-timer.late{border-color:var(--pink);color:var(--pink)}
 #round-timer-status{font-size:.86rem;color:var(--gold);margin:2px 0 8px}
 #round-timer-status:empty{display:none}
+.web-topic-tools{margin-top:0}
+.wiki-search{gap:6px}
+.wiki-query-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.wiki-results{display:grid;gap:6px}
+.wiki-result{text-align:start;display:grid;gap:2px}
+.wiki-result small{color:var(--muted);font-weight:500}
+#wiki-status:empty{display:none}
+.saved-topic{display:flex;align-items:center;gap:4px}
+.saved-topic label{flex:1;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.saved-topic button{min-height:36px;min-width:34px;padding:1px 5px;font-size:1rem}
+.wiki-source{font-size:.86rem;color:var(--muted)}
+.wiki-source a{color:var(--mint)}
 </style>
 </head>
 <body><main>
@@ -208,6 +220,15 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
   <div class="sheet-head"><h2 id="topics-title">مواضيع الماتش</h2><button type="button" data-close>رجوع</button></div>
   <div class="row"><button type="button" id="topics-all">اختار الكل</button><button type="button" id="topics-clear">امسح الاختيار</button></div>
   <p>لو اخترت مواضيع أكتر من عدد الجولات، كل ماتش هياخد عيّنة منها.</p><div class="topic-grid" id="topic-grid"></div>
+
+  <details class="web-topic-tools" id="web-topic-tools"><summary>ابحث عن موضوع على الإنترنت</summary>
+    <form id="wiki-search-form" class="wiki-search">
+      <label for="wiki-query">عايز تلعب في موضوع إيه؟</label>
+      <div class="wiki-query-row"><input id="wiki-query" name="query" type="search" placeholder="مثلاً الفضاء أو تاريخ السينما" minlength="2" maxlength="80" required><button>ابحث</button></div>
+    </form>
+    <p id="wiki-status" role="status"></p>
+    <div id="wiki-results" class="wiki-results"></div>
+  </details>
   <button class="primary" type="button" id="topics-apply">ثبّت الاختيار</button>
 </div></dialog>
 <dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
@@ -379,10 +400,16 @@ const digit=n=>Number(n).toLocaleString('ar-EG');
 
 const topicLabels=__TOPIC_LABELS__;
 const topicIds=Object.keys(topicLabels);
+let savedWebTopics=[];
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:web-topics')??'[]');
+ if(Array.isArray(saved))savedWebTopics=saved.filter(topic=>topic&&/^wiki-[1-9][0-9]{0,11}$/.test(topic.id)&&typeof topic.title==='string'&&Number.isInteger(topic.count)).slice(0,12);
+}catch{}
+for(const topic of savedWebTopics){topicLabels[topic.id]=topic.title;if(!topicIds.includes(topic.id))topicIds.push(topic.id);}
 const topicDialog=document.querySelector('#topics');
 const topicGrid=document.querySelector('#topic-grid');
 const topicApply=document.querySelector('#topics-apply');
-let selectedTopics=topicIds;
+let selectedTopics=[...topicIds];
 try{
  const saved=JSON.parse(localStorage.getItem('eshara:topics')??'null');
  if(Array.isArray(saved)&&saved.length)selectedTopics=topicIds.filter(id=>saved.includes(id));
@@ -397,12 +424,15 @@ function countTopics(){
  topicApply.disabled=count===0;
  topicApply.textContent=count===topicIds.length?'ثبّت الاختيار · الكل':'ثبّت الاختيار · '+digit(count);
 }
-function openTopics(){
- topicGrid.innerHTML=topicIds.map(id=>'<label class="topic-option"><input type="checkbox" value="'+id+'" '+
-    (selectedTopics.includes(id)?'checked':'')+'><span>'+safe(topicLabels[id])+'</span></label>').join('');
+function renderTopicChoices(selected){
+ topicGrid.innerHTML=topicIds.map(id=>{
+   const input='<input type="checkbox" value="'+id+'" '+(selected.includes(id)?'checked':'')+'><span>'+safe(topicLabels[id])+'</span>';
+   if(!id.startsWith('wiki-'))return '<label class="topic-option">'+input+'</label>';
+   return '<div class="topic-option saved-topic"><label>'+input+'</label><button type="button" data-remove-topic="'+id+'" aria-label="احذف '+safe(topicLabels[id])+' من المحفوظات">×</button></div>';
+ }).join('');
  countTopics();
- openSheet(topicDialog);
 }
+function openTopics(){renderTopicChoices(selectedTopics);openSheet(topicDialog);}
 document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
 document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
 topicGrid.onchange=countTopics;
@@ -418,6 +448,73 @@ function topicSelectionLabel(){
  if(selectedTopics.length===1)return topicLabels[selectedTopics[0]];
  return digit(selectedTopics.length)+' مواضيع';
 }
+
+let wikiBusy=false;
+function wikiMessage(text){
+ document.querySelector('#wiki-status').textContent=text;
+}
+function selectedInDrawer(){
+ return Array.from(topicGrid.querySelectorAll('input:checked'),box=>box.value);
+}
+function saveWebTopics(){
+ try{localStorage.setItem('eshara:web-topics',JSON.stringify(savedWebTopics));}catch{}
+}
+document.querySelector('#wiki-search-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(wikiBusy)return;
+ const form=event.currentTarget;
+ const results=document.querySelector('#wiki-results');
+ const query=String(new FormData(form).get('query')).trim();
+ wikiBusy=true;
+ form.querySelector('button').disabled=true;
+ results.replaceChildren();
+ wikiMessage('بندور في ويكيبيديا العربية…');
+ try{
+   const data=await api('topic-search',{query});
+   wikiMessage(data.results.length?'اختار موضوع نحضّر له أسئلة.':'مفيش نتائج قريبة. جرّب اسم موضوع أوسع.');
+   results.innerHTML=data.results.map(result=>'<button type="button" class="wiki-result" data-wiki-page="'+result.id+'"><strong>'+safe(result.title)+'</strong>'+
+     (result.snippet?'<small>'+safe(result.snippet)+'</small>':'')+'</button>').join('');
+ }catch(error){
+   wikiMessage(error.httpStatus?error.message:'البحث اتأخر. جرّب تاني.');
+ }finally{wikiBusy=false;form.querySelector('button').disabled=false;}
+});
+document.querySelector('#wiki-results').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-wiki-page]');
+ if(!button||wikiBusy)return;
+ const pageId=Number(button.dataset.wikiPage);
+ if(savedWebTopics.length>=12&&!savedWebTopics.some(topic=>topic.id==='wiki-'+pageId)){
+   wikiMessage('عندك ١٢ موضوع محفوظ. احذف واحد عشان تضيف موضوع جديد.');
+   return;
+ }
+ wikiBusy=true;button.disabled=true;
+ wikiMessage('بنقرأ المصادر ونجهّز أسئلة…');
+ try{
+   const {topic}=await api('topic-import',{pageId});
+   const checked=selectedInDrawer();
+   savedWebTopics=[topic,...savedWebTopics.filter(item=>item.id!==topic.id)];
+   topicLabels[topic.id]=topic.title;
+   if(!topicIds.includes(topic.id))topicIds.push(topic.id);
+   saveWebTopics();
+   renderTopicChoices([...checked,topic.id]);
+   wikiMessage('اتحفظ «'+topic.title+'» واتختار للماتش. جاهز بـ '+digit(topic.count)+' سؤال.');
+ }catch(error){
+   wikiMessage(error.httpStatus?error.message:'تجهيز الموضوع اتأخر. جرّب تاني.');
+ }finally{wikiBusy=false;button.disabled=false;}
+});
+topicGrid.addEventListener('click',event=>{
+ const button=event.target.closest('[data-remove-topic]');
+ if(!button)return;
+ const id=button.dataset.removeTopic;
+ const checked=selectedInDrawer().filter(key=>key!==id);
+ savedWebTopics=savedWebTopics.filter(topic=>topic.id!==id);
+ topicIds.splice(topicIds.indexOf(id),1);
+ delete topicLabels[id];
+ selectedTopics=selectedTopics.filter(key=>key!==id);
+ if(!selectedTopics.length)selectedTopics=[...topicIds];
+ try{localStorage.setItem('eshara:topics',JSON.stringify(selectedTopics));}catch{}
+ saveWebTopics();renderTopicChoices(checked);
+});
+
 const pushDialog=document.querySelector('#notifications');
 const pushSwitch=document.querySelector('#push-switch');
 const pushStatus=document.querySelector('#push-status');
@@ -703,7 +800,7 @@ function draw(){
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
-   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length?'كل المواضيع':s.topics.map(id=>topicLabels[id]).join('، '))+'</span></div>':'')+
+   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<p class="room-status">دخلت الأوضة. مستنيين '+safe(s.names[0])+' يبدأ.</p>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
@@ -716,12 +813,13 @@ function draw(){
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
    markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span>'+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
-   if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(topicLabels[s.topic])+'</span></div>';
+   if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind!=='puzzle'){
      const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
      if(reveal){
        if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
+       if(s.source?.href?.startsWith('https://ar.wikipedia.org/'))markup+='<p class="wiki-source">مقتبس ومعدّل من <a target="_blank" rel="noopener noreferrer" href="'+safe(s.source.href)+'">'+safe(s.source.title)+' · ويكيبيديا</a>، <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>.</p>';
        if(s.kind==='estimate') markup+='<p class="clue">الرقم الصح <strong>'+digit(s.target)+'</strong>. '+safe(s.explanation)+'</p>';
        if(s.kind==='order') markup+='<p class="clue">الترتيب الصح <strong>'+answerLabel(s,s.answer)+'</strong>. '+safe(s.explanation)+'</p>';
        const closest=s.kind==='estimate'?Math.min(...s.reveal.filter(value=>value!==null).map(value=>Math.abs(value-s.target))):null;
