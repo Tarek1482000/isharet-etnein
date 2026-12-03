@@ -59,6 +59,43 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 #chat-status,#hint-feedback{margin:0}
 #sound-volume{min-height:44px;padding:0;accent-color:var(--pink)}
 #sound-level{color:var(--gold);margin-inline-start:8px}
+.sticker-panel{display:grid;gap:8px}
+.sticker-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.sticker-tabs button[aria-pressed=true]{border-color:var(--pink);color:var(--pink)}
+.sticker-tile{position:relative;min-width:0}
+.sticker-tile button:first-child{width:100%;padding:5px;min-height:68px}
+.sticker-tile img{width:100%;height:58px;display:block;object-fit:contain}
+.sticker-tile .remove-sticker{position:absolute;inset:0 auto auto 0;min-height:28px;min-width:28px;padding:0;line-height:1;font-size:1rem;background:var(--card)}
+.sticker-tile .remove-sticker:focus-visible{z-index:1}
+.empty-stickers{grid-column:1/-1;margin:3px 0 7px}
+#photo-shelf{max-height:176px;overflow:auto}
+.photo-bubble{background:transparent!important;padding:3px 0 6px}
+.photo-bubble img{width:clamp(90px,28vw,152px);height:clamp(90px,28vw,152px);object-fit:contain;display:block;margin:3px 0 0}
+.photo-bubble img:not([src]){background:#392953;border-radius:12px}
+:root{--surface:#231933;--muted:#d5c9e5;--mint:#a4efd8;--pink:#ffb4cf;--gold:#ffe3ad;--line:#5f496f}
+body{background:radial-gradient(ellipse at 88% 0%,#542c59 0%,transparent 53%),radial-gradient(ellipse at 7% 35%,#213954 0%,transparent 49%),var(--bg)}
+main{padding-top:max(14px,env(safe-area-inset-top))}
+.card{padding:clamp(16px,4vw,28px);background:linear-gradient(160deg,#2b2040,var(--surface));border-color:#674c7a}
+.hero{margin-bottom:18px}.hero h1{font-size:clamp(2rem,8vw,3.3rem);margin:8px 0}.hero p{margin:6px auto;max-width:22em}
+.art{height:115px}.art img{border-radius:23px;box-shadow:0 7px 22px #11091c90}
+.lobby-title{margin:0;font-size:1.55rem}
+.mode-label{display:inline-block;font-weight:800;border:1px solid #7a6795;background:#35284c;color:var(--mint);padding:4px 9px;border-radius:10px;margin-bottom:2px}
+.player-list{list-style:none;padding:0;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:7px}
+.player-list li{padding:4px 9px;border-radius:9px;background:#3b2a52;font-size:.88rem;overflow-wrap:anywhere;max-width:100%}
+.player-list li.mine{color:var(--mint);border:1px solid #5a9a91}
+.round-pick{border:0;margin:4px 0 6px;padding:0}.round-pick legend{font-weight:700;margin-bottom:7px}
+.pick-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pick{position:relative;display:grid;gap:3px;border:1px solid var(--line);padding:10px;border-radius:13px;cursor:pointer;background:#2b1e41}
+.pick input{position:absolute;width:1px;height:1px;min-height:0;opacity:0}
+.pick:has(input:checked){border-color:var(--mint);background:#243748}
+.pick:has(input:focus-visible){outline:3px solid var(--gold)}.pick small{color:var(--muted)}
+.invite-grid{display:grid;gap:8px;margin:12px 0}
+.invite-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.invite-item input{margin:0}.invite-item button{padding-inline:8px}
+.order-slots{display:grid;gap:6px;margin:0;padding-inline-start:25px}
+.order-slots li{padding:5px 9px;border:1px dashed var(--line);border-radius:9px;min-height:42px;color:var(--muted)}
+.order-slots li.filled{color:var(--mint);border-style:solid;background:#263746}
+.order-actions{margin-top:10px}.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
 </style>
 </head>
 <body><main>
@@ -78,6 +115,8 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
     <li><strong>الإشارة</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
     <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
     <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
+    <li><strong>مين فينا؟</strong> · صوّتوا لاسم من الأوضة. لو ثلثينكم اختاروا نفس الشخص، تكسبوا نقطتين.</li>
+    <li><strong>رتّبها</strong> · اضغط على الكروت بالترتيب المطلوب وبعدين ثبّت إجابتك. نقاطها زي «سؤال سريع».</li>
     <li>بعد كل نتيجة اضغطوا «جاهز». صاحب الأوضة يقدر يكمّل لو حد اتأخر. الأوضة صالحة لمدة ٢٤ ساعة.</li>
   </ol>
   <details><summary>إضافة اللعبة للشاشة الرئيسية</summary><p>على iPhone افتح اللعبة في Safari، واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». على Android افتح قائمة Chrome واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p></details>
@@ -91,7 +130,18 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
     <button type="button" id="sticker-toggle" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
     <button class="primary">ابعت</button>
   </form>
-  <div class="sticker-grid" id="stickers" hidden></div>
+  <div class="sticker-panel" id="stickers" hidden>
+    <div class="sticker-tabs" aria-label="أقسام الملصقات">
+      <button type="button" data-sticker-tab="photos" aria-pressed="true">ملصقاتك</button>
+      <button type="button" data-sticker-tab="emoji" aria-pressed="false">إيموجي</button>
+    </div>
+    <div id="photo-panel">
+      <div class="sticker-tabs"><button type="button" id="add-sticker">إضافة صورة</button><button type="button" id="paste-sticker">لصق قصاصة</button></div>
+      <input type="file" accept="image/*" id="sticker-file" hidden>
+      <div class="sticker-grid spaced" id="photo-shelf"></div>
+    </div>
+    <div class="sticker-grid" id="emoji-shelf" hidden></div>
+  </div>
   <p class="error" id="chat-status" role="status"></p>
 </div></dialog>
 
@@ -106,6 +156,7 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
 const query=new URL(location.href).searchParams;
 let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
+let ordering=[], orderingKey='';
 const chatbox=document.querySelector('#chatbox');
 const help=document.querySelector('#help');
 const messages=document.querySelector('#messages');
@@ -120,6 +171,101 @@ const stickerArt={
  spark:['✨','إشارة'],laugh:['😂','ضحك'],heart:['💜','قلب'],think:['🤔','بفكر'],
  clap:['👏','برافو'],rocket:['🚀','يلا بينا'],eyes:['👀','شايفك'],fire:['🔥','ولّعت']
 };
+
+const photoShelf=document.querySelector('#photo-shelf');
+const photoInput=document.querySelector('#sticker-file');
+const photoURLs=new Map();
+let personalStickers=[];
+try{
+ const collection=JSON.parse(localStorage.getItem('eshara:stickers')??'[]');
+ if(Array.isArray(collection))personalStickers=collection.filter(x=>typeof x==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(x)).slice(0,12);
+}catch{}
+function keepStickers(){
+ try{localStorage.setItem('eshara:stickers',JSON.stringify(personalStickers));return true;}
+ catch{return false;}
+}
+function renderShelf(){
+ photoShelf.innerHTML=personalStickers.length?personalStickers.map((data,index)=>
+   '<div class="sticker-tile"><button type="button" data-photo="'+index+'" aria-label="ابعت الملصق '+digit(index+1)+'"><img src="'+safe(data)+'" alt=""></button>'+
+   '<button type="button" class="remove-sticker" data-remove-photo="'+index+'" aria-label="احذف الملصق '+digit(index+1)+'">×</button></div>').join('')
+   :'<p class="empty-stickers">اختار صورة أو الصق قصاصة جاهزة. هتظهر هنا وتقدر تستخدمها تاني.</p>';
+}
+async function prepareSticker(file){
+ if(!file||file.size>15*1024*1024)throw Error('اختار صورة حجمها أقل من ١٥ ميجا.');
+ const url=URL.createObjectURL(file);
+ try{
+   const image=new Image();
+   image.src=url;
+   await image.decode();
+   if(!image.naturalWidth||!image.naturalHeight)throw Error();
+   const canvas=document.createElement('canvas');
+   const context=canvas.getContext('2d');
+   const max=Math.max(image.naturalWidth,image.naturalHeight);
+   for(const size of [256,192,144,96]){
+     canvas.width=canvas.height=size;
+     const scale=size/max;
+     const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+     context.clearRect(0,0,size,size);
+     context.drawImage(image,(size-width)/2,(size-height)/2,width,height);
+     for(const quality of [.82,.62]){
+       const data=canvas.toDataURL('image/webp',quality);
+       if(data.length-data.indexOf(',')-1<=36000)return data;
+     }
+   }
+   throw Error('الصورة معقدة وحجمها كبير. جرّب قصاصة أصغر.');
+ }finally{URL.revokeObjectURL(url);}
+}
+async function addPhoto(file){
+ if(!file)return;
+ try{
+   if(personalStickers.length>=12){showError('مكتبتك فيها ١٢ ملصق. احذف واحد عشان تضيف غيره.');return;}
+   const data=await prepareSticker(file);
+   if(personalStickers.includes(data)){showError('الملصق ده موجود في مكتبتك.');return;}
+   personalStickers.unshift(data);
+   const saved=keepStickers();
+   setStickerPanel(true);
+   showStickerTab('photos');
+   renderShelf();
+   showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.');
+ }catch(error){showError(error.message||'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.');}
+}
+function setStickerPanel(open){
+ stickerPicker.hidden=!open;
+ stickerToggle.setAttribute('aria-expanded',String(open));
+ if(open)document.querySelector('#chat').elements.message.blur();
+}
+function showStickerTab(name){
+ for(const tab of stickerPicker.querySelectorAll('[data-sticker-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.stickerTab===name));
+ document.querySelector('#photo-panel').hidden=name!=='photos';
+ document.querySelector('#emoji-shelf').hidden=name!=='emoji';
+}
+function bindPhotoImages(){
+ if(openDialog!==chatbox)return;
+ const visible=new Set(state.chat.filter(entry=>entry.imageId).map(entry=>entry.imageId));
+ for(const [id,url] of photoURLs){
+   if(!visible.has(id)&&url){URL.revokeObjectURL(url);photoURLs.delete(id);}
+ }
+ for(const img of messages.querySelectorAll('img[data-image-id]')){
+   const id=img.dataset.imageId;
+   if(!visible.has(id))continue;
+   if(photoURLs.has(id)){
+     const source=photoURLs.get(id);
+     if(source&&img.src!==source)img.src=source;
+     continue;
+   }
+   photoURLs.set(id,null);
+   apiRequest('sticker-image',{imageId:id}).then(async response=>{
+     if(!response.ok){photoURLs.delete(id);return;}
+     const blob=await response.blob();
+     if(!['image/png','image/webp'].includes(blob.type)||!state?.chat.some(entry=>entry.imageId===id)){
+       photoURLs.delete(id);return;
+     }
+     photoURLs.set(id,URL.createObjectURL(blob));
+     bindPhotoImages();
+   }).catch(()=>photoURLs.delete(id));
+ }
+}
+
 let openDialog=null, readChat=0, recipientMarkup='', lastRoom='', recent=[];
 try{
  lastRoom=localStorage.getItem('eshara:last-room')??'';
@@ -244,8 +390,11 @@ function showError(message=''){
  notice.textContent=message;
  document.querySelector('#chat-status').textContent=openDialog===chatbox?message:'';
 }
+function apiRequest(action,extra={}){
+ return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:invite,token:key,...extra}),signal:AbortSignal.timeout?.(9000)});
+}
 async function api(action,extra={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:invite,token:key,...extra}),signal:AbortSignal.timeout?.(9000)});
+ const response=await apiRequest(action,extra);
  const data=await response.json();
  if(!response.ok) throw Object.assign(new Error(data.error||'الاتصال اتقطع. جرّب تاني.'),{code:response.status});
  return data;
@@ -254,15 +403,16 @@ function draw(){
  const s=state;
  let markup;
  if(!s){
-   markup='<div class="hero"><div class="art" aria-hidden="true"><span>✦</span></div><h1>إشارة بين اتنين</h1><p>١٠ جولات من ٤ أنواع. العبوا من ٢ إلى ١٢ لاعب في أوضة خاصة.</p></div>'+
+   markup='<div class="hero"><div class="art"><img src="/icons/192.png" width="85" height="85" alt=""></div><h1>إشارة بين اتنين</h1><p>ألغاز وألعاب جماعية بالمصري.<br> العبوا من ٢ إلى ١٢ في أوضة خاصة.</p></div>'+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
    (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
+   (!invite?'<fieldset class="round-pick"><legend>اختار الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6"><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12" checked><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset>':'')+
    '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
    (invite?'<p><a href="/" class="button">الرئيسية</a></p>':/^[a-f0-9]{16}$/.test(lastRoom)?'<p><a href="/?room='+lastRoom+'" class="button">ارجع لآخر أوضة</a></p>':'<small>شارك الدعوة مع اللي هيلعبوا معاك.</small>');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
-   markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من '+digit(s.capacity)+' · '+s.names.map(safe).join('، ')+'</p>'+
-   (s.i===0 && s.inviteCode?'<p>ابعت رابط الدعوة ورمز الدخول للي هيلعبوا معاك. كل واحد يفتح الرابط عنده ويدخل الرمز.</p><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ رابط الدعوة</button><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ رمز الدخول</button>':'')+
+   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+
+   (s.i===0 && s.inviteCode?'<p>شارك الرابط ورمز الدخول مع اللي هيلعبوا.</p><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div><button data-action="copy-invite">انسخ الدعوة والرمز مع بعض</button></div>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'')+
    (s.i===0?'<button class="primary spaced" data-action="start" '+(s.names.length<2?'disabled':'')+'>ابدأ اللعب</button>':'<p>إنت دخلت الأوضة. '+safe(s.names[0])+' يبدأ اللعب من عنده، وهتفتح الجولة هنا تلقائيًا.</p>')+
    (s.names.length<2?'<p>لازم يدخل لاعب تاني على الأقل.</p>':'');
@@ -270,19 +420,23 @@ function draw(){
    markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+ready('again',s.i===0?'ابدأ لعبة جديدة':'اطلب لعبة جديدة',s);
  }else{
    const reveal=s.phase==='reveal';
+   const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
+   if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
    markup='<div class="row tag"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span>'+digit(s.score)+' نقطة</span></div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><small>'+s.names.map(safe).join('، ')+'</small>';
 
    if(s.kind!=='puzzle'){
-     const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم'}[s.kind];
-     markup+='<h2>'+title+'</h2><p class="question">'+safe(s.prompt)+'</p>';
+     const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
+     markup+='<h2 class="mode-label">'+title+'</h2><p class="question">'+safe(s.prompt)+'</p>';
      if(reveal){
        if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
        if(s.kind==='estimate') markup+='<p class="clue">الرقم الصح <strong>'+digit(s.target)+'</strong>. '+safe(s.explanation)+'</p>';
+       if(s.kind==='order') markup+='<p class="clue">الترتيب الصح <strong>'+answerLabel(s,s.answer)+'</strong>. '+safe(s.explanation)+'</p>';
        const closest=s.kind==='estimate'?Math.min(...s.reveal.filter(value=>value!==null).map(value=>Math.abs(value-s.target))):null;
        const answers=s.names.map((name,i)=>{
+         if(s.kind==='vote')return '<li><strong>'+safe(name)+'</strong><span>'+digit(s.votes[i])+' صوت</span></li>';
          const value=s.reveal[i];
-         const label=value===null?'ما جاوبش':s.kind==='estimate'?digit(value):safe(s.options[value]);
-         const highlight=value!==null&&(s.kind==='quiz'?value===s.answer:s.kind==='estimate'&&Math.abs(value-s.target)===closest);
+         const label=value===null?'ما جاوبش':answerLabel(s,value);
+         const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&Math.abs(value-s.target)===closest);
          return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
        });
        markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><ul class="answers">'+answers.join('')+'</ul>';
@@ -290,17 +444,20 @@ function draw(){
        const rules={
          match:'اختار في سرّك. لو تلتين المجموعة اختاروا نفس الإجابة، تاخدوا نقطتين.',
          quiz:'جاوب من غير ما تشارك اختيارك. الإجابة الصح بتظهر بعد ما الجولة تقفل.',
+         vote:'صوّت لاسم من الأوضة. النتيجة هتبيّن عدد الأصوات لكل لاعب.',
+         order:'اضغط على الكروت بالترتيب، وبعدين ثبّت إجابتك.',
          estimate:'اكتب رقم. التخمين يتحسب قريب لو الفرق في حدود '+digit(s.margin)+'.'
        };
        markup+='<p>'+rules[s.kind]+'</p><p class="tag" id="response-count" aria-live="polite"></p>';
        if(s.selected!==null){
-         markup+='<p class="clue">إجابتك اتسجلت: '+(s.kind==='estimate'?digit(s.selected):safe(s.options[s.selected]))+'.</p>';
+         markup+='<p class="clue">إجابتك اتسجلت: '+answerLabel(s,s.selected)+'.</p>';
        }else if(s.kind==='estimate'){
          markup+='<form id="estimate"><label for="guess">تخمينك</label><input id="guess" name="guess" dir="ltr" inputmode="numeric" maxlength="7" required><button class="primary">ثبّت الرقم</button></form>';
-       }else markup+=options(s);
+       }else if(s.kind==='order') markup+=orderControls(s);
+       else markup+=options(s);
      }
    }else{
-     markup+='<h2>'+safe(s.title)+'</h2>';
+     markup+='<span class="mode-label">الإشارة</span><h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
      else if(s.role==='guide') markup+='<p>إنت معاك التلميح. '+safe(s.names[s.solver])+' معاه الاختيارات.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
      else markup+='<p>إنت معاك الاختيارات. افتح الشات عشان تشوف التلميح اللي هيبعتهولك الفريق.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
@@ -319,6 +476,21 @@ function draw(){
  chatButton.hidden=!s?.names[1];
  drawChat(s);
  soundFor(s);
+}
+function playerList(s){
+ return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
+   '<li'+(i===s.i?' class="mine"':'')+'>'+safe(name)+(i===s.i?' · إنت':'')+'</li>').join('')+'</ul>';
+}
+function answerLabel(s,value){
+ if(s.kind==='estimate')return digit(value);
+ if(s.kind==='order')return [value>>6&3,value>>4&3,value>>2&3,value&3].map(i=>safe(s.options[i])).join(' · ');
+ return safe(s.options[value]);
+}
+function orderControls(s){
+ const slots=Array.from({length:4},(_,i)=>ordering[i]===undefined?'<li>مكان فاضي</li>':'<li class="filled">'+safe(s.options[ordering[i]])+'</li>');
+ const cards=s.options.map((item,i)=>'<button data-order="'+i+'" '+(ordering.includes(i)?'disabled':'')+'>'+safe(item)+'</button>');
+ return '<ol class="order-slots" aria-label="الترتيب بتاعك">'+slots.join('')+'</ol><div class="grid spaced">'+cards.join('')+'</div>'+
+   '<div class="row order-actions"><button data-action="undo-order" '+(ordering.length?'':'disabled')+'>تراجع</button><button data-action="confirm-order" '+(ordering.length===4?'':'disabled')+'>ثبّت الترتيب</button></div>';
 }
 function recipients(s,selected='all',includeAll=true){
  const list=s.names.map((name,i)=>i===s.i?'':'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+safe(name)+'</option>').join('');
@@ -349,6 +521,7 @@ function drawChat(s){
    const audience=entry.to==null?'':own?' · إلى '+safe(s.names[entry.to]):' · خاص ليك';
    const label=(own?'إنت':safe(s.names[entry.i]))+audience+(entry.kind==='hint'?' · تلميح':'');
    const art=stickerArt[entry.sticker];
+   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'"><small>'+label+'</small><img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"></div>';
    return '<div class="bubble'+(own?' own':'')+'"><small>'+label+'</small>'+
      (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
  }).join('');
@@ -359,6 +532,7 @@ function drawChat(s){
  }
  if(openDialog===chatbox)readChat=Math.max(readChat,latest);
  unread.hidden=openDialog===chatbox||!hasUnread;
+ bindPhotoImages();
 }
 async function sendHint(to){
  if(await run('hint',{round:state.round,to})){
@@ -387,7 +561,7 @@ async function run(action,extra={}){
    state=result.state;
    remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
-   draw();if(action==='choose'||action==='sticker'||action==='hint')playSound('tap');showError();return true;
+   draw();if(action==='choose'||action==='sticker'||action==='photo'||action==='hint')playSound('tap');showError();return true;
  }catch(error){
    showError(error.code?error.message:'الاتصال اتقطع. اتأكد من النت وجرّب تاني.');
    return false;
@@ -397,18 +571,38 @@ document.querySelector('#helpButton').onclick=()=>openSheet(help);
 document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
 chatButton.onclick=()=>openSheet(chatbox);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
-stickerToggle.onclick=()=>{
- stickerPicker.hidden=!stickerPicker.hidden;
- stickerToggle.setAttribute('aria-expanded',String(!stickerPicker.hidden));
+stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
+document.querySelector('#add-sticker').onclick=()=>photoInput.click();
+document.querySelector('#paste-sticker').onclick=async()=>{
+ try{
+   const items=await navigator.clipboard.read();
+   for(const item of items){
+     const type=item.types.find(value=>value.startsWith('image/'));
+     if(type){await addPhoto(await item.getType(type));return;}
+   }
+ }catch{}
+ showError('الصق القصاصة في خانة الرسالة، أو اختارها من «إضافة صورة».');
 };
-stickerPicker.innerHTML=Object.entries(stickerArt).map(([key,[art,label]])=>'<button type="button" data-sticker="'+key+'" aria-label="'+label+'">'+art+'</button>').join('');
+photoInput.onchange=()=>{const file=photoInput.files[0];photoInput.value='';addPhoto(file);};
+chatbox.addEventListener('paste',event=>{
+ const image=Array.from(event.clipboardData?.items??[]).find(item=>item.kind==='file'&&item.type.startsWith('image/'));
+ if(image){event.preventDefault();addPhoto(image.getAsFile());}
+});
+renderShelf();
+document.querySelector('#emoji-shelf').innerHTML=Object.entries(stickerArt).map(([key,[art,label]])=>'<button type="button" data-sticker="'+key+'" aria-label="'+label+'">'+art+'</button>').join('');
 stickerPicker.addEventListener('click',async event=>{
- const button=event.target.closest('[data-sticker]');
- if(button&&await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)})){
-   stickerPicker.hidden=true;
-   stickerToggle.setAttribute('aria-expanded','false');
-   stickerToggle.focus();
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.stickerTab){showStickerTab(button.dataset.stickerTab);return;}
+ if(button.dataset.removePhoto!==undefined){
+   personalStickers.splice(Number(button.dataset.removePhoto),1);
+   keepStickers();renderShelf();return;
  }
+ const image=button.dataset.photo!==undefined?personalStickers[Number(button.dataset.photo)]:null;
+ let sent=false;
+ if(image) sent=await run('photo',{data:image.split(',')[1],to:target(chatRecipient.value)});
+ else if(button.dataset.sticker) sent=await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)});
+ if(sent){setStickerPanel(false);stickerToggle.focus();}
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
@@ -420,16 +614,31 @@ screen.addEventListener('submit',e=>{
    return;
  }
  if(invite)run('join',{name:fields.get('name'),code:fields.get('code')});
- else run('create',{name:fields.get('name'),recent});
+ else run('create',{name:fields.get('name'),rounds:Number(fields.get('rounds')),recent});
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
- if(b.dataset.copy){
+ if(b.dataset.action==='copy-invite'){
+   const link=document.querySelector('#link');
+   const code=document.querySelector('#invite-code');
+   try{
+     await navigator.clipboard.writeText('تعالى نلعب إشارة بين اتنين!\\n'+link.value+'\\nرمز الدخول: '+code.value);
+     showError('الدعوة والرمز اتنسخوا. ابعتهم للي عايز تعزمه.');
+   }catch{showError('استخدم زر «انسخ الدعوة» وزر «انسخ الرمز» عشان تبعتهم.');}
+ }else if(b.dataset.copy){
    const field=document.getElementById(b.dataset.copy);
    const label=field.getAttribute('aria-label');
    try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
    catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
+ }else if(b.dataset.order!==undefined){
+   ordering.push(Number(b.dataset.order));draw();
+   screen.querySelector(ordering.length===4?'[data-action="confirm-order"]':'[data-order]:not([disabled])')?.focus();
+ }else if(b.dataset.action==='undo-order'){
+   const removed=ordering.pop();draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
+ }else if(b.dataset.action==='confirm-order'){
+   const choice=ordering.reduce((code,value)=>code*4+value,0);
+   run('choose',{round:state.round,choice});
  }else if(b.dataset.action==='hint-all') sendHint(null);
  else if(b.dataset.choice!==undefined) run('choose',{round:state.round,choice:Number(b.dataset.choice)});
  else if(b.dataset.action) run(b.dataset.action,{round:state.round});

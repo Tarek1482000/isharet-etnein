@@ -10,5 +10,10 @@
       "database_name": "isharet-etnein-rooms",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "15 * * * *"
+    ]
+  }
 }

@@ -50,6 +50,7 @@ const estimates = [
  ['كام سم في ١٢ متر ونص؟',1250,70,'المتر فيه ١٠٠ سم.'],
 ];
 const capacity = 12;
+const maxStickerData = 36000;
 const stickers = new Set(['spark','laugh','heart','think','clap','rocket','eyes','fire']);
 const duration = 86400000;
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -155,8 +156,46 @@ function makeEstimate(){
  }
  return [prompt,answer,Math.max(15,Math.round(answer*.06)),explanation];
 }
-const factories={puzzle:makePuzzle,match:makeMatch,quiz:makeQuiz,estimate:makeEstimate};
-const freshBanks={puzzle:freshPuzzles,match:[],quiz:freshQuizzes,estimate:[]};
+
+const voteTraits=[
+ 'هيضحّك باقي الأوضة في عز الجد','هيعرف طريق الرجوع من غير خريطة','هيتفكّر يجيب سناكس للكل',
+ 'هيفوز بتحدّي تمثيل من غير كلام','هيألف آخر القصة بسرعة','هيكسب جولة لو الاختيارات كلها شكل بعض',
+ 'هيختار أغرب حاجة في المنيو','هيلاحظ تفصيلة الكل عداها','هيقترح خروجة في آخر لحظة',
+ 'هيفتكر اسم الأغنية من أول نغمة','هيعرف يشرح لغز بكلمتين','هيخترع كلمة سر مضحكة'
+];
+const voteSettings=['في رحلة مفاجئة','لو الفريق ضاع','في يوم إجازة','لو في حملة تصوير','في سهرة عائلية','لو في مسابقة','في خروجة بعيدة','لو معاكم ساعة واحدة','في تحدّي جماعي'];
+function makeVote(){
+ const scene=voteSettings[between(0,voteSettings.length-1)];
+ const trait=voteTraits[between(0,voteTraits.length-1)];
+ return [scene+'، مين فينا '+trait+'؟'];
+}
+const orderCards=[
+ ['رتّب مراحل يوم عادي من الأسبق للأحدث.',['الفجر','الظهر','العصر','المغرب'],'الترتيب بيبدأ من الفجر وينتهي بالمغرب.'],
+ ['رتّب الأوقات حسب مدتها من الأقصر للأطول.',['ثانية','دقيقة','ساعة','يوم'],'الثانية جزء من الدقيقة، والدقيقة جزء من الساعة.'],
+ ['رتّب الأماكن من الأصغر للأكبر.',['أوضة','بيت','شارع','مدينة'],'الأوضة جوّه البيت، والبيت في شارع، والشارع في مدينة.'],
+ ['رتّب التواريخ من الأقدم للأحدث.',['٢ يناير','٢٥ يناير','٢ فبراير','١ مارس'],'بنقارن الشهر الأول، وبعده رقم اليوم.'],
+ ['رتّب الشهور حسب التقويم من الأول لآخر السنة.',['فبراير','مايو','أغسطس','نوفمبر'],'فبراير الشهر التاني، ونوفمبر الشهر الحداشر.'],
+ ['رتّب الحروف دي أبجديًا.',['أ','ب','ت','ث'],'الترتيب الأبجدي هنا أ، ب، ت، ث.'],
+ ['رتّب خطوات صورة بالموبايل.',['افتح الكاميرا','وجّه الكاميرا للمشهد','اضغط زر التصوير','افتح الصورة اللي اتصورت'],'لازم الصورة تتلقط قبل ما تتفرج عليها.'],
+ ['رتّب المراحل من الأصغر سنًا للأكبر.',['طفولة','مراهقة','شباب','شيخوخة'],'المراحل دي بتمشي من بداية العمر لآخره.'],
+];
+function makeOrdering(){
+ const a=between(11,84), gap=between(3,8);
+ const cards=[a,a+gap,a+gap*2,a+gap*3];
+ const asc=Math.random()<.5;
+ return [(asc?'رتّب من الأقل للأكتر. ':'رتّب من الأكتر للأقل. ')+
+   'الأرقام اللي على الكروت '+ar(a)+' و'+ar(a+gap*3)+' وما بينهم.',
+   (asc?cards:cards.reverse()).map(ar),'ابدأ من الطرف المطلوب وكمل بالترتيب.'];
+}
+function encodeOrder(values){
+ return values.reduce((code,value)=>code*4+value,0);
+}
+function isOrderCode(value){
+ return new Set([value>>6&3,value>>4&3,value>>2&3,value&3]).size===4;
+}
+
+const factories={puzzle:makePuzzle,match:makeMatch,quiz:makeQuiz,estimate:makeEstimate,vote:makeVote,order:makeOrdering};
+const freshBanks={puzzle:freshPuzzles,match:[],quiz:freshQuizzes,estimate:[],vote:[],order:orderCards};
 const legacyBanks={puzzle:puzzles,match:matches,quiz:quizzes,estimate:estimates};
 const content=(kind,id)=>Array.isArray(id)?id:legacyBanks[kind][id];
 function fingerprint(kind,card){
@@ -167,7 +206,12 @@ function fingerprint(kind,card){
 }
 function permute(kind,card){
  const index=kind==='puzzle'?2:1;
- if(kind==='estimate')return card;
+ if(kind==='estimate'||kind==='vote')return card;
+ if(kind==='order'){
+   const [prompt,items,explanation]=card;
+   const indexes=shuffled(items.map((_,i)=>i));
+   return [prompt,indexes.map(i=>items[i]),encodeOrder(items.map((_,i)=>indexes.indexOf(i))),explanation];
+ }
  const indexes=shuffled(card[index].map((_,i)=>i));
  const mixed=[...card];
  mixed[index]=indexes.map(i=>card[index][i]);
@@ -177,9 +221,11 @@ function permute(kind,card){
 function sanitizeRecent(value){
  return Array.isArray(value)?value.slice(-240).filter(key=>typeof key==='string'&&/^[a-f0-9]{8}$/.test(key)):[];
 }
-function sequence(recent=[]){
+function sequence(recent=[],rounds=12){
  const seen=new Set(recent);
- const order=['puzzle',...shuffled(['puzzle','puzzle','match','match','match','quiz','quiz','estimate','estimate'])]
+ const modes=['puzzle','match','quiz','estimate','vote','order'];
+ const tail=rounds===6?modes.slice(1):[...modes.slice(1),...modes];
+ const order=['puzzle',...shuffled(tail)]
    .map(kind=>{
      const unused=shuffled(freshBanks[kind]).filter(card=>!seen.has(fingerprint(kind,card)));
      let card=unused.length&&Math.random()<.7?unused[0]:factories[kind]();
@@ -202,11 +248,11 @@ function solver(r){
 function tally(r,kind,id){
  const group=r.answers.filter(value=>value!==null);
  const majority=Array.isArray(r.order[0])?Math.ceil(r.names.length*2/3):r.names.length;
- if(kind==='match'){
-   const largest=Math.max(0,...[0,1,2,3].map(choice=>group.filter(value=>value===choice).length));
+ if(kind==='match'||kind==='vote'){
+   const largest=Math.max(0,...group.map(choice=>group.filter(value=>value===choice).length));
    return largest>=majority?2:0;
  }
- if(kind==='quiz'){
+ if(kind==='quiz'||kind==='order'){
    const correct=group.filter(value=>value===content(kind,id)[2]).length;
    return correct>=majority?2:correct>=Math.ceil(r.names.length/2)?1:0;
  }
@@ -233,7 +279,9 @@ const view = (r,i) => {
      return {...shared,prompt,margin,...(reveal?{target,explanation}:{})};
    }
    const [prompt,options,answer,explanation]=content(kind,id);
-   return {...shared,prompt,options,...(reveal&&kind==='quiz'?{answer,explanation}:{})};
+   if(kind==='vote')return {...shared,prompt,options:names,reveal:null,
+     ...(reveal?{votes:names.map((_,index)=>r.answers.filter(value=>value===index).length)}:{})};
+   return {...shared,prompt,options,...(reveal&&(kind==='quiz'||kind==='order')?{answer,explanation}:{})};
  }
  const [title,clue,options,answer]=content(kind,id);
  const player=solver(r);
@@ -253,12 +301,30 @@ function resetRound(r){
  r.guesses=[];
  r.earned=0;
 }
+async function roomImage(db,roomId,r,i,imageId){
+ if(typeof imageId!=='string'||!/^[a-f0-9]{24}$/.test(imageId)||
+    !r.chat.some(message=>message.imageId===imageId))return json({error:'الملصق مش متاح.'},404);
+ const image=await db.prepare('SELECT mime,data FROM room_stickers WHERE id=? AND room_id=? AND (recipient IS NULL OR sender=? OR recipient=?)')
+   .bind(imageId,roomId,i,i).first();
+ if(!image)return json({error:'الملصق مش متاح.'},404);
+ return new Response(Uint8Array.from(atob(image.data),char=>char.charCodeAt(0)),{
+   headers:{'Content-Type':image.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
+ });
+}
+function photoType(data){
+ if(typeof data!=='string'||data.length>maxStickerData||!data.length||data.length%4||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(data))return null;
+ const signature=atob(data.slice(0,20));
+ if(signature.startsWith('RIFF')&&signature.slice(8,12)==='WEBP')return 'image/webp';
+ if(signature.startsWith('\x89PNG\r\n\x1a\n'))return 'image/png';
+ return null;
+}
 function update(r,i,b) {
  if(b.action==='start' && i===0 && r.phase==='wait' && r.names.length>=2){
    r.phase='play';
    return true;
  }
- if(['say','sticker','hint'].includes(b.action) && r.names[1]) {
+ if(['say','sticker','hint','photo'].includes(b.action) && r.names[1]) {
    const to=b.to??null;
    if(to!==null&&(!Number.isInteger(to)||to<0||to>=r.names.length||to===i)) return false;
    const chatEntry={i,to,kind:b.action,id:(r.chatId??0)+1};
@@ -268,6 +334,9 @@ function update(r,i,b) {
    }else if(b.action==='sticker'){
      if(!stickers.has(b.sticker)) return false;
      chatEntry.sticker=b.sticker;
+   }else if(b.action==='photo'){
+     if(!b.imageId) return false;
+     chatEntry.imageId=b.imageId;
    }else{
      if(r.phase!=='play'||b.round!==r.round||i===solver(r)) return false;
      const [kind,id]=cardAt(r,r.round);
@@ -286,7 +355,7 @@ function update(r,i,b) {
        const [kind,id]=cardAt(r,index);
        return fingerprint(kind,content(kind,id));
      });
-     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
      resetRound(r);
    }
    return true;
@@ -307,8 +376,9 @@ function update(r,i,b) {
    finishRound(r,kind==='puzzle'?0:tally(r,kind,id));
    return true;
  }
- const maxChoice=kind==='estimate'?100000:3;
- if(b.action!=='choose'||!Number.isInteger(b.choice)||b.choice<0||b.choice>maxChoice) return false;
+ const maxChoice={estimate:100000,vote:r.names.length-1,order:255}[kind]??3;
+ if(b.action!=='choose'||!Number.isInteger(b.choice)||b.choice<0||b.choice>maxChoice||
+   (kind==='order'&&!isOrderCode(b.choice)))return false;
  if(kind!=='puzzle'){
    if(r.answers[i]!==null) return false;
    r.answers[i]=b.choice;
@@ -322,6 +392,9 @@ function update(r,i,b) {
  return true;
 }
 export default {
+ scheduled(_event,env,ctx){
+   ctx.waitUntil(env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(Date.now()).run());
+ },
  async fetch(request,env) {
    const path=new URL(request.url).pathname;
    if(request.method==='GET' && Object.hasOwn(ASSETS,path)){
@@ -335,9 +408,10 @@ export default {
    let b;
    try{
      const input=await request.text();
-     if(input.length>4096) return json({error:'الرسالة طويلة.'},413);
+     if(input.length>maxStickerData+1024) return json({error:'الرسالة طويلة.'},413);
      b=JSON.parse(input);
      if(!b || typeof b!=='object') throw new Error();
+     if(b.action!=='photo'&&input.length>4096)return json({error:'الرسالة طويلة.'},413);
    }catch{return json({error:'الطلب غير صالح.'},400);}
    const db=env.DB;
    const now=Date.now();
@@ -346,11 +420,13 @@ export default {
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
-     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,...sequence(sanitizeRecent(b.recent)),answers:[null],guesses:[],ready:[false],chat:[]};
+     const rounds=b.rounds===6?6:12;
+     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,...sequence(sanitizeRecent(b.recent),rounds),answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
    if(typeof b.id!=='string'||!/^[a-f0-9]{16}$/.test(b.id)) return json({error:'رابط الدعوة مش صحيح.'},400);
+   let savedImageId;
    for(let attempt=0;attempt<16;attempt++){
      const row=await db.prepare('SELECT data,version FROM rooms WHERE id=? AND expires>=?').bind(b.id,now).first();
      if(!row) return json({error:'الأوضة انتهت أو الرابط غلط. افتحوا أوضة جديدة.'},404);
@@ -375,7 +451,21 @@ export default {
      }
      const i=typeof b.token==='string'?r.keys.indexOf(b.token):-1;
      if(i<0) return json({error:'الدخول للأوضة محتاج رابط الدعوة أو نفس المتصفح اللي دخلت منه.'},403);
-     if(b.action==='state'||!update(r,i,b)) return json({state:view(r,i)});
+     if(b.action==='sticker-image')return roomImage(db,b.id,r,i,b.imageId);
+     if(b.action==='photo'&&!savedImageId){
+       const to=b.to??null;
+       if(r.names.length<2||to!==null&&(!Number.isInteger(to)||to<0||to>=r.names.length||to===i))
+         return json({error:'اختار لاعب موجود في الأوضة.'},400);
+       const mime=photoType(b.data);
+       if(!mime)return json({error:'الملصق كبير أو نوع الصورة مش مدعوم.'},400);
+       const imageId=hex(12);
+       const stored=await db.prepare('INSERT INTO room_stickers (id,room_id,sender,recipient,mime,data) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM room_stickers WHERE room_id=?)<120')
+         .bind(imageId,b.id,i,to,mime,b.data,b.id).run();
+       if(!stored.meta.changes)return json({error:'الأوضة وصلت للحد بتاع ملصقات الصور.'},409);
+       savedImageId=imageId;
+     }
+     const action=b.action==='photo'?{...b,imageId:savedImageId}:b;
+     if(b.action==='state'||!update(r,i,action)) return json({state:view(r,i)});
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes) return json({state:view(r,i)});
    }
