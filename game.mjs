@@ -37,6 +37,7 @@ const solver = (round, count) => [0,-1,1,2,-1,3][round] % count;
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const result = {names,round,phase,score,guesses,chat,ready,i};
+ if (i===0 && phase==='wait') result.inviteCode=r.inviteCode;
  if (phase==='wait' || phase==='end') return result;
  const id=r.order[round];
  if (isMatch(round)) {
@@ -110,7 +111,7 @@ export default {
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
-     const r={names:[name],keys:[token],phase:'wait',round:0,score:0,order:sequence(),answers:[null],guesses:[],ready:[false],chat:[]};
+     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,order:sequence(),answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -127,6 +128,9 @@ export default {
        if(r.phase!=='wait') return json({error:'اللعبة بدأت. افتحوا أوضة جديدة لو عايزين تلعبوا سوا.'},409);
        if(r.names.length>=4) return json({error:'الأوضة مليانة. الحد الأقصى ٤ لاعبين.'},409);
        if(!name) return json({error:'اكتب اسمك الأول.'},400);
+       if(!r.inviteCode) return json({error:'الدعوة قديمة. اطلب من صاحب الأوضة يفتح أوضة جديدة.'},409);
+       const code=typeof b.code==='string'?b.code.trim().toLowerCase():'';
+       if(code!==r.inviteCode) return json({error:'رمز الدخول مش صحيح. اطلب الرمز من صاحب الأوضة.'},403);
        const token=hex(24);
        const seat=r.names.length;
        r.names.push(name);r.keys.push(token);r.answers.push(null);r.ready.push(false);

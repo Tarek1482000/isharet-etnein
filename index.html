@@ -32,18 +32,18 @@ progress{width:100%;height:9px;accent-color:var(--pink);display:block;margin:10p
 <section id="screen" class="card"></section>
 <p class="error" id="notice" role="status"></p>
 <details id="help"><summary>دليل اللعب</summary><ol>
-<li>واحد يفتح أوضة ويبعت رابط الدعوة. صاحب الأوضة يضغط «ابدأ اللعب» لما تكونوا من ٢ إلى ٤ لاعبين.</li>
-<li>في جولات «الإشارة»، لاعب واحد يشوف الاختيارات والباقي يشوفوا التلميح. الدور بيتبدل كل لغز. اتكلموا في الشات اللي تحت أو في مكالمة. عندكم محاولتين، والنقطتين للأولى أو نقطة للتانية.</li>
+<li>كل واحد يلعب من موبايله. صاحب الأوضة يبعت رابط الدعوة ورمز الدخول للي هيلعبوا معاه. لما يوصل العدد لاتنين على الأقل، يضغط «ابدأ اللعب».</li>
+<li>في جولات «الإشارة»، لاعب واحد يشوف الاختيارات والباقي يشوفوا التلميح. الدور بيتبدل كل لغز. اتكلموا في شات الأوضة اللي تحت. ممكن كمان تفتحوا مكالمة عندكم وتلعبوا وأنتم بتتكلموا. عندكم محاولتين، والنقطتين للأولى أو نقطة للتانية.</li>
 <li>في جولات «نفس الموجة»، كل واحد يختار في سرّه. الاختيارات بتتكشف بعد ما الكل يختار، وليكم نقطتين لو كلكم اخترتوا نفس الإجابة.</li>
 <li>فيه ٦ جولات و١٢ نقطة ممكنة. بعد كل نتيجة اضغطوا «جاهز» عشان تكملوا. تقدروا تبدأوا لعبة جديدة في نفس الأوضة بعد النتيجة.</li>
 <li>الأوضة صالحة لمدة ٢٤ ساعة. لو الصفحة اتقفلت، افتحوا رابط الأوضة من سجل المتصفح عشان ترجعوا لمكانكم. رابط الدعوة مخصص لدخول لاعب جديد.</li>
 </ol></details>
-<details id="chatbox" hidden><summary>الشات</summary><div class="chat"><div class="messages" id="messages" role="log"></div><form class="send" id="chat"><input name="message" aria-label="رسالة" placeholder="اكتب تلميح أو رسالة…" maxlength="180" required><button>ابعت</button></form></div></details>
+<details id="chatbox" hidden><summary>شات الأوضة</summary><div class="chat"><div class="messages" id="messages" role="log"></div><form class="send" id="chat"><input name="message" aria-label="رسالة" placeholder="اكتب تلميح أو رسالة…" maxlength="180" required><button>ابعت</button></form></div></details>
 </main>
 <script>
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
 const query=new URL(location.href).searchParams;
-let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered='';
+let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered='', wasPlaying=false;
 const chatbox=document.querySelector('#chatbox');
 const messages=document.querySelector('#messages');
 const storageKey=()=> 'eshara:'+invite;
@@ -65,11 +65,14 @@ function draw(){
  if(!s){
    markup='<div class="hero"><div class="art" aria-hidden="true"><span>✦</span></div><h1>إشارة بين اتنين</h1><p>ست جولات بين ألغاز واختيارات سرّية. العبوا من ٢ إلى ٤ لاعبين.</p></div>'+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" required>'+
+   (invite?'<label for="code">رمز الدخول من صاحب الأوضة</label><input id="code" name="code" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="12" required>':'')+
    '<button class="primary">'+(invite?'ادخل الأوضة':'افتح أوضة')+'</button></form>'+
    (invite?'<p><a href="/" class="button">افتح أوضة جديدة</a></p>':'<small>ابعت رابط الدعوة للي هيلعبوا معاك.</small>');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
-   markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من ٤ · '+s.names.map(safe).join('، ')+'</p><p>شاركوا الرابط قبل ما تبدأوا.</p><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button class="primary" data-action="copy">انسخ رابط الدعوة</button>'+
+   markup='<div class="art" aria-hidden="true"><span>✧</span></div><h2 class="spaced">أوضة اللعب</h2><p>موجود '+digit(s.names.length)+' من ٤ · '+s.names.map(safe).join('، ')+'</p>'+
+   (s.i===0 && s.inviteCode?'<p>ابعت رابط الدعوة ورمز الدخول للي هيلعبوا معاك. كل واحد يفتح الرابط عنده ويدخل الرمز.</p><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ رابط الدعوة</button><input class="copy" id="invite-code" aria-label="رمز الدخول" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ رمز الدخول</button>':'')+
+   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت دعوة برمز دخول.</p>':'')+
    (s.i===0?'<button class="primary spaced" data-action="start" '+(s.names.length<2?'disabled':'')+'>ابدأ اللعب</button>':'<p>إنت دخلت الأوضة. '+safe(s.names[0])+' يبدأ اللعب من عنده، وهتفتح الجولة هنا تلقائيًا.</p>')+
    (s.names.length<2?'<p>لازم يدخل لاعب تاني على الأقل.</p>':'');
  }else if(s.phase==='end'){
@@ -87,13 +90,16 @@ function draw(){
    }else{
      markup+='<h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
-     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. احكيه لشريكك عشان يختار.</p><p class="clue">'+safe(s.clue)+'</p><small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
-     else markup+='<p>إنت معاك الاختيارات. اسمع التلميح من شريكك واختار.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
+     else if(s.role==='guide') markup+='<p>إنت معاك التلميح. ابعته في شات الأوضة تحت، أو قوله في المكالمة.</p><p class="clue">'+safe(s.clue)+'</p><small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
+     else markup+='<p>إنت معاك الاختيارات. شوف التلميح اللي شريكك هيبعته في الشات أو يقوله في المكالمة.</p>'+options(s)+'<p>المحاولات الباقية '+digit(2-s.guesses.length)+'</p>';
    }
    if(reveal) markup+=ready('next',s.round===5?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;}
  chatbox.hidden=!s?.names[1];
+ const playing=Boolean(s && s.phase==='play');
+ if(playing&&!wasPlaying) chatbox.open=true;
+ wasPlaying=playing;
  const log=s?.chat.map(x=>'<div class="message"><strong>'+safe(s.names[x.i])+'</strong> · '+safe(x.message)+'</div>').join('')||'';
  if(log!==chatRendered){messages.innerHTML=log;messages.scrollTop=messages.scrollHeight;chatRendered=log;}
 }
@@ -123,15 +129,17 @@ async function run(action,extra={}){
 }
 document.querySelector('#helpButton').onclick=()=>{const h=document.querySelector('#help');h.open=true;h.scrollIntoView({block:'nearest'});};
 screen.addEventListener('submit',e=>{
- e.preventDefault();run(invite?'join':'create',{name:new FormData(e.target).get('name')});
+ e.preventDefault();const fields=new FormData(e.target);
+ run(invite?'join':'create',{name:fields.get('name'),code:fields.get('code')});
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
- if(b.dataset.action==='copy'){
-   const link=document.querySelector('#link');
-   try{await navigator.clipboard.writeText(link.value);showError('اتنسخ الرابط. ابعته لشريكك.');}
-   catch{link.select();link.setSelectionRange(0,link.value.length);showError('الرابط متحدد. انسخه وابعتُه لشريكك.');}
+ if(b.dataset.copy){
+   const field=document.getElementById(b.dataset.copy);
+   const label=field.getAttribute('aria-label');
+   try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
+   catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
  }else if(b.dataset.choice!==undefined) run('choose',{round:state.round,choice:Number(b.dataset.choice)});
  else if(b.dataset.action) run(b.dataset.action,{round:state.round});
 });
