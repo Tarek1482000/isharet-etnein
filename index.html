@@ -916,7 +916,7 @@ async function refresh(signal){
 }
 function scheduleSync(delay){
  clearTimeout(pollTimer);
- if(key&&!document.hidden)pollTimer=setTimeout(sync,delay);
+ if(key&&!document.hidden&&navigator.onLine!==false)pollTimer=setTimeout(sync,delay);
 }
 async function sync(){
  if(!key||document.hidden||busy||polling)return;
@@ -929,16 +929,22 @@ async function sync(){
    if(!busy)scheduleSync(failures?Math.min(5500,900+failures*1000):(state?.names.length??0)>4?1900:1300);
  }
 }
+function resumeUpdates(){
+ const active=polling;
+ pollController?.abort();
+ if(active)active.then(()=>scheduleSync(0));
+ else scheduleSync(0);
+}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
    clearTimeout(pollTimer);
    pollController?.abort();
- }else if(polling){
-   polling.then(()=>scheduleSync(0));
- }else scheduleSync(0);
+ }else resumeUpdates();
 });
-window.addEventListener('online',()=>scheduleSync(0));
+window.addEventListener('online',resumeUpdates);
 window.addEventListener('offline',()=>{
+ clearTimeout(pollTimer);
+ pollController?.abort();
  if(key)reconnecting('النت فصل. هنكمّل أول ما يرجع.');
 });
 scheduleSync(0);
