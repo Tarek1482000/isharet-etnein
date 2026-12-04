@@ -60,7 +60,7 @@ test('Six and twelve round surprise decks rotate the activity and keep the same 
    for(let block=0;block<rounds;block+=6){
      const kinds=modes.slice(block,block+6);
      assert.equal(new Set(kinds).size,6);
-     for(const kind of ['word','sketch','code','memory'])assert.ok(kinds.includes(kind));
+     for(const kind of ['word','sketch','code','memory','story'])assert.ok(kinds.includes(kind));
    }
    const asked=await room.action(guest.token,'again',{mode:'sketch'});
    assert.equal(asked.phase,'end');
@@ -91,4 +91,36 @@ test('Words stay private, Arabic variations match, and the next prompt differs',
  assert.equal(answered.score,2);
  const next=await room.act('advance',{round:0});
  assert.notEqual(next.prompt,first.prompt);
+});
+
+test('Story turns keep the full story hidden until the finish',async()=>{
+ const room=await createRoom('story');
+ const guest=await room.join('QA story guest');
+ const first=await room.act('start');
+ assert.equal(first.steps,3);
+ assert.equal(first.turn,0);
+ const initialGuest=await room.action(guest.token,'state');
+ assert.equal(initialGuest.keyword,undefined);
+ assert.equal(initialGuest.lines,undefined);
+ const invalid=await room.act('story-add',{round:0,step:0,line:'جملة من غير المطلوب'});
+ assert.equal(invalid.step,0);
+ const openingLine='دخلنا ولقينا '+first.keyword+' في النص.';
+ await room.act('story-add',{round:0,step:0,line:openingLine});
+ const second=await room.action(guest.token,'state');
+ assert.equal(second.turn,1);
+ assert.equal(second.previous,openingLine);
+ const secondLine='ظهر '+second.keyword+' من السما.';
+ await room.action(guest.token,'story-add',{round:0,step:1,line:secondLine});
+ const third=await room.act('state');
+ assert.equal(third.previous,secondLine);
+ assert.equal(third.lines,undefined);
+ assert.equal((await room.act('story-pass',{round:0,step:0})).step,2);
+ const final=await room.act('story-add',{round:0,step:2,line:'السر كله كان في '+third.keyword+'.'});
+ assert.equal(final.phase,'reveal');
+ assert.equal(final.earned,2);
+ assert.deepEqual(final.lines.map(entry=>entry.i),[0,1,0]);
+ const next=await room.act('advance',{round:0});
+ assert.equal(next.turn,1);
+ const skip=await room.action(guest.token,'story-pass',{round:1,step:0});
+ assert.equal(skip.step,1);
 });

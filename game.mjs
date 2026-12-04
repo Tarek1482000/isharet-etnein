@@ -337,6 +337,7 @@ const view = (r,i) => {
  }
  const [kind,id,topic]=cardAt(r,round);
  if(kind==='sketch')return sketchView(r,i,result);
+ if(kind==='story')return storyView(r,i,result,id);
  if(kind==='word')return wordView(r,i,result,id);
  if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
  if(topic)result.topic=topic;
@@ -365,6 +366,7 @@ const answerWindow=60000;
 function waitingPlayers(r){
  const [kind]=cardAt(r,r.round);
  if(kind==='puzzle')return [solver(r)];
+ if(kind==='story')return [storyTurn(r)];
  if(kind==='sketch')return sketchWaiting(r);
  if(patternModes.includes(kind))return patternWaiting(r,kind);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
@@ -401,6 +403,7 @@ function resetRound(r,now){
  r.guesses=[];
  r.art=null;
  r.sketchWinner=null;
+ r.storyLines=[];
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow:null;
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow;}
@@ -484,6 +487,7 @@ function update(r,i,b,now,web) {
  if(r.phase!=='play') return false;
  const [kind,id]=cardAt(r,r.round);
  if(kind==='sketch')return updateSketch(r,i,b,now);
+ if(kind==='story')return updateStory(r,i,b,now,id);
  if(kind==='word')return updateWords(r,i,b,id);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
  if(b.action==='close'&&i===0){
@@ -638,6 +642,7 @@ export default {
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
        const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':phaseNotice(previousPhase,r.phase);
        if(b.action==='pattern-submit'&&r.phase==='play'&&cardAt(r,r.round)[0]==='code'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
+       if((b.action==='story-add'||b.action==='story-pass')&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك تكمّل الحكاية.',i,[storyTurn(r)]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
      }

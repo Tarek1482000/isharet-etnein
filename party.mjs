@@ -7,7 +7,7 @@ const wordScenes=[
  'هتبدّلوا شغلكم ليوم واحد','طالعين رحلة والشنطة ضاعت','البيت كله صحي على صوت غريب','مفيش غير تذكرة واحدة'
 ];
 const wordAngles=['أول حاجة تدور عليها إيه؟','إيه الحاجة اللي ممكن تنقذ الموقف؟','أول حاجة تتوقع تحصل إيه؟','تحتاج إيه فورًا؟'];
-const roomModes=['classic','surprise','word','sketch',...patternModes];
+const roomModes=['classic','surprise','story','word','sketch',...patternModes];
 function wordDeck(rounds,seen=[]){
  const all=wordScenes.flatMap((_,scene)=>wordAngles.map((_,angle)=>scene*wordAngles.length+angle));
  const selected=shuffled(all.filter(id=>!seen.includes(id))).concat(shuffled(all.filter(id=>seen.includes(id)))).slice(0,rounds);
@@ -41,22 +41,24 @@ function wordView(r,i,result,id){
 function matchDeck(mode,rounds,r,web){
  if(mode==='sketch')return sketchDeck(rounds,r.sketchSeen);
  if(mode==='code'||mode==='memory')return patternDeck(mode,rounds,r[mode+'Seen']??(r.mode===mode?r.patternSeen:undefined));
+ if(mode==='story')return storyDeck(rounds,r.storySeen);
  if(mode==='word')return wordDeck(rounds,r.wordSeen);
  if(mode==='classic')return sequence(r.recent??[],rounds,r.topics,web);
  const count=rounds===6?1:2;
  const sketch=sketchDeck(count,r.sketchSeen);
  const words=wordDeck(count,r.wordSeen);
+ const stories=storyDeck(count,r.storySeen);
  const code=patternDeck('code',count,r.codeSeen??(r.mode==='code'?r.patternSeen:undefined));
  const memory=patternDeck('memory',count,r.memorySeen??(r.mode==='memory'?r.patternSeen:undefined));
- const kinds=shuffled(['puzzle','match','quiz','estimate','vote','order']).slice(0,count*2);
+ const kinds=shuffled(['puzzle','match','quiz','estimate','vote','order']).slice(0,count);
  const classic=sequence(r.recent??[],6,null,{},kinds);
  const order=[];
  for(let block=0;block<count;block++){
-   const activities=shuffled([sketch.order[block],words.order[block],code.order[block],memory.order[block],...classic.order.slice(2*block,2*block+2)]);
+   const activities=shuffled([sketch.order[block],words.order[block],code.order[block],memory.order[block],stories.order[block],classic.order[block]]);
    if(order.at(-1)?.[0]===activities[0][0])activities.push(activities.shift());
    order.push(...activities);
  }
- return {order,recent:classic.recent,sketchSeen:sketch.sketchSeen,wordSeen:words.wordSeen,codeSeen:code.patternSeen,memorySeen:memory.patternSeen};
+ return {order,recent:classic.recent,sketchSeen:sketch.sketchSeen,wordSeen:words.wordSeen,storySeen:stories.storySeen,codeSeen:code.patternSeen,memorySeen:memory.patternSeen};
 }
 function roleTurns(r,kind){
  const offset=r.roleOffsets?.[kind]??r.turnOffset??0;
@@ -64,5 +66,5 @@ function roleTurns(r,kind){
  return offset+turns;
 }
 function nextRoleOffsets(r){
- return Object.fromEntries(['puzzle','sketch','code'].map(kind=>[kind,roleTurns(r,kind)%r.names.length]));
+ return Object.fromEntries(['puzzle','sketch','code','story'].map(kind=>[kind,roleTurns(r,kind)%r.names.length]));
 }
