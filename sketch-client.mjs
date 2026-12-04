@@ -12,15 +12,15 @@ function sketchMarkup(s){
    return title+'<p class="clue">'+result+' العبارة كانت <strong>'+safe(s.sketchPrompt)+'</strong>.</p>'+board+
      (s.attempts.some(Boolean)?'<ul class="answers">'+s.attempts.map((guess,i)=>guess?'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(guess)+'</span></li>':'').join('')+'</ul>':'');
  }
- if(active)return title+'<p class="turn-banner">دورك ترسم</p><p class="clue"><strong>'+safe(s.sketchPrompt)+'</strong><small class="sketch-help">ارسم بإصبعك. خليك في الرسم من غير حروف أو أرقام.</small></p>'+board+
+ if(active)return title+'<p class="clue"><strong>'+safe(s.sketchPrompt)+'</strong><small class="sketch-help">ارسم بإصبعك. خليك في الرسم من غير حروف أو أرقام.</small></p>'+board+
    '<div class="sketch-tools" role="group" aria-label="أدوات الرسم">'+['أسود','وردي','أزرق','أخضر','برتقالي'].map((label,i)=>'<button type="button" class="ink" data-ink="'+i+'" style="--ink-chip:'+sketchColors[i]+'" aria-label="'+label+'" aria-pressed="false"></button>').join('')+
    '<button type="button" data-action="sketch-undo">تراجع</button></div><p id="sketch-status" role="status"></p><button class="primary" data-action="sketch-publish">ابعت الرسمة</button>'+
    '<button type="button" class="spaced" data-action="sketch-pass">عدّي الجولة</button>';
- if(!s.art)return title+'<p class="turn-banner">'+safe(s.names[s.artist])+' بيرسم…</p><p>لما الرسمة توصل، خمّن العبارة بكلامك.</p>';
+ if(!s.art)return title;
  if(artist){
    const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><button type="button" data-sketch-winner="'+i+'">صح ✓</button></li>':'').join('');
-   return title+'<p class="turn-banner">اختار التخمين الصح أو الأقرب</p>'+board+
-     (guesses?'<ul class="answers sketch-attempts">'+guesses+'</ul>':'<p>مستنيين أول تخمين.</p>')+
+   return title+board+
+     (guesses?'<ul class="answers sketch-attempts">'+guesses+'</ul>':'')+
      '<button type="button" data-action="sketch-pass">اكشف العبارة من غير نقاط</button>';
  }
  return title+board+(s.selected!==null?'<p class="clue">تخمينك اتبعت <strong>'+safe(s.selected)+'</strong></p>':

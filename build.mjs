@@ -5,7 +5,8 @@ const sound = (await readFile('audio.mjs','utf8')).replaceAll('export function '
 const patternClient = await readFile('pattern-client.mjs','utf8');
 const sketchClient = await readFile('sketch-client.mjs','utf8');
 const stickerLimit = 160_000;
-const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__STICKER_LIMIT__',String(stickerLimit));
+const guide = (await readFile('round-guide.mjs','utf8')).replace('export function ','function ');
+const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__ROUND_GUIDE__',()=>guide).replace('__STICKER_LIMIT__',String(stickerLimit));
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');

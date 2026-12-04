@@ -169,3 +169,28 @@ test('Reply window applies to the round and resets for the next storyteller',asy
  assert.equal(normal.replyMinutes,2);
  assert.ok(normal.dueAt-normal.serverTime>115000&&normal.dueAt-normal.serverTime<=120000);
 });
+import {roundGuide} from '../round-guide.mjs';
+
+test('Round instructions tell guests whether to wait, act or continue',()=>{
+ const guest={phase:'play',i:1,names:['QA host','QA guest'],selected:null,round:0,total:3,ready:[false,false]};
+ for(const kind of ['word','quiz','match','vote','estimate','order']){
+   assert.doesNotMatch(roundGuide({...guest,kind}).heading,/استنى|العب الجولة/);
+   assert.match(roundGuide({...guest,kind,selected:0}).heading,/اتسجّلت/);
+ }
+ const solver={...guest,kind:'puzzle',role:'solve',solver:1};
+ assert.equal(roundGuide(solver).heading,'مستني التلميح');
+ assert.equal(roundGuide(solver,{hint:{}}).heading,'دورك تخمّن');
+ const guide={...guest,kind:'puzzle',role:'guide',solver:0};
+ assert.equal(roundGuide(guide).heading,'دورك تبعت التلميح');
+ assert.equal(roundGuide(guide,{hintSent:true}).heading,'التلميح وصل');
+ const code={...guest,kind:'code',turn:0};
+ assert.match(roundGuide(code).heading,/QA host/);
+ assert.match(roundGuide({...code,turn:1}).detail,/أكد الترتيب/);
+ assert.match(roundGuide({...guest,kind:'memory'},{peeking:true}).heading,/احفظ/);
+ assert.match(roundGuide({...guest,kind:'memory'}).heading,/رجّع/);
+ assert.match(roundGuide({...guest,kind:'story',turn:0}).detail,/استنى/);
+ assert.match(roundGuide({...guest,kind:'story',turn:1}).detail,/ضيف جملتك/);
+ assert.match(roundGuide({...guest,kind:'sketch',artist:0,art:null}).detail,/استنى/);
+ assert.match(roundGuide({...guest,kind:'sketch',artist:0,art:'art'}).heading,/تخمّن/);
+ assert.match(roundGuide({...guest,kind:'word',phase:'reveal',round:2}).detail,/شوف نتيجة الماتش/);
+});
