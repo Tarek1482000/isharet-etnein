@@ -340,6 +340,7 @@ const view = (r,i) => {
  }
  const [kind,id,topic]=cardAt(r,round);
  if(kind==='sketch')return sketchView(r,i,result);
+ if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
  if(topic)result.topic=topic;
  if (kind!=='puzzle') {
    const reveal=phase==='reveal';
@@ -367,6 +368,7 @@ function waitingPlayers(r){
  const [kind]=cardAt(r,r.round);
  if(kind==='puzzle')return [solver(r)];
  if(kind==='sketch')return sketchWaiting(r);
+ if(patternModes.includes(kind))return patternWaiting(r,kind);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
 }
 async function remindLate(env,id,version,r,now){
@@ -402,6 +404,7 @@ function resetRound(r,now){
  if(r.mode==='sketch'){r.art=null;r.sketchWinner=null;}
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow:null;
+ if(r.mode==='memory'&&r.phase==='play'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow;}
  r.reminded=false;
 }
 async function roomImage(db,roomId,r,i,imageId){
@@ -459,12 +462,13 @@ function update(r,i,b,now,web) {
    r.ready[i]=true;
    if(i===0||r.ready.every(Boolean)){
      const sketch=r.mode==='sketch';
-     const solved=sketch?r.order.length:r.order.filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
-     const recent=r.recent??r.order.map((_,index)=>{
+     const patterns=patternModes.includes(r.mode);
+     const solved=sketch||patterns?r.order.length:r.order.filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
+     const recent=sketch||patterns?[]:r.recent??r.order.map((_,index)=>{
        const [kind,id]=cardAt(r,index);
-       return sketch?'':fingerprint(kind,content(kind,id));
+       return fingerprint(kind,content(kind,id));
      });
-     Object.assign(r,{round:0,phase:'play',score:0,...(sketch?sketchDeck(r.rounds??6,r.sketchSeen):sequence(recent,r.rounds??12,r.topics,web)),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     Object.assign(r,{round:0,phase:'play',score:0,...(sketch?sketchDeck(r.rounds??6,r.sketchSeen):patterns?patternDeck(r.mode,r.rounds??6,r.patternSeen):sequence(recent,r.rounds??12,r.topics,web)),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
      resetRound(r,now);
    }
    return true;
@@ -482,6 +486,7 @@ function update(r,i,b,now,web) {
  if(r.phase!=='play') return false;
  const [kind,id]=cardAt(r,r.round);
  if(kind==='sketch')return updateSketch(r,i,b,now);
+ if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
  if(b.action==='close'&&i===0){
    finishRound(r,kind==='puzzle'?0:tally(r,kind,id));
    return true;
@@ -557,11 +562,11 @@ export default {
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
      const rounds=b.rounds===6?6:12;
-     const mode=b.mode==='sketch'?'sketch':'classic';
+     const mode=['sketch',...patternModes].includes(b.mode)?b.mode:'classic';
      const web=mode==='classic'?await loadWikiTopics(db,b.topics):{};
      const topics=chosenTopics(b.topics,web);
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
-     const deck=mode==='sketch'?sketchDeck(rounds):sequence(sanitizeRecent(b.recent),rounds,topics,web);
+     const deck=mode==='sketch'?sketchDeck(rounds):patternModes.includes(mode)?patternDeck(mode,rounds):sequence(sanitizeRecent(b.recent),rounds,topics,web);
      const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics:mode==='classic'?topics:undefined,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
@@ -633,6 +638,7 @@ export default {
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
        const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':phaseNotice(previousPhase,r.phase);
+       if(b.action==='pattern-submit'&&r.mode==='code'&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
      }
