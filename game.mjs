@@ -329,7 +329,7 @@ function tally(r,kind,id){
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
- const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,topics:r.topics,webLabels:r.webLabels};
+ const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,topics:r.topics,webLabels:r.webLabels};
  if(i===0){
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
@@ -340,6 +340,7 @@ const view = (r,i) => {
    result.serverTime=Date.now();
  }
  const [kind,id,topic]=cardAt(r,round);
+ if(kind==='sketch')return sketchView(r,i,result);
  if(topic)result.topic=topic;
  if (kind!=='puzzle') {
    const reveal=phase==='reveal';
@@ -366,6 +367,7 @@ const answerWindow=60000;
 function waitingPlayers(r){
  const [kind]=cardAt(r,r.round);
  if(kind==='puzzle')return [solver(r)];
+ if(kind==='sketch')return sketchWaiting(r);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
 }
 async function remindLate(env,id,version,r,now){
@@ -398,6 +400,7 @@ function resetRound(r,now){
  r.answers=r.names.map(()=>null);
  r.ready=r.names.map(()=>false);
  r.guesses=[];
+ if(r.mode==='sketch'){r.art=null;r.sketchWinner=null;}
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow:null;
  r.reminded=false;
@@ -456,12 +459,13 @@ function update(r,i,b,now,web) {
  if(b.action==='again' && r.phase==='end'){
    r.ready[i]=true;
    if(i===0||r.ready.every(Boolean)){
-     const solved=r.order.filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
+     const sketch=r.mode==='sketch';
+     const solved=sketch?r.order.length:r.order.filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
      const recent=r.recent??r.order.map((_,index)=>{
        const [kind,id]=cardAt(r,index);
-       return fingerprint(kind,content(kind,id));
+       return sketch?'':fingerprint(kind,content(kind,id));
      });
-     Object.assign(r,{round:0,phase:'play',score:0,...sequence(recent,r.rounds??12,r.topics,web),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     Object.assign(r,{round:0,phase:'play',score:0,...(sketch?sketchDeck(r.rounds??6,r.sketchSeen):sequence(recent,r.rounds??12,r.topics,web)),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
      resetRound(r,now);
    }
    return true;
@@ -478,6 +482,7 @@ function update(r,i,b,now,web) {
  }
  if(r.phase!=='play') return false;
  const [kind,id]=cardAt(r,r.round);
+ if(kind==='sketch')return updateSketch(r,i,b,now);
  if(b.action==='close'&&i===0){
    finishRound(r,kind==='puzzle'?0:tally(r,kind,id));
    return true;
@@ -517,7 +522,7 @@ export default {
    }
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
-   if(path==='/account')return accountRoute(request,env.DB);
+   if(path==='/account')return accountRoute(request,env.DB,env.ACCOUNT_PASSWORD_PEPPER);
    if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;
@@ -526,7 +531,7 @@ export default {
      if(input.length>maxStickerData+1024) return json({error:'الرسالة طويلة.'},413);
      b=JSON.parse(input);
      if(!b || typeof b!=='object') throw new Error();
-     if(b.action!=='photo'&&input.length>4096)return json({error:'الرسالة طويلة.'},413);
+     if(b.action!=='photo'&&input.length>(b.action==='sketch-publish'?maxSketchLength+512:4096))return json({error:'الرسالة طويلة.'},413);
    }catch{return json({error:'الطلب غير صالح.'},400);}
    const db=env.DB;
    const now=Date.now();
@@ -549,10 +554,12 @@ export default {
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
      const rounds=b.rounds===6?6:12;
-     const web=await loadWikiTopics(db,b.topics);
+     const mode=b.mode==='sketch'?'sketch':'classic';
+     const web=mode==='classic'?await loadWikiTopics(db,b.topics):{};
      const topics=chosenTopics(b.topics,web);
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
-     const r={names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,webLabels,...sequence(sanitizeRecent(b.recent),rounds,topics,web),answers:[null],guesses:[],ready:[false],chat:[]};
+     const deck=mode==='sketch'?sketchDeck(rounds):sequence(sanitizeRecent(b.recent),rounds,topics,web);
+     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics:mode==='classic'?topics:undefined,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -622,7 +629,7 @@ export default {
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
-       const message=phaseNotice(previousPhase,r.phase);
+       const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':phaseNotice(previousPhase,r.phase);
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
      }

@@ -4,6 +4,7 @@ const profiles = {
   quiz: { root:523.25, color:'mallet', intro:[[0,0,.14],[.11,7,.15],[.23,12,.25]] },
   estimate: { root:349.23, color:'pluck', intro:[[0,12,.14],[.10,7,.16],[.23,0,.24]] },
   vote: { root:440, color:'mallet', intro:[[0,0,.13],[.14,0,.13],[.23,4,.17],[.37,9,.24]] },
+  sketch: { root:329.63, color:'pluck', intro:[[0,0,.16],[.12,7,.18],[.24,3,.16],[.36,10,.24]] },
   order: { root:493.88, color:'bell', intro:[[0,0,.13],[.10,2,.15],[.20,5,.17],[.31,9,.25]] }
 };
 const events = {

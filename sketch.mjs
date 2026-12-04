@@ -1,0 +1,63 @@
+const sketchSubjects=[
+ 'بطريق','رائد فضاء','قط لابس نضارة','واحد آلي','قطة قبطانة','تمساح','سلحفاة','ديناصور',
+ 'حوت صغير','شبح','مومياء','روبوت صغير','بومة','قرد','أخطبوط','ضفدع','دبدوب','حلزون'
+];
+const sketchActions=[
+ 'بيعمل بيتزا','بيصطاد القمر','بيركب عجلة','بيهدّي تنين','بيرسم نفسه','بيجري ورا أتوبيس','بيطير بطيارة ورق',
+ 'بيغني في فرح','بيبني بيت تلج','بيجري من نحلة','بيزرع دونات','بيشرب شاي تحت المطر','بيطبّل في مكتبة',
+ 'بيرقص بالمظلة','بيضرب جزمة طايرة','بيلعب كورة مع نجمة','بيرتب شنطة سفر','بيطلع فوق برج'
+];
+const maxSketchLength=12288;
+function sketchDeck(rounds,seen=[]){
+ const ids=sketchSubjects.flatMap((_,subject)=>sketchActions.map((_,action)=>subject*sketchActions.length+action));
+ const fresh=ids.filter(id=>!seen.includes(id));
+ const cards=shuffled(fresh).concat(shuffled(ids.filter(id=>seen.includes(id)))).slice(0,rounds);
+ return {order:cards.map(id=>['sketch',id]),sketchSeen:[...new Set([...seen.filter(id=>!cards.includes(id)),...cards])].slice(-(ids.length-rounds))};
+}
+function sketchArtist(r){
+ return (r.round+(r.turnOffset??0))%r.names.length;
+}
+function sketchView(r,i,result){
+ const artist=sketchArtist(r);
+ const reveal=r.phase==='reveal';
+ const [,id]=cardAt(r,r.round);
+ return {...result,kind:'sketch',artist,art:r.art??null,
+   selected:r.answers[i],count:r.answers.filter(answer=>answer!==null).length,
+   ...(reveal||i===artist?{sketchPrompt:sketchSubjects[Math.floor(id/sketchActions.length)]+' '+sketchActions[id%sketchActions.length]}:{}),
+   ...(reveal||i===artist?{attempts:r.answers}:{}),
+   ...(reveal?{winner:r.sketchWinner??null,earned:r.earned}:{})};
+}
+function sketchWaiting(r){
+ const artist=sketchArtist(r);
+ if(!r.art)return [artist];
+ const waiting=r.names.flatMap((_,i)=>i!==artist&&r.answers[i]===null?[i]:[]);
+ return waiting.length?waiting:[artist];
+}
+function updateSketch(r,i,b,now){
+ const artist=sketchArtist(r);
+ if(b.action==='sketch-publish'&&i===artist&&!r.art&&typeof b.art==='string'&&b.art.length<=maxSketchLength){
+   const strokes=b.art.split('.');
+   if(strokes.length>140||!strokes.every(stroke=>/^[0-4](?:[a-f0-9]{4})+$/.test(stroke)))return false;
+   r.art=b.art;
+   r.dueAt=now+answerWindow;
+   r.reminded=false;
+   return true;
+ }
+ if(b.action==='sketch-guess'&&i!==artist&&r.art&&r.answers[i]===null&&typeof b.guess==='string'){
+   const guess=b.guess.trim();
+   if(!guess||guess.length>90)return false;
+   r.answers[i]=guess;
+   if(sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow;r.reminded=false;}
+   return true;
+ }
+ if(b.action==='sketch-pick'&&i===artist&&r.art&&Number.isInteger(b.winner)&&typeof r.answers[b.winner]==='string'){
+   r.sketchWinner=b.winner;
+   finishRound(r,2);
+   return true;
+ }
+ if(b.action==='sketch-pass'&&(i===artist||i===0)){
+   finishRound(r,0);
+   return true;
+ }
+ return false;
+}

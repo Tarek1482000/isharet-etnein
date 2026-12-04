@@ -3,9 +3,16 @@ import {pbkdf2, timingSafeEqual} from 'node:crypto';
 const sessionAge=90*86400;
 const accountCookie='__Host-lamma';
 const accountHash=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toHex();
-const passwordHash=(password,salt)=>new Promise((resolve,reject)=>{
- pbkdf2(password,salt,600000,32,'sha256',(error,digest)=>error?reject(error):resolve(digest));
-});
+const accountText=new TextEncoder();
+async function accountMacKey(pepper){
+ return crypto.subtle.importKey('raw',accountText.encode(pepper),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+}
+async function passwordHash(password,salt,key){
+ const input=new Uint8Array(await crypto.subtle.sign('HMAC',key,accountText.encode('password:'+password)));
+ return new Promise((resolve,reject)=>{
+   pbkdf2(input,salt,100000,32,'sha256',(error,digest)=>error?reject(error):resolve(digest));
+ });
+}
 function sessionToken(request){
  const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-lamma=([a-f0-9]{64})(?:;|$)/)?.[1];
  return token;
@@ -21,7 +28,7 @@ function withAccountCookie(body,value,age){
  response.headers.set('Set-Cookie',accountCookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age);
  return response;
 }
-async function accountRoute(request,db){
+async function accountRoute(request,db,pepper){
  if(request.method==='GET')return json({profile:await accountProfile(db,request)});
  if(request.method!=='POST')return json({error:'الطلب غير صالح.'},405);
  if(request.headers.get('Origin')!==new URL(request.url).origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'الطلب غير صالح.'},403);
@@ -43,23 +50,25 @@ async function accountRoute(request,db){
  if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
  if(typeof password!=='string'||password.length<12||password.length>128)return json({error:'كلمة السر من ١٢ لـ١٢٨ حرف.'},400);
  if(registering&&!['male','female','unsure'].includes(body.gender))return json({error:'اختار ذكر أو أنثى أو مش متأكد.'},400);
+ if(!pepper)return json({error:'تسجيل الدخول غير متاح مؤقتًا. تقدر تلعب كضيف.'},503);
+ const macKey=await accountMacKey(pepper);
  const now=Date.now();
  const bucket=Math.floor(now/900000);
- const limiter=await accountHash(bucket+':'+(request.headers.get('CF-Connecting-IP')??'local'));
+ const limiter=new Uint8Array(await crypto.subtle.sign('HMAC',macKey,accountText.encode('rate:'+bucket+':'+(request.headers.get('CF-Connecting-IP')??'local')))).toHex();
  const count=await db.prepare('INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts').bind(limiter,bucket).first();
  if(!count)return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
  const usernameKey=username.toLowerCase();
  let profile;
  if(registering){
    const salt=hex(16);
-   const hash=(await passwordHash(password,salt)).toString('hex');
+   const hash=(await passwordHash(password,salt,macKey)).toString('hex');
    const created=await db.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) VALUES (?,?,?,?,?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender')
      .bind(usernameKey,username,body.gender,salt,hash).first();
    if(!created)return json({error:'اسم المستخدم مستخدم. اختار اسم تاني أو سجّل دخول.'},409);
    profile=created;
  }else{
    const stored=await db.prepare('SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?').bind(usernameKey).first();
-   const digest=await passwordHash(password,stored?.salt??'00000000000000000000000000000000');
+   const digest=await passwordHash(password,stored?.salt??'00000000000000000000000000000000',macKey);
    if(!stored||!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'اسم المستخدم أو كلمة السر غلط.'},401);
    profile={username:stored.username,gender:stored.gender};
  }

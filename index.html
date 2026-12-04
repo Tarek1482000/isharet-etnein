@@ -177,6 +177,16 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 #account-button{min-height:44px;padding:0 12px;font-size:.9rem}
 .header-actions{display:flex;align-items:center;gap:8px}
 #account-mode{margin-top:10px}
+.sketch-board{display:block;width:100%;aspect-ratio:4/3;height:auto;background:#fff9ef;border-radius:14px;margin:12px 0}
+.sketch-edit{touch-action:none;cursor:crosshair}
+.sketch-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.sketch-tools button{min-height:44px}
+.sketch-tools .ink{width:44px;display:grid;place-items:center;padding:0}
+.ink::before{content:'';width:19px;height:19px;background:var(--ink-chip);border:1px solid #fff9ef;border-radius:50%}
+.ink[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-3px}
+.sketch-help{display:block;margin-top:4px}
+#sketch-status:empty{display:none}
+#start:has([name=mode][value=sketch]:checked) #topic-button{display:none}
 </style>
 </head>
 <body><main>
@@ -215,6 +225,7 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
   <ol id="help-items">
     <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
+    <li><strong>ارسمها من غير كلام</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
     <li><strong>الإشارة</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
     <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
     <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
@@ -913,11 +924,12 @@ function soundFor(s){
  if(!s){soundState=null;return;}
  const latest=s.chat.filter(entry=>entry.i!==s.i).at(-1)?.id??0;
  const previous=soundState;
- soundState={round:s.round,phase:s.phase,latest,tries:s.guesses.length};
+ soundState={round:s.round,phase:s.phase,latest,tries:s.guesses.length,hasArt:Boolean(s.art)};
  if(!previous)return;
  if(s.phase==='reveal'&&previous.phase!=='reveal')localTransition(s.earned?'win':'result',s);
  else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))localTransition('round',s);
  else if(s.phase==='end'&&previous.phase!=='end')localTransition('win',s);
+ else if(s.kind==='sketch'&&s.phase==='play'&&s.art&&!previous.hasArt)localTransition('message',s);
  else if(s.kind==='puzzle'&&s.phase==='play'&&s.guesses.length>previous.tries)localTransition('miss',s);
  else if(latest>previous.latest)localTransition('message',s);
 }
@@ -1010,17 +1022,18 @@ function paintRoundClock(){
  dial.classList.toggle('urgent',remaining<=10);
  dial.classList.toggle('late',remaining===0);
  const status=document.querySelector('#round-timer-status');
- const waiting=s.kind==='puzzle'?1:s.names.length-s.count;
+ const waiting=s.kind==='puzzle'?1:s.kind==='sketch'?(!s.art?1:Math.max(1,s.names.length-1-s.count)):s.names.length-s.count;
  const text=remaining===0?'الوقت عدى. مستنيين '+(waiting===1?'رد واحد.':digit(waiting)+' ردود.'):remaining<=10?'آخر عشر ثواني.':'';
  if(status.textContent!==text)status.textContent=text;
  const cue=remaining===0?2:remaining<=10?1:0;
  if(cue>clockCue){
    clockCue=cue;
-   const owesAnswer=s.kind==='puzzle'?s.role==='solve':s.selected===null;
+   const owesAnswer=s.kind==='puzzle'?s.role==='solve':s.kind==='sketch'?(!s.art?s.i===s.artist:s.i===s.artist?s.count>0:s.selected===null):s.selected===null;
    if(owesAnswer||s.i===0)localTransition(cue===2?'reminder':'countdown',s);
  }
 }
 
+__SKETCH_CLIENT__
 function draw(){
  const s=state;
  const joining=Boolean(invite||codeOnly);
@@ -1028,10 +1041,11 @@ function draw(){
  if(!s&&key){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
-   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك وادخل.':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>لمّة لعب</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>٦ ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
+   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك وادخل.':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>لمّة لعب</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
    markup+=
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
+   (!joining?'<fieldset class="round-pick"><legend>هتلعبوا إيه؟</legend><div class="pick-options"><label class="pick"><input type="radio" name="mode" value="classic" checked><strong>ألعاب متنوعة</strong><small>٦ أنواع تحديات</small></label><label class="pick"><input type="radio" name="mode" value="sketch"><strong>ارسمها من غير كلام</strong><small>رسم وتخمين حر</small></label></div></fieldset>':'')+
    '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
    (!joining?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
    (!joining?'<a href="/?join=code" class="resume-link">معايا كود دعوة</a>':'')+
@@ -1039,7 +1053,7 @@ function draw(){
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
-   markup='<h2 class="lobby-title">أوضة اللعب</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
+   markup='<h2 class="lobby-title">'+(s.mode==='sketch'?'ارسمها من غير كلام':'أوضة اللعب')+'</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<p class="room-status">دخلت الأوضة. مستنيين '+safe(s.names[0])+' يبدأ.</p>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
@@ -1053,7 +1067,8 @@ function draw(){
    markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span>'+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
-   if(s.kind!=='puzzle'){
+   if(s.kind==='sketch')markup+=sketchMarkup(s);
+   else if(s.kind!=='puzzle'){
      const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
      if(reveal){
@@ -1097,9 +1112,10 @@ function draw(){
      }
    }
    if(reveal) markup+=ready('next',s.round===s.total-1?'جاهز للنتيجة':'جاهز للجولة الجاية',s);
-   if(s.i===0) markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':'close')+'">'+(reveal?'كمّل من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
+   if(s.i===0) markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-pass':'close')+'">'+(reveal?'كمّل من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;}
+ if(s?.kind==='sketch')bindSketch(s);
  const count=document.querySelector('#response-count');
  if(count){
    const label=digit(s.count)+' من '+digit(s.names.length)+' جاوبوا';
@@ -1194,7 +1210,7 @@ function options(s){
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
- if(action==='choose'||action==='hint')localCue('choice');
+ if(['choose','hint','sketch-guess','sketch-publish'].includes(action))localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
  pollController?.abort();
@@ -1272,6 +1288,7 @@ stickerPicker.addEventListener('click',async event=>{
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
+ if(e.target.id==='sketch-guess'){run('sketch-guess',{round:state.round,guess:fields.get('guess')});return;}
  if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
  if(e.target.id==='estimate'){
    const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
@@ -1280,11 +1297,12 @@ screen.addEventListener('submit',e=>{
    return;
  }
  if(invite||codeOnly)run('join',{name:fields.get('name'),code:linkCode||fields.get('code')});
- else run('create',{name:fields.get('name'),rounds:Number(fields.get('rounds')),topics:selectedTopics,recent});
+ else run('create',{name:fields.get('name'),mode:fields.get('mode'),rounds:Number(fields.get('rounds')),topics:selectedTopics,recent});
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
+ if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if(b.dataset.action==='topics'){openTopics();}
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');
