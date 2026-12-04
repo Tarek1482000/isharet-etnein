@@ -327,6 +327,7 @@ const view = (r,i) => {
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
  const result = {replyMinutes:replyMinutes(r.replyMinutes),names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  if(i===0){
+   result.canInviteFriends=Boolean(r.accounts?.[0]);
    result.activities=r.activities??defaultActivities;
    result.rounds=r.rounds??r.order.length;
    result.recent=r.recent??[];
@@ -569,7 +570,11 @@ export default {
        return json({error:'مصدر البحث مش متاح حاليًا. جرّب تاني بعد شوية.'},503);
      }
    }
+   if(socialActions.has(b.action))return socialRoute(request,db,b,now);
+   const direct=b.action==='join'&&b.direct===true;
    const profile=(b.action==='create'||b.action==='join')?await accountProfile(db,request):null;
+   const accountKey=profile?socialAccountKey(profile.username):null;
+   if(direct&&(!accountKey||!ownOrigin(request)))return json({error:'سجّل دخول بالحساب اللي وصلته الدعوة.'},403);
    const name=profile?.username??(typeof b.name==='string'?b.name.trim().slice(0,22):'');
    if(b.action==='create'){
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
@@ -582,12 +587,12 @@ export default {
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
      const activities=mixActivities(b.activities);
      const deck=matchDeck(mode,rounds,{topics,activities,recent:sanitizeRecent(b.recent)},web);
-     const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
+     const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],accounts:[accountKey],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
    const code=typeof b.code==='string'?b.code.toLowerCase().replace(/[\s-]/g,''):'';
-   if(b.action==='join'&&!b.id){
+   if(b.action==='join'&&!b.id&&!direct){
      if(!/^[a-f0-9]{12}$/.test(code))return json({error:'اكتب كود الدعوة كامل.'},400);
      const {results}=await db.prepare("SELECT id FROM rooms WHERE json_extract(data, '$.inviteCode')=? AND expires>=? LIMIT 2").bind(code,now).all();
      if(!results.length)return json({error:'كود الدعوة مش صحيح أو الأوضة انتهت.'},404);
@@ -605,16 +610,32 @@ export default {
        for(const field of ['names','keys','answers','ready']) r[field].pop();
      }
      if(b.action==='join'){
+       if(direct){
+         const invitation=await directRoomInvite(db,b.id,accountKey,now);
+         if(!invitation)return json({error:'الدعوة مش متاحة للحساب ده أو مدتها خلصت.'},403);
+         const existing=r.accounts?.indexOf(accountKey)??-1;
+         if(existing>=0){
+           await markInviteJoined(db,b.id,accountKey).catch(()=>{});
+           return json({id:b.id,token:r.keys[existing],state:view(r,existing)});
+         }
+       }
        if(r.phase!=='wait') return json({error:'اللعبة بدأت. افتحوا أوضة جديدة لو عايزين تلعبوا سوا.'},409);
        if(r.names.length>=capacity) return json({error:'الأوضة مليانة. الحد الأقصى ١٢ لاعب.'},409);
        if(!name) return json({error:'اكتب اسمك الأول.'},400);
-       if(!r.inviteCode) return json({error:'الدعوة قديمة. اطلب من صاحب الأوضة يفتح أوضة جديدة.'},409);
-       if(code!==r.inviteCode) return json({error:'رمز الدخول مش صحيح. اطلب الرمز من صاحب الأوضة.'},403);
+       if(!direct&&!r.inviteCode) return json({error:'الدعوة قديمة. اطلب من صاحب الأوضة يفتح أوضة جديدة.'},409);
+       if(!direct&&code!==r.inviteCode) return json({error:'رمز الدخول مش صحيح. اطلب الرمز من صاحب الأوضة.'},403);
        const token=hex(24);
        const seat=r.names.length;
+       r.accounts??=r.names.map(()=>null);
+       r.accounts[seat]=accountKey;
        r.names.push(name);r.keys.push(token);r.answers.push(null);r.ready.push(false);
-       const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
+       const updateRoom='UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?';
+       const args=[JSON.stringify(r),b.id,row.version];
+       const saved=await (direct?
+         db.prepare(updateRoom+' AND EXISTS('+availableDirectInvite+')').bind(...args,b.id,accountKey,now):
+         db.prepare(updateRoom).bind(...args)).run();
        if(saved.meta.changes){
+         if(direct)await markInviteJoined(db,b.id,accountKey).catch(()=>{});
          if(seat===1&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'لاعب تاني وصل. الأوضة جاهزة تبدأ.',seat,0));
          return json({id:b.id,token,state:view(r,seat)});
        }

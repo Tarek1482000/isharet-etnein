@@ -216,10 +216,16 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .round-guide{margin:10px 0 14px;padding:9px 12px;border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:10px;background:#2b2041}
 .round-guide strong{display:block;color:var(--gold)}
 .round-guide p{margin:3px 0 0;line-height:1.45}
+#friends-button{min-height:44px;padding:0 9px;font-size:.9rem}
+.friends-items{list-style:none;padding:0;margin:6px 0 14px}
+.friends-items li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.friends-items li div{display:flex;gap:6px;flex-wrap:wrap}
+.friends-items li button{min-height:44px;padding:6px 9px}
+@media(max-width:390px){.header-actions{gap:4px}#account-button,#friends-button{padding-inline:7px}header strong{white-space:nowrap}}
 </style>
 </head>
 <body><main>
-<header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="account-button">دخول</button></div></header>
+<header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <section id="screen" class="card"></section>
 <p class="error" id="notice" role="status"></p>
@@ -249,6 +255,15 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
     <button type="button" id="account-logout">سجّل خروج</button>
   </div>
   <p class="error" id="account-notice" role="status"></p>
+</div></dialog>
+<dialog id="friends-panel" aria-labelledby="friends-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="friends-title">الأصحاب والدعوات</h2><button type="button" data-close>رجوع</button></div>
+  <form id="friends-add">
+    <label for="friend-username">اسم المستخدم بتاع صاحبك</label>
+    <input id="friend-username" name="username" minlength="3" maxlength="22" dir="auto" autocomplete="off" autocapitalize="none" required>
+    <button type="submit">ابعث طلب إضافة</button>
+  </form>
+  <p id="friends-notice" role="status"></p><div id="friends-list"></div>
 </div></dialog>
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
@@ -667,6 +682,7 @@ const accountLogout=document.querySelector('#account-logout');
 let registering=false;
 let accountBusy=false;
 function renderAccount(){
+ resetSocial();
  accountButton.textContent=profile?'حسابي':'دخول';
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
@@ -722,6 +738,7 @@ window.addEventListener('pageshow',async()=>{
    if(!accountBusy){profile=found;renderAccount();}
  }catch{}
 });
+__SOCIAL_CLIENT__
 function openTopics(){renderTopicChoices(selectedTopics);openSheet(topicDialog);}
 document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
 document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
@@ -1165,6 +1182,7 @@ function draw(){
    markup='<h2 class="lobby-title">'+(modeTitles[s.mode]??'أوضة اللعب')+'</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<section class="round-guide" role="status"><strong>إنت جوه الأوضة</strong><p>خليك هنا. أول جولة هتفتح تلقائي لما '+safe(s.names[0])+' يضغط «ابدأ اللعب».</p></section>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
+   (s.i===0&&s.canInviteFriends&&profile?'<button type="button" class="spaced" data-action="invite-friends">ادعُ أصحابك</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
@@ -1240,6 +1258,7 @@ function draw(){
  document.querySelector('#pushButton').hidden=!s;
  chatButton.hidden=!s?.names[1];
  drawChat(s);
+ renderSocial();
  soundFor(s);
  updateRoundClock(s);
  if(!document.hidden)publishPresence(true);
@@ -1441,6 +1460,7 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
+ if(b.dataset.action==='invite-friends'){showFriends();return;}
  if(b.dataset.action==='topics'){openTopics();}
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');

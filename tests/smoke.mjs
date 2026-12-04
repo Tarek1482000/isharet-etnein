@@ -194,3 +194,54 @@ test('Round instructions tell guests whether to wait, act or continue',()=>{
  assert.match(roundGuide({...guest,kind:'sketch',artist:0,art:'art'}).heading,/تخمّن/);
  assert.match(roundGuide({...guest,kind:'word',phase:'reveal',round:2}).detail,/شوف نتيجة الماتش/);
 });
+
+test('Accepted friends can join from an account invite without a room code',{skip:process.env.TEST_SOCIAL!=='1'},async()=>{
+ const base=new URL(origin);
+ const createAccount=async()=>{
+   const username='qa-'+crypto.randomUUID().slice(0,12);
+   const body={action:'register',username,password:crypto.randomUUID(),gender:'unsure'};
+   const response=await fetch(new URL('/account',base),{
+     method:'POST',headers:{Origin:base.origin,'Content-Type':'application/json'},body:JSON.stringify(body)
+   });
+   assert.equal(response.status,200,await response.clone().text());
+   assert.equal((await response.json()).profile.username,username);
+   return {username,cookie:response.headers.get('set-cookie').split(';')[0]};
+ };
+ const as=(account,expected=200)=>async(data,status=expected)=>{
+   const response=await fetch(new URL('/api',base),{
+     method:'POST',headers:{Origin:base.origin,'Content-Type':'application/json',...(account?{Cookie:account.cookie}:{})},
+     body:JSON.stringify(data)
+   });
+   const body=await response.json();
+   assert.equal(response.status,status,JSON.stringify(body));
+   return body;
+ };
+ const [host,guest,stranger]=await Promise.all([createAccount(),createAccount(),createAccount()]);
+ const owner=as(host),invitee=as(guest);
+ const room=await owner({action:'create',rounds:3,mode:'word'});
+ const id=room.id;
+ const invite={action:'room-invite',id,token:room.token,username:guest.username};
+ await owner(invite,409);
+ await owner({action:'friend-request',username:guest.username.toUpperCase()});
+ await owner({action:'friend-accept',username:guest.username},409);
+ const pending=await invitee({action:'social-list'});
+ assert.deepEqual(pending.contacts,[{username:host.username,state:'pending',outgoing:0}]);
+ await invitee({action:'friend-accept',username:host.username});
+ await owner(invite);
+ assert.equal((await invitee({action:'social-list'})).invites[0].room,id);
+ const direct={action:'join',id,direct:true};
+ await as(null)(direct,403);
+ await as(stranger)(direct,403);
+ assert.deepEqual((await as(stranger)({action:'social-list'})).invites,[]);
+ const [first,second]=await Promise.all([invitee(direct),invitee(direct)]);
+ assert.equal(first.token,second.token);
+ assert.deepEqual(first.state.names,[host.username,guest.username]);
+ assert.equal((await invitee({action:'social-list'})).invites.length,0);
+ assert.equal((await owner({action:'start',id,token:room.token})).state.phase,'play');
+ const secondRoom=await owner({action:'create',rounds:3,mode:'word'});
+ await owner({...invite,id:secondRoom.id,token:secondRoom.token});
+ await invitee({action:'room-decline',id:secondRoom.id});
+ await invitee({...direct,id:secondRoom.id},403);
+ await invitee({action:'friend-remove',username:host.username});
+ assert.deepEqual((await owner({action:'social-list'})).contacts,[]);
+});

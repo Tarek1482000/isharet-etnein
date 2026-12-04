@@ -1,0 +1,85 @@
+const socialActions=new Set(['social-list','friend-request','friend-accept','friend-decline','friend-remove','room-invite','room-decline']);
+const socialAccountKey=value=>typeof value==='string'?value.trim().normalize('NFKC').toLowerCase():'';
+const validSocialName=value=>/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(value);
+function ownOrigin(request){
+ return request.headers.get('Origin')===new URL(request.url).origin&&request.headers.get('Content-Type')?.startsWith('application/json');
+}
+const availableDirectInvite=`
+   SELECT i.state FROM account_room_invites i
+   JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient))
+   WHERE i.room_id=? AND i.recipient=? AND i.expires>? AND i.state!='declined' AND f.state='accepted'
+ `;
+async function directRoomInvite(db,room,recipient,now){
+ return db.prepare(availableDirectInvite).bind(room,recipient,now).first();
+}
+async function markInviteJoined(db,room,recipient){
+ await db.prepare("UPDATE account_room_invites SET state='accepted' WHERE room_id=? AND recipient=? AND state='pending'")
+   .bind(room,recipient).run();
+}
+async function socialRoute(request,db,b,now){
+ if(!ownOrigin(request))return json({error:'افتح اللعبة وحاول تاني.'},403);
+ const profile=await accountProfile(db,request);
+ if(!profile)return json({error:'سجّل دخول عشان تستخدم الأصحاب والدعوات.'},401);
+ const me=socialAccountKey(profile.username);
+ if(b.action==='social-list'){
+   const [contacts,invitations]=await Promise.all([
+     db.prepare(`SELECT u.username,f.state,f.requested_by=? AS outgoing
+       FROM account_friends f JOIN accounts u ON u.username_key=CASE WHEN f.a=? THEN f.b ELSE f.a END
+       WHERE (f.a=? OR f.b=?) AND f.state!='declined'
+       ORDER BY f.state DESC, u.username LIMIT 120`).bind(me,me,me,me).all(),
+     db.prepare(`SELECT i.room_id AS room,u.username,i.expires
+       FROM account_room_invites i JOIN rooms r ON r.id=i.room_id JOIN accounts u ON u.username_key=i.sender
+       JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient))
+       WHERE i.recipient=? AND i.state='pending' AND i.expires>? AND r.expires>? AND f.state='accepted'
+         AND json_extract(r.data,'$.phase')='wait' AND json_array_length(r.data,'$.names')<12
+       ORDER BY i.expires DESC LIMIT 24`).bind(me,now,now).all()
+   ]);
+   return json({contacts:contacts.results,invites:invitations.results});
+ }
+ if(b.action==='room-decline'){
+   if(typeof b.id!=='string'||!/^[a-f0-9]{16}$/.test(b.id))return json({error:'الدعوة غير صالحة.'},400);
+   await db.prepare("UPDATE account_room_invites SET state='declined' WHERE room_id=? AND recipient=? AND state='pending'").bind(b.id,me).run();
+   return json({ok:true});
+ }
+ const other=socialAccountKey(b.username);
+ if(!validSocialName(other)||other===me)return json({error:'اكتب اسم المستخدم بتاع صاحبك.'},400);
+ const [a,bb]=[me,other].sort();
+ if(b.action==='friend-request'){
+   const exists=await db.prepare('SELECT 1 FROM accounts WHERE username_key=?').bind(other).first();
+   if(!exists)return json({error:'اسم المستخدم ده مش موجود. اتأكد من كتابته.'},404);
+   const result=await db.prepare(`INSERT INTO account_friends (a,b,requested_by,state,updated)
+     SELECT ?,?,?,'pending',? WHERE (SELECT COUNT(*) FROM account_friends
+       WHERE (a=? OR b=?) AND (state!='declined' OR updated>?))<100
+       AND (SELECT COUNT(*) FROM account_friends WHERE (a=? OR b=?) AND state!='declined')<120
+     ON CONFLICT(a,b) DO UPDATE SET requested_by=excluded.requested_by,state='pending',updated=excluded.updated
+       WHERE account_friends.state='declined' AND account_friends.updated<?`).bind(a,bb,me,now,me,me,now-86400000,other,other,now-86400000).run();
+   if(!result.meta.changes)return json({error:'بصّ في قايمة الأصحاب أو الطلبات. لو الطلب اترفض، جرّب بكرة.'},409);
+   return json({ok:true});
+ }
+ if(b.action==='friend-accept'||b.action==='friend-decline'){
+   const state=b.action==='friend-accept'?'accepted':'declined';
+   const updated=await db.prepare("UPDATE account_friends SET state=?,updated=? WHERE a=? AND b=? AND state='pending' AND requested_by=?")
+     .bind(state,now,a,bb,other).run();
+   if(!updated.meta.changes)return json({error:'طلب الإضافة ما بقاش متاح.'},409);
+   return json({ok:true});
+ }
+ if(b.action==='friend-remove'){
+   await db.batch([
+     db.prepare('DELETE FROM account_friends WHERE a=? AND b=? AND state=?').bind(a,bb,'accepted'),
+     db.prepare("UPDATE account_room_invites SET state='declined' WHERE state='pending' AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))").bind(me,other,other,me)
+   ]);
+   return json({ok:true});
+ }
+ if(typeof b.id!=='string'||!/^[a-f0-9]{16}$/.test(b.id)||typeof b.token!=='string')return json({error:'افتح أوضة الأول.'},400);
+ const room=await db.prepare('SELECT data,expires FROM rooms WHERE id=? AND expires>?').bind(b.id,now).first();
+ if(!room)return json({error:'الأوضة خلصت. افتح أوضة جديدة.'},404);
+ const r=JSON.parse(room.data);
+ if(r.keys[0]!==b.token||r.accounts?.[0]!==me)return json({error:'صاحب الأوضة بس يقدر يدعي أصحابه.'},403);
+ if(r.phase!=='wait'||r.names.length>=capacity)return json({error:'ابعت الدعوة قبل ما الماتش يبدأ والأوضة تمتلئ.'},409);
+ if(r.accounts.includes(other))return json({error:'صاحبك موجود في الأوضة بالفعل.'},409);
+ const inserted=await db.prepare(`INSERT INTO account_room_invites (room_id,recipient,sender,expires)
+   SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM account_friends WHERE a=? AND b=? AND state='accepted')
+   ON CONFLICT(room_id,recipient) DO NOTHING`).bind(b.id,other,me,Math.min(room.expires,now+1800000),a,bb).run();
+ if(!inserted.meta.changes)return json({error:'الدعوة اتبعتت قبل كده أو الحساب مش مضاف عندك.'},409);
+ return json({ok:true});
+}
