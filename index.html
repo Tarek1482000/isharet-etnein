@@ -230,6 +230,9 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .round-reactions button{min-width:52px;min-height:44px;padding:6px 8px}
 .round-reactions button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px}
 .match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.prediction-options{display:grid;gap:6px}
+.prediction-options .pick{min-height:44px;align-content:center}
+.prediction-results li p{margin:4px 0;overflow-wrap:anywhere}
 </style>
 </head>
 <body><main>
@@ -279,6 +282,7 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
     <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
     <li><strong>سهرة مفاجآت</strong> · نوع التحدي بيتبدّل بين الرسم والشفرة والذاكرة والكلمات وألعاب تانية.</li>
     <li><strong>حكاية بتتشقلب</strong> · كل لاعب يشوف آخر جملة ويكمّلها باستخدام كلمة مفاجأة. في الآخر بتظهر القصة كلها.</li>
+    <li><strong>توقّع صاحبك</strong> · كل واحد يختار لنفسه ويتوقّع اختيار لاعب تاني. النتيجة بتظهر بعد الردود.</li>
     <li><strong>على نفس الكلمة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
     <li><strong>ارسم وخمّن</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
     <li><strong>كود الفريق</strong> · خمّنوا ٤ رموز في ٦ محاولات. كل تخمين يبيّن كام رمز صح وكام رمز في مكان تاني.</li>
@@ -1114,6 +1118,7 @@ __PATTERN_CLIENT__
 const modeCards=[
  ['surprise','سهرة مفاجآت','اختاروا خليط التحديات'],
  ['story','حكاية بتتشقلب','كمّلوا قصة بكلمات مفاجأة'],
+ ['predict','توقّع صاحبك','مين عارف اختيارات التاني؟'],
  ['word','على نفس الكلمة','اكتبوا وشوفوا هتتفقوا ولا لأ'],
  ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
  ['code','كود الفريق','فكّوا شفرة سوا'],
@@ -1156,6 +1161,24 @@ function storyMarkup(s){
  const step='<span class="tag">جملة '+digit(s.step+1)+' من '+digit(s.steps)+'</span>';
  if(s.turn!==s.i)return title+step+'<p>جمل القصة كلها هتظهر في آخر الجولة.</p>';
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
+}
+function predictionChoices(name,legend,options){
+ return '<fieldset class="round-pick"><legend>'+safe(legend)+'</legend><div class="prediction-options">'+options.map((option,index)=>
+   '<label class="pick"><input type="radio" name="'+name+'" value="'+index+'" required><strong>'+safe(option)+'</strong></label>').join('')+'</div></fieldset>';
+}
+function predictionMarkup(s){
+ const header='<h2 class="mode-label">'+modeTitles.predict+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ const option=value=>safe(value===null?'ما جاوبش':s.options[value]);
+ if(s.phase==='reveal'){
+   const points=s.predictions.filter(row=>row.correct).length;
+   return header+'<p class="tag">'+digit(points)+' من '+digit(s.names.length)+' توقّعوا صح</p><ul class="answers prediction-results">'+s.predictions.map((row,i)=>
+     '<li><div><strong>'+safe(s.names[i])+'</strong><p>اختار لنفسه '+option(row.pick)+'</p><p>توقّع لـ '+safe(s.names[row.target])+' '+option(row.guess)+(row.correct?' ✓':'')+'</p><p>'+safe(s.names[row.target])+' اختار '+option(s.predictions[row.target].pick)+'</p></div></li>'
+   ).join('')+'</ul>';
+ }
+ const count='<p class="tag" id="response-count" aria-live="polite"></p>';
+ if(s.selected!==null)return header+count+'<p>اختيارك <strong>'+option(s.selected.pick)+'</strong><br>توقّعك لـ '+safe(s.names[s.targetPlayer])+' <strong>'+option(s.selected.guess)+'</strong></p>';
+ return header+count+'<form id="prediction-form">'+predictionChoices('pick','١. إنت هتختار إيه؟',s.options)+
+   predictionChoices('guess','٢. '+s.names[s.targetPlayer]+' هيختار إيه؟',s.options)+'<button class="primary">ثبّت اختياراتك</button></form>';
 }
 function wordMarkup(s){
  let markup='<h2 class="mode-label">'+modeTitles.word+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
@@ -1251,6 +1274,7 @@ function draw(){
    markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind==='story')markup+=storyMarkup(s);
+   else if(s.kind==='predict')markup+=predictionMarkup(s);
    else if(s.kind==='word')markup+=wordMarkup(s);
    else if(s.kind==='sketch')markup+=sketchMarkup(s);
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
@@ -1401,7 +1425,7 @@ function options(s){
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
- if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send','story-add'].includes(action))localCue('choice');
+ if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send','story-add','predict-submit'].includes(action))localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
  pollController?.abort();
@@ -1487,6 +1511,10 @@ screen.addEventListener('submit',e=>{
    const keyword=normalize(state.keyword);
    if(words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)){showError('كمّل بجملة فيها كلمة «'+state.keyword+'».');return;}
    run('story-add',{round:state.round,step:state.step,line});
+   return;
+ }
+ if(e.target.id==='prediction-form'){
+   if(fields.get('pick')!==null&&fields.get('guess')!==null)run('predict-submit',{round:state.round,pick:Number(fields.get('pick')),guess:Number(fields.get('guess'))});
    return;
  }
  if(e.target.id==='word-form'){

@@ -362,6 +362,7 @@ const view = (r,i) => {
  const [kind,id,topic]=cardAt(r,round);
  if(kind==='sketch')return sketchView(r,i,result);
  if(kind==='story')return storyView(r,i,result,id);
+ if(kind==='predict')return predictionView(r,i,result,id);
  if(kind==='word')return wordView(r,i,result,id);
  if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
  if(topic)result.topic=topic;
@@ -533,6 +534,7 @@ function update(r,i,b,now,web) {
  const [kind,id]=cardAt(r,r.round);
  if(kind==='sketch')return updateSketch(r,i,b,now);
  if(kind==='story')return updateStory(r,i,b,now,id);
+ if(kind==='predict')return updatePrediction(r,i,b);
  if(kind==='word')return updateWords(r,i,b,id);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
  if(b.action==='close'&&i===0){

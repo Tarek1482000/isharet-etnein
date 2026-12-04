@@ -354,3 +354,29 @@ test('Reactions stay on a round and the match recap keeps the result',async()=>{
  }
  assert.deepEqual(state.recap,[{kind:'match',points:2},{kind:'match',points:0},{kind:'match',points:0}]);
 });
+
+test('Predicting friends keeps choices private and rotates the target',async()=>{
+ const room=await createRoom('surprise',3,{activities:['predict']});
+ const [a,b]=await Promise.all([room.join('Prediction A'),room.join('Prediction B')]);
+ const players=[room.host,a,b].sort((p,q)=>p.state.i-q.state.i);
+ const first=await room.act('start');
+ assert.equal(first.kind,'predict');
+ assert.equal(first.targetPlayer,1);
+ await room.act('predict-submit',{round:0,pick:0,guess:1});
+ const guest=await room.action(players[1].token,'state');
+ assert.equal(guest.targetPlayer,2);
+ assert.equal(guest.selected,null);
+ assert.equal(guest.predictions,undefined);
+ assert.equal(guest.count,1);
+ assert.equal((await room.action(players[2].token,'predict-submit',{round:0,pick:99,guess:0})).count,1);
+ await room.action(players[1].token,'predict-submit',{round:0,pick:1,guess:2});
+ const result=await room.action(players[2].token,'predict-submit',{round:0,pick:2,guess:0});
+ assert.equal(result.phase,'reveal');
+ assert.equal(result.earned,2);
+ assert.ok(result.predictions.every(row=>row.correct));
+ const next=await room.act('advance',{round:0});
+ assert.equal(next.targetPlayer,2);
+ assert.notEqual(next.prompt,first.prompt);
+ const standalone=await createRoom('predict',6);
+ assert.equal(standalone.host.state.mode,'predict');
+});
