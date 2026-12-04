@@ -545,7 +545,11 @@ export default {
        if(!Number.isSafeInteger(b.pageId)||b.pageId<1||b.pageId>999999999999)return json({error:'اختار موضوع من نتائج البحث.'},400);
        const topic=await buildWikiTopic(db,b.pageId);
        return topic?json({topic}):json({error:'الموضوع ده مفيهوش معلومات كفاية لأسئلة واضحة. جرّب موضوع أوسع.'},422);
-     }catch{return json({error:'مصدر البحث مش متاح حاليًا. جرّب تاني بعد شوية.'},503);}
+     }catch(error){
+       const reason=/^Wikipedia HTTP [0-9]{3}$/.test(error.message)?error.message:error.name;
+       console.warn('topic-source-failed',reason);
+       return json({error:'مصدر البحث مش متاح حاليًا. جرّب تاني بعد شوية.'},503);
+     }
    }
    const profile=(b.action==='create'||b.action==='join')?await accountProfile(db,request):null;
    const name=profile?.username??(typeof b.name==='string'?b.name.trim().slice(0,22):'');

@@ -4,17 +4,13 @@ const wikiAgent='EsharaGame/1.0 (https://github.com/Tarek1482000/isharet-etnein)
 async function wikiRequest(params){
  const url=new URL(wikiEndpoint);
  url.search=new URLSearchParams({action:'query',format:'json',formatversion:'2',...params});
- const cache=globalThis.caches?.default;
- const saved=await cache?.match(url.href);
- if(saved)return saved.json();
  const response=await fetch(url,{
    headers:{'User-Agent':wikiAgent,'Api-User-Agent':wikiAgent},
    signal:AbortSignal.timeout(3400),redirect:'error'
  });
- if(!response.ok)throw new Error('Wikipedia unavailable');
+ if(!response.ok)throw new Error('Wikipedia HTTP '+response.status);
  const data=await response.json();
  if(data.error)throw new Error('Wikipedia query failed');
- if(cache)await cache.put(url.href,Response.json(data,{headers:{'Cache-Control':'public, max-age=3600'}})).catch(()=>{});
  return data;
 }
 function tidyWikiText(value){
