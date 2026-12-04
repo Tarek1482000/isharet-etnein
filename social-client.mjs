@@ -78,7 +78,7 @@ async function socialCommand(action,extra={}){
        const settings=readGameSettings(fields);
        if(!settings||!await run('create',{...settings,recent})){friendsNotice.textContent=notice.textContent;return false;}
      }
-     await api(action,extra);
+     await api(action,action==='room-invite'?{...extra,id:invite}:extra);
      friendsNotice.textContent=({
        'friend-request':'طلب الإضافة اتبعت. هيظهر عند صاحبك في «الأصحاب».',
        'friend-accept':'بقيتوا أصحاب. تقدروا تدعوا بعض للعب.',
