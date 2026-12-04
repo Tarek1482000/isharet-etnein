@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 const origin=process.env.GAME_URL??'http://127.0.0.1:8787';
+test('Arcade page and game module are served from the production worker',async()=>{
+ const home=await fetch(new URL('/',origin));assert.equal(home.status,200);assert.ok((await home.text()).includes('href="/arcade"'));
+ const page=await fetch(new URL('/arcade',origin));assert.equal(page.status,200);assert.match(page.headers.get('content-type'),/text\/html/);assert.ok((await page.text()).includes('/arcade.mjs'));
+ const module=await fetch(new URL('/arcade.mjs',origin));assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/javascript/);assert.ok((await module.text()).includes('export function botMove'));
+});
 async function request(body,status=200){
  const response=await fetch(new URL('/api',origin),{
    method:'POST',

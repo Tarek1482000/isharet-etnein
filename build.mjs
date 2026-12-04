@@ -28,6 +28,8 @@ const paths = [
 const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,type])=>
   [url,[type,await readFile('pwa/'+file,'base64')]]
 )));
+assets['/arcade']=['text/html; charset=utf-8',await readFile('arcade.html','base64')];
+assets['/arcade.mjs']=['text/javascript; charset=utf-8',await readFile('arcade.mjs','base64')];
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
 await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);

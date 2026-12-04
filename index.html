@@ -11,6 +11,7 @@ button,input,a{font:inherit} button,.button{cursor:pointer;border:1px solid var(
  .question{color:var(--ink);font-size:1.13rem;font-weight:700}.answers{padding:0;list-style:none;display:grid;gap:6px}.answers li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 12px;background:#302246;border:1px solid var(--line);border-radius:10px}.host-control{margin-top:14px}
 button:disabled{cursor:default;opacity:.65}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .primary{background:var(--pink);color:#2d1330;border-color:transparent;width:100%}
+.arcade-entry{display:block;margin:14px 0;padding:15px 14px;border:1px solid #9c6dcc;border-radius:16px;background:linear-gradient(125deg,#4b2e61,#282047);color:var(--ink);text-decoration:none;font-weight:800}.arcade-entry small{display:block;color:var(--gold);font-weight:500;margin-top:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:25px;padding:clamp(16px,5vw,32px);box-shadow:0 20px 60px #0f091c75}
 .hero{text-align:center;margin-bottom:14px}.hero h1{font-size:clamp(2rem,9vw,3.7rem);line-height:1.12;margin:.2em 0}
 .art{display:grid;place-items:center;position:relative;height:136px;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse,#764066,#2d204b 62%,#1c1532);font-size:54px;color:var(--gold)}
@@ -1261,6 +1262,7 @@ function draw(){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
    markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة.')+'</p></div>':'<div class="hero"><h1>لمّة لعب</h1><img class="brand-icon" src="/icons/192.png" width="76" height="76" alt=""><p>ألعاب جماعية بالمصري · من ٢ لـ١٢ لاعب</p></div>';
+   if(!joining)markup+='<a class="arcade-entry" href="/arcade">🎮 العب لوحدك · أركيد ولمّة لعب<small>ركن عربيات، توصيل، سباق وألعاب ضد الكمبيوتر</small></a>';
    markup+=
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
