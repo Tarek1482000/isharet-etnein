@@ -2,7 +2,7 @@ const socialActions=new Set(['social-list','friend-request','friend-accept','fri
 const socialAccountKey=value=>typeof value==='string'?value.trim().normalize('NFKC').toLowerCase():'';
 const validSocialName=value=>/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(value);
 function ownOrigin(request){
- return request.headers.get('Origin')===new URL(request.url).origin&&request.headers.get('Content-Type')?.startsWith('application/json');
+ return (request.headers.get('Origin')===new URL(request.url).origin||isPagesRequest(request))&&request.headers.get('Content-Type')?.startsWith('application/json');
 }
 const availableDirectInvite=`
    SELECT i.state FROM account_room_invites i

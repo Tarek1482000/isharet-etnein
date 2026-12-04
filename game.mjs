@@ -566,8 +566,19 @@ function update(r,i,b,now,web) {
  }
  return true;
 }
-export default {
+const pagesOrigin='https://tarek1482000.github.io';
+function isPagesRequest(request){return request.headers.get('Origin')===pagesOrigin;}
+const pagesApiPaths=new Set(['/api','/account','/push-key','/chat-media/upload','/chat-media/file']);
+function pagesCors(response){
+ const headers=new Headers(response.headers);headers.set('Access-Control-Allow-Origin',pagesOrigin);headers.set('Vary','Origin');
+ headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+ headers.set('Access-Control-Allow-Headers','Content-Type, Authorization, X-Chat-Room, X-Chat-Media, X-Chat-To');
+ headers.set('Access-Control-Max-Age','600');headers.delete('Set-Cookie');
+ return new Response(response.body,{status:response.status,headers});
+}
+const worker={
  scheduled(event,env,ctx){
+   env=databaseEnv(env);
    const now=Date.now();
    if(event.cron==='15 * * * *')ctx.waitUntil(env.DB.batch([
      env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(now),
@@ -577,6 +588,7 @@ export default {
    else ctx.waitUntil(checkLateRooms(env,now));
  },
  async fetch(request,env,ctx) {
+   env=databaseEnv(env);
    const path=new URL(request.url).pathname;
    if(request.method==='GET' && Object.hasOwn(ASSETS,path)){
      const [contentType,base64]=ASSETS[path];
@@ -733,5 +745,14 @@ export default {
      }
    }
    return json({error:'الأوضة مشغولة لحظة. جرّب تاني.'},503);
+ }
+};
+export default {
+ scheduled:worker.scheduled,
+ async fetch(request,env,ctx){
+   const pages=isPagesRequest(request)&&pagesApiPaths.has(new URL(request.url).pathname);
+   if(pages&&request.method==='OPTIONS')return pagesCors(new Response(null,{status:204}));
+   const response=await worker.fetch(request,env,ctx);
+   return pages?pagesCors(response):response;
  }
 };

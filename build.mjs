@@ -24,6 +24,8 @@ const multiplayerExtra = await readFile('multiplayer-extra.mjs','utf8');
 const sketch = await readFile('sketch.mjs','utf8');
 const social = await readFile('social.mjs','utf8');
 const accounts = await readFile('accounts.mjs','utf8');
+const supabaseQueries = await readFile('supabase-queries.mjs','utf8');
+const supabaseDb = await readFile('supabase-db.mjs','utf8');
 const paths = [
   ['/manifest.webmanifest','manifest.webmanifest','application/manifest+json'],
   ['/sw.js','sw.js','text/javascript; charset=utf-8'],
@@ -35,8 +37,25 @@ const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,t
 assets['/arcade']=['text/html; charset=utf-8',await readFile('arcade.html','base64')];
 assets['/arcade.mjs']=['text/javascript; charset=utf-8',await readFile('arcade.mjs','base64')];
 await mkdir('dist/server',{recursive:true});
-const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
+await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+// The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
+const pagesBase='/isharet-etnein/';
+const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';
+function pagesPaths(text){return text.replace(/\b(href|src)="\//g,`$1="${pagesBase}`).replaceAll(pagesBase+'arcade?',pagesBase+'arcade/?').replaceAll(pagesBase+'arcade"',pagesBase+'arcade/"')
+ .replaceAll("'/arcade.mjs'",`'${pagesBase}arcade.mjs'`).replaceAll("'/arcade'",`'${pagesBase}arcade/'`).replaceAll("'/sw.js'",`'${pagesBase}sw.js'`)
+ .replaceAll("'/icons/",`'${pagesBase}icons/`).replaceAll("'/?room=",`'${pagesBase}?room=`);}
+await mkdir('dist/pages/arcade',{recursive:true});
+await mkdir('dist/pages/icons',{recursive:true});
+await writeFile('dist/pages/index.html',pagesPaths(html.replace('__PAGES_API_ORIGIN__',JSON.stringify(pagesApiOrigin))).replace('<head>','<head><meta name="referrer" content="no-referrer">'));
+await writeFile('dist/pages/arcade/index.html',pagesPaths(await readFile('arcade.html','utf8')));
+await copyFile('arcade.mjs','dist/pages/arcade.mjs');
+await writeFile('dist/pages/sw.js',pagesPaths(await readFile('pwa/sw.js','utf8')).replaceAll('lamma-arcade-','lamma-pages-arcade-'));
+const manifest=JSON.parse(await readFile('pwa/manifest.webmanifest','utf8'));
+manifest.id=manifest.scope=manifest.start_url=pagesBase;for(const icon of manifest.icons)icon.src=pagesBase+icon.src.slice(1);
+await writeFile('dist/pages/manifest.webmanifest',JSON.stringify(manifest));
+for(const name of ['192','512','maskable','apple'])await copyFile('pwa/'+name+'.png','dist/pages/icons/'+name+'.png');
+await writeFile('dist/pages/.nojekyll','');
 if (!process.argv.includes('--standalone')) {
   await mkdir('dist/.openai',{recursive:true});
   await copyFile('.openai/hosting.json','dist/.openai/hosting.json');

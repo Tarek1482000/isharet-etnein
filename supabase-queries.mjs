@@ -1,0 +1,60 @@
+// Exact, closed list of the existing D1 operations. No client-supplied SQL is executed.
+const normalizedSql=sql=>sql.replace(/\s+/g,' ').trim().replace(/\(\s+/g,'(').replace(/\s+\)/g,')');
+const inviteQuery="SELECT i.state FROM account_room_invites i JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient)) WHERE i.room_id=? AND i.recipient=? AND i.expires>? AND i.state!='declined' AND f.state='accepted'";
+const saveRoom='UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?';
+// t = text, n = safe integer, a = array of integers. The optional final entry is PostgreSQL SQL.
+const supabaseQueries=[
+ ['profile','SELECT a.username,a.gender FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?','tn'],
+ ['logout','DELETE FROM account_sessions WHERE token_hash=?','t'],
+ ['attempt','INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts','tn','INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=account_limits.attempts+1 WHERE account_limits.attempts<15 RETURNING attempts'],
+ ['register','INSERT INTO accounts (username_key,username,gender,salt,password_hash) VALUES (?,?,?,?,?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender','ttttt'],
+ ['login','SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?','t'],
+ ['session','INSERT INTO account_sessions (token_hash,username_key,expires) VALUES (?,?,?)','ttn'],
+ ['room','SELECT data,version FROM rooms WHERE id=? AND expires>=?','tn'],
+ ['media','SELECT mime,bytes FROM room_media WHERE id=? AND room_id=?','tt'],
+ ['media_chunk','SELECT data FROM room_media_chunks WHERE media_id=? AND idx=?','tn'],
+ ['media_insert','INSERT OR IGNORE INTO room_media (id,room_id,sender,mime,bytes) SELECT ?,?,?,?,? WHERE COALESCE((SELECT SUM(bytes) FROM room_media WHERE room_id=?),0)+?<=?','ttntntnn','INSERT INTO room_media (id,room_id,sender,mime,bytes) SELECT ?,?,?,?,? WHERE COALESCE((SELECT SUM(bytes) FROM room_media WHERE room_id=?),0)+?<=? ON CONFLICT DO NOTHING'],
+ ['chunk_insert','INSERT INTO room_media_chunks (media_id,idx,data) VALUES (?,?,?)','tnt'],
+ ['room_save',saveRoom,'ttn'],
+ ['media_delete','DELETE FROM room_media WHERE id=? AND room_id=?','tt'],
+ ['media_owner_delete','DELETE FROM room_media WHERE id=? AND room_id=? AND sender=?','ttn'],
+ ['sticker_owner_delete','DELETE FROM room_stickers WHERE id=? AND room_id=? AND sender=?','ttn'],
+ ['reminded',"UPDATE rooms SET data=json_set(data,'$.reminded',1), version=version+1 WHERE id=? AND version=?",'tn',"UPDATE rooms SET data=jsonb_set(data::jsonb,'{reminded}','true'::jsonb)::text, version=version+1 WHERE id=? AND version=?"],
+ ['due',"SELECT id,version,data FROM rooms WHERE json_extract(data,'$.phase')='play' AND json_extract(data,'$.reminded')=0 AND json_extract(data,'$.dueAt')<=? AND expires>=? ORDER BY json_extract(data,'$.dueAt') LIMIT 1",'nn',"SELECT id,version,data FROM rooms WHERE data::jsonb->>'phase'='play' AND COALESCE(data::jsonb->>'reminded','false') IN ('false','0') AND (data::jsonb->>'dueAt')::bigint<=? AND expires>=? ORDER BY (data::jsonb->>'dueAt')::bigint LIMIT 1"],
+ ['sticker_read','SELECT mime,data FROM room_stickers WHERE id=? AND room_id=? AND (recipient IS NULL OR sender=? OR recipient=?)','ttnn'],
+ ['expire_rooms','DELETE FROM rooms WHERE expires < ?','n'],
+ ['expire_sessions','DELETE FROM account_sessions WHERE expires < ?','n'],
+ ['expire_limits','DELETE FROM account_limits WHERE bucket < ?','n'],
+ ['room_create','INSERT INTO rooms (id,expires,data) VALUES (?,?,?)','tnt'],
+ ['invite_code',"SELECT id FROM rooms WHERE json_extract(data, '$.inviteCode')=? AND expires>=? LIMIT 2",'tn',"SELECT id FROM rooms WHERE data::jsonb->>'inviteCode'=? AND expires>=? LIMIT 2"],
+ ['sticker_insert','INSERT INTO room_stickers (id,room_id,sender,recipient,mime,data) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM room_stickers WHERE room_id=?)<120','ttnnttt'],
+ ['push_off','DELETE FROM room_push WHERE room_id=? AND player=? AND endpoint=?','tnt'],
+ ['push_add','INSERT INTO room_push (room_id,player,endpoint,p256dh,auth,active_until) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM room_push WHERE room_id=? AND player=?)<2 OR EXISTS (SELECT 1 FROM room_push WHERE room_id=? AND endpoint=? AND player=?) ON CONFLICT(room_id,endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth,active_until=excluded.active_until WHERE room_push.player=excluded.player','tntttntnttn'],
+ ['push_presence','UPDATE room_push SET active_until=?,presence_version=? WHERE room_id=? AND player=? AND endpoint=? AND presence_version<=?','nntntn'],
+ ['push_targets','SELECT player,endpoint,p256dh,auth FROM room_push WHERE room_id=? AND active_until<=?','tn'],
+ ['push_delete','DELETE FROM room_push WHERE room_id=? AND endpoint=?','tt'],
+ ['direct_invite',inviteQuery,'ttn'],
+ ['room_direct_save',saveRoom+' AND EXISTS('+inviteQuery+')','ttnttn'],
+ ['invite_accept',"UPDATE account_room_invites SET state='accepted' WHERE room_id=? AND recipient=? AND state='pending'",'tt'],
+ ['contacts',"SELECT u.username,f.state,f.requested_by=? AS outgoing FROM account_friends f JOIN accounts u ON u.username_key=CASE WHEN f.a=? THEN f.b ELSE f.a END WHERE (f.a=? OR f.b=?) AND f.state!='declined' ORDER BY f.state DESC, u.username LIMIT 120",'tttt',"SELECT u.username,f.state,(f.requested_by=?)::integer AS outgoing FROM account_friends f JOIN accounts u ON u.username_key=CASE WHEN f.a=? THEN f.b ELSE f.a END WHERE (f.a=? OR f.b=?) AND f.state!='declined' ORDER BY f.state DESC, u.username LIMIT 120"],
+ ['invitations',"SELECT i.room_id AS room,u.username,i.expires FROM account_room_invites i JOIN rooms r ON r.id=i.room_id JOIN accounts u ON u.username_key=i.sender JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient)) WHERE i.recipient=? AND i.state='pending' AND i.expires>? AND r.expires>? AND f.state='accepted' AND json_extract(r.data,'$.phase')='wait' AND json_array_length(r.data,'$.names')<12 ORDER BY i.expires DESC LIMIT 24",'tnn',"SELECT i.room_id AS room,u.username,i.expires FROM account_room_invites i JOIN rooms r ON r.id=i.room_id JOIN accounts u ON u.username_key=i.sender JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient)) WHERE i.recipient=? AND i.state='pending' AND i.expires>? AND r.expires>? AND f.state='accepted' AND r.data::jsonb->>'phase'='wait' AND jsonb_array_length(r.data::jsonb->'names')<12 ORDER BY i.expires DESC LIMIT 24"],
+ ['invite_decline',"UPDATE account_room_invites SET state='declined' WHERE room_id=? AND recipient=? AND state='pending'",'tt'],
+ ['account_exists','SELECT 1 FROM accounts WHERE username_key=?','t'],
+ ['friend_request',"INSERT INTO account_friends (a,b,requested_by,state,updated) SELECT ?,?,?,'pending',? WHERE (SELECT COUNT(*) FROM account_friends WHERE (a=? OR b=?) AND (state!='declined' OR updated>?))<100 AND (SELECT COUNT(*) FROM account_friends WHERE (a=? OR b=?) AND state!='declined')<120 ON CONFLICT(a,b) DO UPDATE SET requested_by=excluded.requested_by,state='pending',updated=excluded.updated WHERE account_friends.state='declined' AND account_friends.updated<?",'tttnttnttn'],
+ ['friend_state',"UPDATE account_friends SET state=?,updated=? WHERE a=? AND b=? AND state='pending' AND requested_by=?",'tnttt'],
+ ['friend_delete','DELETE FROM account_friends WHERE a=? AND b=? AND state=?','ttt'],
+ ['friend_invite_cancel',"UPDATE account_room_invites SET state='declined' WHERE state='pending' AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))",'tttt'],
+ ['room_expiry','SELECT data,expires FROM rooms WHERE id=? AND expires>?','tn'],
+ ['invite_send',"INSERT INTO account_room_invites (room_id,recipient,sender,expires) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM account_friends WHERE a=? AND b=? AND state='accepted') ON CONFLICT(room_id,recipient) DO NOTHING",'tttntt'],
+ ['topic','SELECT page_id,title,deck,refreshed FROM web_topics WHERE page_id=?','n'],
+ ['topic_save','INSERT INTO web_topics (page_id,title,deck,refreshed) VALUES (?,?,?,?) ON CONFLICT(page_id) DO UPDATE SET title=excluded.title,deck=excluded.deck,refreshed=excluded.refreshed','nttn'],
+ ['topics_list',null,'a','SELECT page_id,title,deck FROM web_topics WHERE page_id IN (SELECT value::bigint FROM jsonb_array_elements_text(?))']
+];
+const supabaseQueryMap=new Map(supabaseQueries.filter(q=>q[1]).map(q=>[normalizedSql(q[1]),q]));
+function supabaseOperation(sql,args){
+ const canonical=normalizedSql(sql);
+ if(/^SELECT page_id,title,deck FROM web_topics WHERE page_id IN \(\?(?:,\?){0,11}\)$/.test(canonical))return {id:'topics_list',args:[args]};
+ const spec=supabaseQueryMap.get(canonical);
+ if(!spec||spec[2].length!==args.length)throw new Error('Unsupported database operation');
+ return {id:spec[0],args};
+}

@@ -359,6 +359,14 @@ __HOME_CSS__
 </div></dialog>
 </main>
 <script>
+const pagesApiOrigin=__PAGES_API_ORIGIN__;
+let pagesSession=null;
+function apiFetch(path,options={}){
+ if(!pagesApiOrigin)return fetch(path,options);
+ const headers=new Headers(options.headers);
+ if(pagesSession&&!headers.has('Authorization'))headers.set('Authorization','Bearer '+pagesSession);
+ return fetch(new URL(path,pagesApiOrigin),{...options,headers,credentials:'omit'});
+}
 let profile=null;
 const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
 const connectionNotice=document.querySelector('#connection-status');
@@ -395,7 +403,7 @@ const mediaExtensions={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'
 const supportedMedia=new Set(Object.values(mediaExtensions));
 function mediaRequest(path,id,options={}){
  const headers={'X-Chat-Room':invite,'X-Chat-Media':id,Authorization:'Bearer '+key,...options.headers};
- return fetch(path,{...options,method:'POST',headers,signal:AbortSignal.timeout?.(45000)});
+ return apiFetch(path,{...options,method:'POST',headers,signal:AbortSignal.timeout?.(45000)});
 }
 function mediaFileId(){
  return [...crypto.getRandomValues(new Uint8Array(12))].map(number=>number.toString(16).padStart(2,'0')).join('');
@@ -718,9 +726,10 @@ function renderAccount(){
 }
 async function accountRequest(body){
  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
- const response=await fetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
+ const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
  const result=await response.json();
  if(!response.ok)throw new Error(result.error);
+ if(pagesApiOrigin&&body)pagesSession=result.sessionToken??null;
  return result.profile;
 }
 async function changeAccount(payload){
@@ -856,7 +865,7 @@ function publishPresence(visible,force=false){
  presenceRoom=invite;presenceAt=now;
  presenceStamp=Math.max(now,presenceStamp+1);
  const stamp=presenceStamp;
- fetch('/api',{
+ apiFetch('/api',{
    method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
    body:JSON.stringify({action:'push-presence',id:invite,token:key,endpoint:devicePushEndpoint,visible,stamp})
  }).catch(()=>{if(presenceStamp===stamp)presenceAt=0;});
@@ -912,7 +921,7 @@ async function registerNotifications(){
      pushManager=registration.pushManager;
      devicePushEndpoint=(await pushManager.getSubscription())?.endpoint??'';
      publishPresence(!document.hidden,true);
-     const response=await fetch('/push-key');
+     const response=await apiFetch('/push-key');
      serverPushKey=(await response.json()).key;
    }
  }catch{}finally{pushKnown=true;updatePushUi();}
@@ -1047,7 +1056,7 @@ async function apiRequest(action,extra={},cancelSignal,read=response=>response){
  else cancelSignal?.addEventListener('abort',cancel,{once:true});
  const timer=setTimeout(cancel,action==='state'?6500:12000);
  try{
-   const response=await fetch('/api',{
+   const response=await apiFetch('/api',{
      method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({action,id:invite,token:key,...extra}),signal:controller.signal
    });

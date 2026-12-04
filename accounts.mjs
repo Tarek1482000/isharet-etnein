@@ -14,6 +14,7 @@ async function passwordHash(password,salt,key){
  });
 }
 function sessionToken(request){
+ if(isPagesRequest(request))return request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
  const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-lamma=([a-f0-9]{64})(?:;|$)/)?.[1];
  return token;
 }
@@ -31,7 +32,7 @@ function withAccountCookie(body,value,age){
 async function accountRoute(request,db,pepper){
  if(request.method==='GET')return json({profile:await accountProfile(db,request)});
  if(request.method!=='POST')return json({error:'الطلب غير صالح.'},405);
- if(request.headers.get('Origin')!==new URL(request.url).origin||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'الطلب غير صالح.'},403);
+ if(!ownOrigin(request))return json({error:'الطلب غير صالح.'},403);
  let body;
  try{
    if(Number(request.headers.get('Content-Length'))>2048)return json({error:'الطلب طويل.'},413);
@@ -41,7 +42,7 @@ async function accountRoute(request,db,pepper){
  if(body.action==='logout'){
    const token=sessionToken(request);
    if(token)await db.prepare('DELETE FROM account_sessions WHERE token_hash=?').bind(await accountHash(token)).run();
-   return withAccountCookie({profile:null},'',0);
+   return isPagesRequest(request)?json({profile:null}):withAccountCookie({profile:null},'',0);
  }
  const registering=body.action==='register';
  if(!registering&&body.action!=='login')return json({error:'الطلب غير صالح.'},400);
@@ -73,7 +74,9 @@ async function accountRoute(request,db,pepper){
    profile={username:stored.username,gender:stored.gender};
  }
  const token=hex(32);
+ const age=isPagesRequest(request)?8*3600:sessionAge;
  await db.prepare('INSERT INTO account_sessions (token_hash,username_key,expires) VALUES (?,?,?)')
-   .bind(await accountHash(token),usernameKey,now+sessionAge*1000).run();
+   .bind(await accountHash(token),usernameKey,now+age*1000).run();
+ if(isPagesRequest(request))return json({profile,sessionToken:token});
  return withAccountCookie({profile},token,sessionAge);
 }

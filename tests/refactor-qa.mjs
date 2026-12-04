@@ -1,0 +1,66 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import vm from 'node:vm';
+const origin='https://tarek1482000.github.io',api='https://worker.test';
+test('Pages artifact is static, uses correct repository base, and excludes server secrets and code',()=>{
+ const home=readFileSync(new URL('../dist/pages/index.html',import.meta.url),'utf8');
+ const arcade=readFileSync(new URL('../dist/pages/arcade/index.html',import.meta.url),'utf8');
+ const sw=readFileSync(new URL('../dist/pages/sw.js',import.meta.url),'utf8');
+ const manifest=JSON.parse(readFileSync(new URL('../dist/pages/manifest.webmanifest',import.meta.url),'utf8'));
+ assert.match(home,/const pagesApiOrigin="https:\/\/isharet-etnein\.tarekahmed0128\.workers\.dev"/);
+ assert.match(home,/href="\/isharet-etnein\/arcade\/"/);
+ assert.match(arcade,/from '\/isharet-etnein\/arcade\.mjs'/);
+ assert.match(sw,/\/isharet-etnein\/arcade\//);
+ assert.equal(manifest.scope,'/isharet-etnein/');
+ assert.ok(!readdirSync(new URL('../dist/pages/',import.meta.url)).includes('server'));
+ assert.doesNotMatch(home,/SUPABASE_SERVER_KEY|lamma_db_batch|ACCOUNT_PASSWORD_PEPPER/);
+});
+test('All static D1 statements have a closed Postgres operation mapping',()=>{
+ const src=readFileSync(new URL('../supabase-queries.mjs',import.meta.url),'utf8');
+ const {supabaseOperation,supabaseQueries}=vm.runInNewContext(src+'\n;({supabaseOperation,supabaseQueries})');
+ for(const file of ['accounts.mjs','chat-media.mjs','game.mjs','push.mjs','social.mjs','web-topics.mjs']){
+   const code=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+   for(const match of code.matchAll(/\.prepare\(\s*([`'\"])([\s\S]*?)\1/g)){
+     const sql=match[2];if(sql.endsWith(' IN ('))continue;
+     assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
+   }
+ }
+ assert.equal(supabaseQueries.length,45);
+ assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
+ assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
+});
+test('Supabase adapter is opt-in, fails closed, and sends only operation IDs with bound values',async()=>{
+ const queries=readFileSync(new URL('../supabase-queries.mjs',import.meta.url),'utf8');
+ const adapter=readFileSync(new URL('../supabase-db.mjs',import.meta.url),'utf8');
+ let captured;
+ const databaseEnv=vm.runInNewContext(queries+'\n'+adapter+'\n;databaseEnv',{URL,AbortSignal,fetch:async(url,options)=>{
+   captured={url:String(url),body:JSON.parse(options.body),headers:options.headers};
+   return Response.json([{results:[{version:7}],meta:{changes:1}}]);
+ }});
+ const legacy={DB:{original:true}};assert.equal(databaseEnv(legacy),legacy);
+ assert.throws(()=>databaseEnv({DB_PROVIDER:'supabase',DB:legacy.DB}));
+ const env=databaseEnv({DB_PROVIDER:'supabase',SUPABASE_URL:'https://testproject.supabase.co',SUPABASE_SERVER_KEY:'sb_secret_test-only'});
+ const row=await env.DB.prepare('SELECT data,version FROM rooms WHERE id=? AND expires>=?').bind('qa-room',123).first();
+ assert.equal(row.version,7);assert.equal(captured.url,'https://testproject.supabase.co/rest/v1/rpc/lamma_db_batch');
+ assert.deepEqual(captured.body,{operations:[{id:'room',args:['qa-room',123]}]});
+ assert.equal(captured.headers.apikey,'sb_secret_test-only');
+});
+test('Pages CORS preflight allows the configured origin only, not cross-origin cookies',async()=>{
+ const good=await fetch(api+'/api',{method:'OPTIONS',headers:{Origin:origin}});
+ assert.equal(good.status,204);assert.equal(good.headers.get('access-control-allow-origin'),origin);
+ assert.equal(good.headers.get('access-control-allow-credentials'),null);
+ const bad=await fetch(api+'/api',{method:'OPTIONS',headers:{Origin:'https://other.invalid'}});
+ assert.equal(bad.headers.get('access-control-allow-origin'),null);
+});
+test('Pages login uses an in-memory bearer session and leaves legacy cookie login unchanged',async()=>{
+ const username='pages-'+crypto.randomUUID().slice(0,8);
+ const req=(body,token)=>fetch(api+'/account',{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const registered=await req({action:'register',username,password:'qa-password-long-123',gender:'unsure'});
+ assert.equal(registered.status,200);assert.equal(registered.headers.get('set-cookie'),null);
+ const result=await registered.json();assert.match(result.sessionToken,/^[a-f0-9]{64}$/);assert.equal(result.profile.username,username);
+ assert.equal((await(await req(null,result.sessionToken)).json()).profile.username,username);
+ assert.equal((await(await req()).json()).profile,null);
+ assert.equal((await req({action:'logout'},result.sessionToken)).status,200);
+ assert.equal((await(await req(null,result.sessionToken)).json()).profile,null);
+});
