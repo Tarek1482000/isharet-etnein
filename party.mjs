@@ -38,27 +38,51 @@ function wordView(r,i,result,id){
  return {...result,kind:'word',prompt:wordPrompt(id),count:r.answers.filter(Boolean).length,selected:r.answers[i],
    ...(reveal?{earned:r.earned,words:r.answers}:{})};
 }
+const defaultActivities=['sketch','word','code','memory','story','wild'];
+const classicActivities=['puzzle','match','quiz','estimate','vote','order'];
+function mixActivities(value){
+ const choices=Array.isArray(value)?[...new Set(value.filter(kind=>defaultActivities.includes(kind)||classicActivities.includes(kind)))]:[];
+ return choices.length?choices:defaultActivities;
+}
+function surpriseDeck(rounds,r){
+ const choices=mixActivities(r.activities);
+ const plan=[];
+ while(plan.length<rounds){
+   const batch=shuffled(choices);
+   if(batch.length>1&&plan.at(-1)===batch[0])batch.push(batch.shift());
+   plan.push(...batch.slice(0,rounds-plan.length));
+ }
+ const eligibleClassic=classicActivities.filter(kind=>!choices.includes(kind));
+ const resolved=plan.map((kind,index)=>{
+   if(kind!=='wild')return kind;
+   const avoid=[plan[index-1],plan[index+1]];
+   const options=(eligibleClassic.length?eligibleClassic:classicActivities).filter(candidate=>!avoid.includes(candidate));
+   return shuffled(options)[0];
+ });
+ const deck={activities:choices};
+ const queues={};
+ const classic=resolved.filter(kind=>classicActivities.includes(kind));
+ if(classic.length){
+   const batch=sequence(r.recent??[],classic.length,null,{},classic);
+   deck.recent=batch.recent;
+   for(const entry of batch.order)(queues[entry[0]]??=[]).push(entry);
+ }
+ for(const kind of new Set(resolved.filter(kind=>!classicActivities.includes(kind)))){
+   const count=resolved.filter(candidate=>candidate===kind).length;
+   const batch=matchDeck(kind,count,r,{});
+   queues[kind]=batch.order;
+   if(patternModes.includes(kind))deck[kind+'Seen']=batch.patternSeen;
+   else Object.assign(deck,Object.fromEntries(Object.entries(batch).filter(([key])=>key!=='order')));
+ }
+ return {...deck,order:resolved.map(kind=>queues[kind].shift())};
+}
 function matchDeck(mode,rounds,r,web){
  if(mode==='sketch')return sketchDeck(rounds,r.sketchSeen);
  if(mode==='code'||mode==='memory')return patternDeck(mode,rounds,r[mode+'Seen']??(r.mode===mode?r.patternSeen:undefined));
  if(mode==='story')return storyDeck(rounds,r.storySeen);
  if(mode==='word')return wordDeck(rounds,r.wordSeen);
  if(mode==='classic')return sequence(r.recent??[],rounds,r.topics,web);
- const count=rounds===6?1:2;
- const sketch=sketchDeck(count,r.sketchSeen);
- const words=wordDeck(count,r.wordSeen);
- const stories=storyDeck(count,r.storySeen);
- const code=patternDeck('code',count,r.codeSeen??(r.mode==='code'?r.patternSeen:undefined));
- const memory=patternDeck('memory',count,r.memorySeen??(r.mode==='memory'?r.patternSeen:undefined));
- const kinds=shuffled(['puzzle','match','quiz','estimate','vote','order']).slice(0,count);
- const classic=sequence(r.recent??[],6,null,{},kinds);
- const order=[];
- for(let block=0;block<count;block++){
-   const activities=shuffled([sketch.order[block],words.order[block],code.order[block],memory.order[block],stories.order[block],classic.order[block]]);
-   if(order.at(-1)?.[0]===activities[0][0])activities.push(activities.shift());
-   order.push(...activities);
- }
- return {order,recent:classic.recent,sketchSeen:sketch.sketchSeen,wordSeen:words.wordSeen,storySeen:stories.storySeen,codeSeen:code.patternSeen,memorySeen:memory.patternSeen};
+ return surpriseDeck(rounds,r);
 }
 function roleTurns(r,kind){
  const offset=r.roleOffsets?.[kind]??r.turnOffset??0;

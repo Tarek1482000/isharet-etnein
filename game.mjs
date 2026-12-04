@@ -266,9 +266,9 @@ function themedCard(kind,topic,seen){
 function sequence(recent=[],rounds=12,topics=null,web={},selectedKinds){
  const seen=new Set(recent), usedWeb=new Set();
  const modes=['puzzle','match','quiz','estimate','vote','order'];
- const tail=rounds===6?modes.slice(1):[...modes.slice(1),...modes];
+ const tail=rounds<=6?modes.slice(1):[...modes.slice(1),...modes];
  let topicOrder=topics?shuffled(topics):[];
- const order=(selectedKinds??['puzzle',...shuffled(tail)])
+ const order=(selectedKinds??['puzzle',...shuffled(tail)].slice(0,rounds))
    .map(kind=>{
      if(topics){
        if(!topicOrder.length)topicOrder=shuffled(topics);
@@ -327,6 +327,8 @@ const view = (r,i) => {
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
  const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  if(i===0){
+   result.activities=r.activities??defaultActivities;
+   result.rounds=r.rounds??r.order.length;
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
  }
@@ -469,7 +471,13 @@ function update(r,i,b,now,web) {
      for(const pattern of patternModes){
        if(r.mode===pattern&&r.patternSeen)r[pattern+'Seen']=r.patternSeen;
      }
-     Object.assign(r,matchDeck(mode,r.rounds??12,r,web),{mode,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
+     const rounds=i===0&&[3,6,12].includes(b.rounds)?b.rounds:r.rounds??12;
+     if(i===0&&Array.isArray(b.activities))r.activities=mixActivities(b.activities);
+     if(mode==='classic'&&i===0&&Array.isArray(b.topics)){
+       r.topics=chosenTopics(b.topics,web);
+       r.webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
+     }
+     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
      resetRound(r,now);
    }
    return true;
@@ -564,13 +572,14 @@ export default {
      if(!name) return json({error:'اكتب اسمك الأول.'},400);
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
-     const rounds=b.rounds===6?6:12;
+     const rounds=[3,6,12].includes(b.rounds)?b.rounds:12;
      const mode=roomModes.includes(b.mode)?b.mode:'classic';
      const web=mode==='classic'?await loadWikiTopics(db,b.topics):{};
      const topics=chosenTopics(b.topics,web);
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
-     const deck=matchDeck(mode,rounds,{topics,recent:sanitizeRecent(b.recent)},web);
-     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
+     const activities=mixActivities(b.activities);
+     const deck=matchDeck(mode,rounds,{topics,activities,recent:sanitizeRecent(b.recent)},web);
+     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -631,7 +640,7 @@ export default {
        if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,row.version,r,now));
        return json({state:view(r,i)});
      }
-     const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,r.topics):undefined;
+     const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,i===0&&Array.isArray(b.topics)?b.topics:r.topics):undefined;
      const deleted=b.action==='delete-message'?r.chat.find(entry=>entry.i===i&&entry.id===b.messageId):null;
      if(b.action==='delete-message'){
        if(!deleted)return json({error:'تقدر تحذف رسالة بعتها بنفسك ولسه موجودة.'},404);

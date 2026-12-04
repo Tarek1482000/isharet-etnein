@@ -13,8 +13,8 @@ async function request(body,status=200){
  assert.equal(response.status,status,JSON.stringify(data));
  return data;
 }
-async function createRoom(mode,rounds=6){
- const host=await request({action:'create',mode,rounds,name:'QA host'});
+async function createRoom(mode,rounds=6,settings={}){
+ const host=await request({action:'create',mode,rounds,name:'QA host',...settings});
  const {id,token}=host;
  const join=(name,code=host.state.inviteCode,status=200)=>request({action:'join',id,code,name},status);
  const action=(seat,action,fields={},status=200)=>request({action,id,token:seat,...fields},status).then(data=>data.state);
@@ -127,4 +127,29 @@ test('Story turns keep the full story hidden until the finish',async()=>{
  assert.equal(next.turn,1);
  const skip=await room.action(guest.token,'story-pass',{round:1,step:0});
  assert.equal(skip.step,1);
+});
+
+test('Custom activities and round length follow the host through a rematch',async()=>{
+ const room=await createRoom('surprise',3,{activities:['word','story','word','invalid']});
+ const guest=await room.join('QA custom guest');
+ let state=await room.act('start');
+ assert.equal(state.total,3);
+ assert.deepEqual(state.activities,['word','story']);
+ const kinds=[];
+ for(let round=0;round<3;round++){
+   kinds.push(state.kind);
+   assert.ok(['word','story'].includes(state.kind));
+   assert.equal((await room.act('close',{round})).phase,'reveal');
+   state=await room.act('advance',{round});
+ }
+ assert.notEqual(kinds[0],kinds[1]);
+ assert.notEqual(kinds[1],kinds[2]);
+ const request=await room.action(guest.token,'again',{rounds:12,activities:['memory']});
+ assert.equal(request.phase,'end');
+ const next=await room.act('again',{mode:'surprise',rounds:6,activities:['quiz']});
+ assert.equal(next.total,6);
+ assert.equal(next.kind,'quiz');
+ assert.deepEqual(next.activities,['quiz']);
+ const quick=await createRoom('classic',3);
+ assert.equal(quick.host.state.total,3);
 });

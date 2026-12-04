@@ -6,7 +6,7 @@ function sketchMarkup(s){
  const reveal=s.phase==='reveal';
  const active=artist&&!s.art&&!reveal;
  const board=(active||s.art)?'<canvas id="sketch-board" width="640" height="480" class="sketch-board'+(active?' sketch-edit':'')+'" aria-label="'+(active?'لوحة الرسم':'رسمة الجولة')+'"></canvas>':'';
- const title='<h2 class="mode-label">ارسمها من غير كلام</h2>';
+ const title='<h2 class="mode-label">ارسم وخمّن</h2>';
  if(reveal){
    const result=s.winner===null?'محدش وصل للعبارة.':safe(s.names[s.winner])+' عرفها وكسبتوا نقطتين.';
    return title+'<p class="clue">'+result+' العبارة كانت <strong>'+safe(s.sketchPrompt)+'</strong>.</p>'+board+

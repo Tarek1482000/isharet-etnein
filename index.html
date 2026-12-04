@@ -187,7 +187,14 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .ink[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-3px}
 .sketch-help{display:block;margin-top:4px}
 #sketch-status:empty{display:none}
-#start:has([name=mode]:checked:not([value=classic])) #topic-button{display:none}
+form:not(:has([name=mode][value=classic]:checked)) #topic-button,
+form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:none}
+.activity-options label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 9px}
+.activity-options input{width:21px;min-height:21px;flex:none;accent-color:var(--gold)}
+.activity-options label:has(input:checked){background:#392650}
+.duration-picks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duration-picks .pick{padding:8px;text-align:center}
+.activity-settings{margin:8px 0}
 .pattern-line{display:inline-flex;gap:8px;white-space:nowrap;line-height:1.4;font-size:1.22rem;vertical-align:middle}
 .pattern-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 .pattern-slots>span{font-size:1.55rem;text-align:center;padding:10px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
@@ -246,11 +253,11 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
     <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
     <li><strong>سهرة مفاجآت</strong> · نوع التحدي بيتبدّل بين الرسم والشفرة والذاكرة والكلمات وألعاب تانية.</li>
     <li><strong>حكاية بتتشقلب</strong> · كل لاعب يشوف آخر جملة ويكمّلها باستخدام كلمة مفاجأة. في الآخر بتظهر القصة كلها.</li>
-    <li><strong>كلمة واحدة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
-    <li><strong>ارسمها من غير كلام</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
+    <li><strong>على نفس الكلمة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
+    <li><strong>ارسم وخمّن</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
     <li><strong>كود الفريق</strong> · خمّنوا ٤ رموز في ٦ محاولات. كل تخمين يبيّن كام رمز صح وكام رمز في مكان تاني.</li>
-    <li><strong>لقطة ذاكرة</strong> · احفظوا ٤ رموز في ٧ ثواني. بعد ما يختفوا، كل واحد يعيد ترتيبهم لوحده.</li>
-    <li><strong>الإشارة</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
+    <li><strong>اللقطة اختفت</strong> · احفظوا ٤ رموز في ٧ ثواني. بعد ما يختفوا، كل واحد يعيد ترتيبهم لوحده.</li>
+    <li><strong>حل التلميح</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
     <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
     <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
     <li><strong>مين فينا؟</strong> · صوّتوا لاسم من الأوضة. لو ثلثينكم اختاروا نفس الشخص، تكسبوا نقطتين.</li>
@@ -1066,18 +1073,37 @@ function paintRoundClock(){
 __SKETCH_CLIENT__
 __PATTERN_CLIENT__
 const modeCards=[
- ['surprise','سهرة مفاجآت','ألعاب بتتبدّل كل جولة'],
+ ['surprise','سهرة مفاجآت','اختاروا خليط التحديات'],
  ['story','حكاية بتتشقلب','كمّلوا قصة بكلمات مفاجأة'],
- ['word','كلمة واحدة','اكتبوا من غير اتفاق'],
- ['sketch','ارسمها من غير كلام','رسم وتخمين حر'],
+ ['word','على نفس الكلمة','اكتبوا وشوفوا هتتفقوا ولا لأ'],
+ ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
  ['code','كود الفريق','فكّوا شفرة سوا'],
- ['memory','لقطة ذاكرة','احفظوا ترتيب الرموز'],
- ['classic','ألعاب متنوعة','أسئلة وفوازير وتحديات']
+ ['memory','اللقطة اختفت','احفظوا الرموز قبل ما تختفي'],
+ ['classic','فوازير وأسئلة','اختاروا مواضيع اللعب']
 ];
 const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
 function modePicker(current,label){
  return '<fieldset class="round-pick"><legend>'+label+'</legend><div class="pick-options">'+
    modeCards.map(([id,title,description])=>'<label class="pick"><input type="radio" name="mode" value="'+id+'" '+(id===current?'checked':'')+'><strong>'+title+'</strong><small>'+description+'</small></label>').join('')+'</div></fieldset>';
+}
+const suggestedActivities=['sketch','word','code','memory','story','wild'];
+const activitiesMenu=[
+ ...modeCards.filter(([id])=>id!=='surprise'&&id!=='classic').map(([id,title])=>[id,title]),
+ ['wild','تحدّي كلاسيكي عشوائي'],['puzzle','حل التلميح'],['match','نفس الموجة'],
+ ['quiz','سؤال سريع'],['estimate','أقرب رقم'],['vote','مين فينا؟'],['order','رتّبها']
+];
+function gameSettings(rounds=6,activities=suggestedActivities){
+ return '<details class="alt-start"><summary>خصّص الماتش</summary><fieldset class="round-pick"><legend>عدد الجولات</legend><div class="pick-options duration-picks">'+
+   [[3,'سريع'],[6,'عادي'],[12,'طويل']].map(([count,label])=>'<label class="pick"><input type="radio" name="rounds" value="'+count+'" '+(rounds===count?'checked':'')+'><strong>'+label+'</strong><small>'+digit(count)+' جولات</small></label>').join('')+
+   '</div></fieldset><fieldset class="round-pick activity-settings"><legend>تحديات السهرة</legend><div class="pick-options activity-options">'+
+   activitiesMenu.map(([id,title])=>'<label><input type="checkbox" name="activity" value="'+id+'" '+(activities.includes(id)?'checked':'')+'>'+title+'</label>').join('')+
+   '</div><p>اختار تحدّي واحد أو أكتر.</p></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>';
+}
+function readGameSettings(fields){
+ const mode=fields.get('mode');
+ const activities=fields.getAll('activity');
+ if(mode==='surprise'&&!activities.length){showError('اختار تحدّي واحد على الأقل للسهرة.');return null;}
+ return {mode,rounds:Number(fields.get('rounds')),activities,topics:selectedTopics};
 }
 function storyMarkup(s){
  const title='<h2 class="mode-label">حكاية بتتشقلب</h2>';
@@ -1091,7 +1117,7 @@ function storyMarkup(s){
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
 }
 function wordMarkup(s){
- let markup='<h2 class="mode-label">كلمة واحدة</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ let markup='<h2 class="mode-label">'+modeTitles.word+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
  if(s.phase==='reveal'){
    const result=s.earned===2?'كلكم فكّرتوا في نفس الكلمة!':s.earned===1?'فيه لاعبين كتبوا نفس الكلمة.':'كل واحد فكّر في حاجة مختلفة.';
    return markup+'<p class="clue">'+result+'</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+'</span></li>').join('')+'</ul>';
@@ -1113,7 +1139,7 @@ function draw(){
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
    (!joining?modePicker('surprise','هتلعبوا إيه؟'):'')+
    '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
-   (!joining?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
+   (!joining?gameSettings():'')+'</form>'+
    (!joining?'<a href="/?join=code" class="resume-link">معايا كود دعوة</a>':'')+
    (!joining&&/^[a-f0-9]{16}$/.test(lastRoom)?'<br><a href="/?room='+lastRoom+'" class="resume-link">ارجع لآخر أوضة</a>':'');
  }else if(s.phase==='wait'){
@@ -1126,7 +1152,7 @@ function draw(){
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
    markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+
-     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
+     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
@@ -1172,7 +1198,7 @@ function draw(){
        else markup+=options(s);
      }
    }else{
-     markup+='<span class="mode-label">الإشارة</span><h2>'+safe(s.title)+'</h2>';
+     markup+='<span class="mode-label">حل التلميح</span><h2>'+safe(s.title)+'</h2>';
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
      else if(s.role==='guide') markup+='<p class="turn-banner">دورك تبعت التلميح لـ '+safe(s.names[s.solver])+'.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
      else{
@@ -1359,7 +1385,7 @@ stickerPicker.addEventListener('click',async event=>{
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
- if(e.target.id==='rematch'){run('again',{mode:fields.get('mode')});return;}
+ if(e.target.id==='rematch'){const settings=readGameSettings(fields);if(settings)run('again',settings);return;}
  if(e.target.id==='story-form'){
    const line=String(fields.get('line')).trim();
    const normalize=value=>value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي');
@@ -1384,7 +1410,7 @@ screen.addEventListener('submit',e=>{
    return;
  }
  if(invite||codeOnly)run('join',{name:fields.get('name'),code:linkCode||fields.get('code')});
- else run('create',{name:fields.get('name'),mode:fields.get('mode'),rounds:Number(fields.get('rounds')),topics:selectedTopics,recent});
+ else {const settings=readGameSettings(fields);if(settings)run('create',{name:fields.get('name'),...settings,recent});}
 });
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
