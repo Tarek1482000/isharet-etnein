@@ -5,6 +5,9 @@ export function roundGuide(s,context={}){
      ? {heading:'إنت جاهز',detail:s.round===s.total-1?'نتيجة الماتش هتظهر لما الباقي يبقوا جاهزين.':'الجولة الجاية هتفتح لما الباقي يبقوا جاهزين.'}
      : {heading:'النتيجة ظهرت',detail:s.round===s.total-1?'بصّ على النتيجة واضغط «شوف نتيجة الماتش» لما تكون جاهز.':'بصّ على النتيجة واضغط «كمّل للجولة الجاية» لما تكون جاهز.'};
  }
+ if(s.kind==='xo'||s.kind==='connect4')return s.turn===s.i
+   ?{heading:'دورك تلعب',detail:s.kind==='xo'?'اختار خانة فاضية واعمل ثلاثة على خط واحد.':'اختار عمود وحاول توصل أربعة من نفس اللون.'}
+   :{heading:'دور '+who(s.turn),detail:'تابع اللوحة لحد ما يخلص الدور.'};
  if(s.kind==='puzzle'){
    if(s.role==='guide'){
      return context.hintSent

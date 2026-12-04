@@ -8,7 +8,8 @@
     "db:remote": "wrangler d1 migrations apply DB --remote",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "test:smoke": "node --test tests/smoke.mjs"
+    "test:smoke": "node --test tests/smoke.mjs",
+    "test:local": "npm run build && node --test tests/duel.mjs && node --import ./tests/local-worker.mjs --test tests/smoke.mjs"
   },
   "devDependencies": {
     "wrangler": "4.170.0"

@@ -360,6 +360,7 @@ const view = (r,i) => {
    result.serverTime=Date.now();
  }
  const [kind,id,topic]=cardAt(r,round);
+ if(duelModes.includes(kind))return duelView(r,result,kind);
  if(kind==='sketch')return sketchView(r,i,result);
  if(kind==='story')return storyView(r,i,result,id);
  if(kind==='predict')return predictionView(r,i,result,id);
@@ -392,6 +393,7 @@ function replyMinutes(value,fallback=2){return replyDurations.includes(value)?va
 function answerWindow(r){return replyMinutes(r.replyMinutes)*60000;}
 function waitingPlayers(r){
  const [kind]=cardAt(r,r.round);
+ if(duelModes.includes(kind))return [duelTurn(r)];
  if(kind==='puzzle')return [solver(r)];
  if(kind==='story')return [storyTurn(r)];
  if(kind==='sketch')return sketchWaiting(r);
@@ -438,6 +440,8 @@ function resetRound(r,now){
  r.storyLines=[];
  r.roundReactions=null;
  r.earned=0;
+ r.duel=null;
+ if(r.phase==='play'&&duelModes.includes(cardAt(r,r.round)[0]))duelReset(r,cardAt(r,r.round)[0]);
  r.dueAt=r.phase==='play'?now+answerWindow(r):null;
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow(r);}
  r.reminded=false;
@@ -532,6 +536,7 @@ function update(r,i,b,now,web) {
  }
  if(r.phase!=='play') return false;
  const [kind,id]=cardAt(r,r.round);
+ if(duelModes.includes(kind))return updateDuel(r,i,b,now,kind);
  if(kind==='sketch')return updateSketch(r,i,b,now);
  if(kind==='story')return updateStory(r,i,b,now,id);
  if(kind==='predict')return updatePrediction(r,i,b);

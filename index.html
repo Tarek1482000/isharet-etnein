@@ -233,6 +233,9 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .prediction-options{display:grid;gap:6px}
 .prediction-options .pick{min-height:44px;align-content:center}
 .prediction-results li p{margin:4px 0;overflow-wrap:anywhere}
+.duel-board{display:grid;gap:4px;direction:ltr;margin:12px auto;max-width:360px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.duel-board button{padding:0;min-width:0;min-height:32px;aspect-ratio:1;font-size:clamp(1rem,5vw,2rem);border-radius:9px}
+.duel-board button:disabled{opacity:1}.duel-board .winning{outline:2px solid var(--gold)}
 </style>
 </head>
 <body><main>
@@ -1102,13 +1105,13 @@ function paintRoundClock(){
    if(status.textContent!==text)status.textContent=text;
    return;
  }
- const waiting=s.kind==='puzzle'||s.kind==='code'||s.kind==='story'?1:s.kind==='sketch'?(!s.art?1:Math.max(1,s.names.length-1-s.count)):s.names.length-s.count;
+ const waiting=s.kind==='puzzle'||s.kind==='code'||s.kind==='story'||isDuel(s)?1:s.kind==='sketch'?(!s.art?1:Math.max(1,s.names.length-1-s.count)):s.names.length-s.count;
  const text=remaining===0?'الوقت عدى. مستنيين '+(waiting===1?'رد واحد.':digit(waiting)+' ردود.'):remaining<=10?'آخر عشر ثواني.':'';
  if(status.textContent!==text)status.textContent=text;
  const cue=remaining===0?2:remaining<=10?1:0;
  if(cue>clockCue){
    clockCue=cue;
-   const owesAnswer=s.kind==='puzzle'?s.role==='solve':(s.kind==='code'||s.kind==='story')?s.turn===s.i:s.kind==='sketch'?(!s.art?s.i===s.artist:s.i===s.artist?s.count>0:s.selected===null):s.selected===null;
+   const owesAnswer=s.kind==='puzzle'?s.role==='solve':(s.kind==='code'||s.kind==='story'||isDuel(s))?s.turn===s.i:s.kind==='sketch'?(!s.art?s.i===s.artist:s.i===s.artist?s.count>0:s.selected===null):s.selected===null;
    if(owesAnswer||s.i===0)localTransition(cue===2?'reminder':'countdown',s);
  }
 }
@@ -1123,9 +1126,22 @@ const modeCards=[
  ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
  ['code','كود الفريق','فكّوا شفرة سوا'],
  ['memory','اللقطة اختفت','احفظوا الرموز قبل ما تختفي'],
+ ['xo','❌ لعبة X O','ثلاث علامات على خط واحد'],
+ ['connect4','🔴 وصّل أربعة','تحدي ذكي بين لاعبين، والباقي يتفرجوا'],
  ['classic','فوازير وأسئلة','اختاروا مواضيع اللعب']
 ];
 const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
+function isDuel(s){return s?.kind==='xo'||s?.kind==='connect4';}
+function duelMarkup(s){
+ const xo=s.kind==='xo', cols=xo?3:7, marks=xo?['❌','⭕']:['🔴','🟡'];
+ const active=s.phase==='play'&&s.turn===s.i;
+ const status=s.phase==='reveal'?(s.winner!==null?'الفائز: '+s.names[s.winner]:s.earned?'تعادل!':'الجولة اتقفلت'):s.turn===s.i?'دورك دلوقتي':'دور '+s.names[s.turn];
+ return '<h2 class="mode-label">'+modeTitles[s.kind]+'</h2><p>'+marks[0]+' '+safe(s.names[s.players[0]])+' · '+marks[1]+' '+safe(s.names[s.players[1]])+'</p><p class="tag">'+safe(status)+'</p><div class="duel-board" style="--cols:'+cols+'">'+s.board.map((mark,index)=>{
+   const cell=xo?index:index%cols;
+   const enabled=active&&(xo?mark===null:s.board[cell]===null);
+   return '<button type="button" data-duel-cell="'+cell+'" aria-label="'+(xo?'خانة ':'عمود ')+digit(cell+1)+(mark===null?'':' '+marks[mark])+'" '+(enabled?'':'disabled')+' class="'+(s.line.includes(index)?'winning':'')+'">'+(mark===null?'·':marks[mark])+'</button>';
+ }).join('')+'</div>';
+}
 function modePicker(current,label){
  return '<fieldset class="round-pick"><legend>'+label+'</legend><div class="pick-options">'+
    modeCards.map(([id,title,description])=>'<label class="pick"><input type="radio" name="mode" value="'+id+'" '+(id===current?'checked':'')+'><strong>'+title+'</strong><small>'+description+'</small></label>').join('')+'</div></fieldset>';
@@ -1278,6 +1294,7 @@ function draw(){
    else if(s.kind==='word')markup+=wordMarkup(s);
    else if(s.kind==='sketch')markup+=sketchMarkup(s);
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
+   else if(isDuel(s))markup+=duelMarkup(s);
    else if(s.kind!=='puzzle'){
      const title=classicRoundTitles[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
@@ -1544,6 +1561,7 @@ screen.addEventListener('submit',e=>{
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
+ if(b.dataset.duelCell!==undefined&&isDuel(state)){run('duel-move',{round:state.round,step:state.moves,cell:Number(b.dataset.duelCell)});return;}
  if(b.dataset.action==='copy-story'){
    const text=[state.opening,...state.lines.filter(entry=>entry.line).map(entry=>entry.line)].join('\n');
    try{await navigator.clipboard.writeText(text);showError('الحكاية اتنسخت.');}

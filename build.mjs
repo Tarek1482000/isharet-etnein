@@ -16,6 +16,7 @@ const story = await readFile('story.mjs','utf8');
 const prediction = await readFile('prediction.mjs','utf8');
 const party = await readFile('party.mjs','utf8');
 const patterns = await readFile('patterns.mjs','utf8');
+const duel = await readFile('duel.mjs','utf8');
 const sketch = await readFile('sketch.mjs','utf8');
 const social = await readFile('social.mjs','utf8');
 const accounts = await readFile('accounts.mjs','utf8');
@@ -29,7 +30,7 @@ const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,t
 )));
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
 if (!process.argv.includes('--standalone')) {
   await mkdir('dist/.openai',{recursive:true});
   await copyFile('.openai/hosting.json','dist/.openai/hosting.json');

@@ -22,6 +22,34 @@ async function createRoom(mode,rounds=6,settings={}){
  return {join,action,act,host};
 }
 
+test('XO rotates competitors, rejects invalid and stale moves, and detects wins',async()=>{
+ const room=await createRoom('xo',3), guest=await room.join('QA guest'), watcher=await room.join('QA watcher');
+ let s=await room.act('start');
+ assert.deepEqual(s.players,[0,1]);
+ assert.equal((await room.action(watcher.token,'duel-move',{round:0,step:0,cell:0})).moves,0);
+ assert.equal((await room.action(guest.token,'duel-move',{round:0,step:0,cell:0})).moves,0);
+ for(const [step,cell] of [0,3,1,4,2].entries()){
+   const token=step%2?guest.token:room.host.token;
+   s=await room.action(token,'duel-move',{round:0,step,cell});
+   assert.equal(s.moves,step+1);
+   if(step===0)assert.equal((await room.action(guest.token,'duel-move',{round:0,step:0,cell:8})).moves,1);
+ }
+ assert.equal(s.winner,0);assert.equal(s.phase,'reveal');assert.equal(s.line.length,3);
+ s=await room.act('advance',{round:0});assert.deepEqual(s.players,[1,2]);assert.equal(s.moves,0);
+});
+
+test('Connect four uses gravity and determines a horizontal winner',async()=>{
+ const room=await createRoom('connect4',3),guest=await room.join('QA guest');
+ let s=await room.act('start');
+ assert.equal(s.board.length,42);
+ for(const [step,cell] of [0,0,1,1,2,2,3].entries()){
+   s=await room.action(step%2?guest.token:room.host.token,'duel-move',{round:0,step,cell});
+   assert.equal(s.moves,step+1);
+ }
+ assert.equal(s.phase,'reveal');assert.equal(s.winner,0);assert.deepEqual([...s.line].sort((a,b)=>a-b),[35,36,37,38]);
+ assert.equal(s.board[28],1);
+});
+
 test('Room invitation, returning players and twelve-player capacity',async()=>{
  const room=await createRoom('classic');
  await room.join('Unauthorized','000000000000',403);
