@@ -50,7 +50,6 @@ const estimates = [
  ['كام سم في ١٢ متر ونص؟',1250,70,'المتر فيه ١٠٠ سم.'],
 ];
 const capacity = 12;
-const maxStickerData = 36000;
 const stickers = new Set(['spark','laugh','heart','think','clap','rocket','eyes','fire']);
 const duration = 86400000;
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});

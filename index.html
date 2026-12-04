@@ -70,8 +70,8 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 .empty-stickers{grid-column:1/-1;margin:3px 0 7px}
 #photo-shelf{max-height:176px;overflow:auto}
 .photo-bubble{background:transparent!important;padding:3px 0 6px}
-.photo-bubble img{width:clamp(90px,28vw,152px);height:clamp(90px,28vw,152px);object-fit:contain;display:block;margin:3px 0 0}
-.photo-bubble img:not([src]){background:#392953;border-radius:12px}
+.photo-bubble img{width:auto;height:auto;max-width:min(100%,clamp(90px,28vw,152px));max-height:clamp(90px,28vw,152px);object-fit:contain;display:block;margin:3px 0 0}
+.photo-bubble img:not([src]){min-width:90px;min-height:90px;background:#392953;border-radius:12px}
 :root{--surface:#231933;--muted:#d5c9e5;--mint:#a4efd8;--pink:#ffb4cf;--gold:#ffe3ad;--line:#5f496f}
 body{background:radial-gradient(ellipse at 88% 0%,#542c59 0%,transparent 53%),radial-gradient(ellipse at 7% 35%,#213954 0%,transparent 49%),var(--bg)}
 main{padding-top:max(14px,env(safe-area-inset-top))}
@@ -164,7 +164,8 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .attachment span{flex:1 1 130px;overflow-wrap:anywhere}
 .attachment .primary{width:auto}
 .media-bubble{min-width:min(200px,100%);overflow:visible}
-.media-bubble img,.media-bubble video{display:block;max-width:100%;max-height:34dvh;border-radius:10px;margin-top:5px}
+.media-bubble img,.media-bubble video{display:block;width:auto;height:auto;max-width:100%;max-height:34dvh;object-fit:contain;border-radius:10px;margin-top:5px}
+.image-original{display:block;width:fit-content;max-width:100%}
 .media-bubble img:not([src]){min-width:110px;min-height:80px;background:#3b2d50}
 .media-download{display:block;margin-top:7px;color:var(--mint);font-size:.88rem}
 .message-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0}
@@ -393,7 +394,10 @@ async function loadChatFile(id){
 async function showChatImage(image){
  try{
    const asset=await loadChatFile(image.dataset.mediaImage);
-   if(image.isConnected)image.src=asset.url;
+   if(image.isConnected){
+     image.src=asset.url;
+     image.closest('.image-original').href=asset.url;
+   }
  }catch{if(image.isConnected)image.alt='الصورة مش متاحة';}
 }
 const mediaObserver=typeof IntersectionObserver==='function'
@@ -476,15 +480,17 @@ async function prepareSticker(file){
    const canvas=document.createElement('canvas');
    const context=canvas.getContext('2d');
    const max=Math.max(image.naturalWidth,image.naturalHeight);
-   for(const size of [256,192,144,96]){
-     canvas.width=canvas.height=size;
+   const maxEncodedSize=__STICKER_LIMIT__;
+   for(const size of new Set([512,448,384,320,256,192].map(size=>Math.min(size,max)))){
      const scale=size/max;
-     const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
-     context.clearRect(0,0,size,size);
-     context.drawImage(image,(size-width)/2,(size-height)/2,width,height);
-     for(const quality of [.82,.62]){
+     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+     context.imageSmoothingQuality='high';
+     context.drawImage(image,0,0,canvas.width,canvas.height);
+     for(const quality of [.94,.86,.76]){
        const data=canvas.toDataURL('image/webp',quality);
-       if(data.length-data.indexOf(',')-1<=36000)return data;
+       if(data.length-data.indexOf(',')-1<=maxEncodedSize)return data;
+       if(!data.startsWith('data:image/webp;'))break;
      }
    }
    throw Error('الصورة معقدة وحجمها كبير. جرّب قصاصة أصغر.');
@@ -571,8 +577,9 @@ function dismissSheet(){
 window.addEventListener('popstate',()=>{
  if(openDialog){openDialog.close();openDialog=null;}
 });
-for(const dialog of [help,chatbox,document.querySelector('#sound'),document.querySelector('#topics'),document.querySelector('#notifications')]){
- dialog.querySelector('[data-close]').onclick=dismissSheet;
+for(const close of document.querySelectorAll('dialog [data-close]')){
+ const dialog=close.closest('dialog');
+ close.onclick=dismissSheet;
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
 }
 const storageKey=()=> 'eshara:'+invite;
@@ -1177,7 +1184,7 @@ function drawChat(s){
    const head='<div class="message-head"><small>'+label+'</small>'+messageActions(entry,own)+'</div>';
    if(entry.mediaId){
      const file=entry.mime?.startsWith('image/')
-       ?'<img data-media-image="'+safe(entry.mediaId)+'" alt="صورة في الشات">'
+       ?'<a class="image-original" target="_blank" rel="noopener noreferrer" aria-label="افتح الصورة بالجودة الأصلية"><img data-media-image="'+safe(entry.mediaId)+'" alt="صورة في الشات"></a>'
        :'<button type="button" data-video="'+safe(entry.mediaId)+'">افتح الفيديو</button>';
      return '<div class="bubble media-bubble'+(own?' own':'')+'">'+head+file+'</div>';
    }

@@ -3,7 +3,8 @@ import {topicPacks} from './topics.mjs';
 const labels=Object.fromEntries(Object.entries(topicPacks).map(([key,pack])=>[key,pack[0]]));
 const sound = (await readFile('audio.mjs','utf8')).replaceAll('export function ','function ');
 const sketchClient = await readFile('sketch-client.mjs','utf8');
-const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient);
+const stickerLimit = 160_000;
+const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__STICKER_LIMIT__',String(stickerLimit));
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');
@@ -19,7 +20,7 @@ const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,t
   [url,[type,await readFile('pwa/'+file,'base64')]]
 )));
 await mkdir('dist/server',{recursive:true});
-const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\n';
+const payload = 'const HTML = '+JSON.stringify(html)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
 await writeFile('dist/server/index.js',payload+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+sketch+'\n'+game);
 if (!process.argv.includes('--standalone')) {
   await mkdir('dist/.openai',{recursive:true});
