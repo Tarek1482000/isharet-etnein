@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels} from '../arcade.mjs';
+import {newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels,dailyChallenge} from '../arcade.mjs';
+test('Daily arcade challenge is stable, rotates and always produces a valid seed/level',()=>{
+ const choices=Array.from({length:6},(_,i)=>dailyChallenge(20000+i));assert.equal(new Set(choices.map(x=>x.game)).size,6);
+ assert.deepEqual(dailyChallenge(20000),dailyChallenge(20000));
+ for(const challenge of choices){assert.ok(challenge.seed>=0&&challenge.seed<=0xffffffff);assert.ok(challenge.level>=0&&challenge.level<3);}
+});
 test('Driving accelerates, steers, reverses and brakes with bounded simulation steps',()=>{
  const state=newDrive('parking');const start=state.y;
  for(let i=0;i<40;i++)driveStep(state,{up:true},.025);assert.ok(state.y<start);assert.ok(state.v>0);

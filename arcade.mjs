@@ -13,10 +13,14 @@ export function newDrive(mode,level=0){
  return {mode,level,x,y,a,v:0,time:0,hits:0,stop:0,done:false,walls:map.walls,target:map.target,deliveries:mode==='delivery'?deliveries:[],checkpoint:0};
 }
 function collision(x,y,a,walls){
- // Test the car's four corners and center against map edges and parked vehicles.
- const points=[[0,0],[-15,-8],[-15,8],[15,-8],[15,8]];
- return points.some(([u,v])=>{const px=x+u*Math.cos(a)-v*Math.sin(a),py=y+u*Math.sin(a)+v*Math.cos(a);
-   return px<8||px>W-8||py<8||py>H-8||walls.some(([wx,wy,w,h])=>px>wx&&px<wx+w&&py>wy&&py<wy+h);});
+ // Separating-axis test for a rotated rectangle against the garage walls.
+ const c=Math.cos(a),n=Math.sin(a),rx=15*Math.abs(c)+8*Math.abs(n),ry=15*Math.abs(n)+8*Math.abs(c);
+ if(x-rx<8||x+rx>W-8||y-ry<8||y+ry>H-8)return true;
+ return walls.some(([wx,wy,w,h])=>{const dx=wx+w/2-x,dy=wy+h/2-y;
+   return Math.abs(dx)<w/2+rx&&Math.abs(dy)<h/2+ry&&
+     Math.abs(dx*c+dy*n)<15+w/2*Math.abs(c)+h/2*Math.abs(n)&&
+     Math.abs(-dx*n+dy*c)<8+w/2*Math.abs(n)+h/2*Math.abs(c);
+ });
 }
 export function driveStep(s,input,dt){
  if(s.done)return s;
@@ -42,14 +46,26 @@ export function driveStep(s,input,dt){
  return s;
 }
 export function driveScore(s){return Math.max(0,Math.round((s.mode==='parking'?1200:2400)-s.time*10-s.hits*70));}
-export function newRace(){return {lane:1,x:1,time:0,distance:0,bot:0,speed:0,hits:0,done:false,cool:0,obstacles:Array.from({length:22},(_,i)=>({at:125+i*98,lane:(i*7+Math.floor(i/3))%3,hit:false}))};}
+export function newRace(difficulty='normal'){return {lane:1,x:1,time:0,distance:0,bot:0,speed:0,hits:0,done:false,cool:0,flash:0,botLane:2,botX:2,botSpeed:0,botHits:0,botCool:0,difficulty,obstacles:Array.from({length:22},(_,i)=>({at:125+i*98,lane:(i*7+Math.floor(i/3))%3,hit:false,botHit:false}))};}
 export function raceStep(s,input,dt){
  if(s.done)return s;dt=clamp(dt,0,.05);s.time+=dt;s.cool=Math.max(0,s.cool-dt);
  if(!s.cool){if(input.left||input.right){s.lane=clamp(s.lane+(input.right?1:-1),0,2);s.cool=.19;}}
  s.x+=(s.lane-s.x)*Math.min(1,dt*12);
- s.speed=clamp(s.speed+(input.brake?-220:input.up?110:45)*dt,45,205);
- s.distance+=s.speed*dt;s.bot+=145*dt;
- for(const o of s.obstacles)if(!o.hit&&Math.abs(o.at-s.distance)<24&&Math.abs(s.x-o.lane)<.42){o.hit=true;s.hits++;s.speed=48;}
+ const target=input.brake?45:input.up?205:158;
+ s.speed=clamp(s.speed+clamp(target-s.speed,-220*dt,110*dt),45,205);
+ s.distance+=s.speed*dt;s.flash=Math.max(0,s.flash-dt);
+ // The computer has its own car, look-ahead, lane changes and collision state.
+ s.botCool=Math.max(0,s.botCool-dt);
+ if(!s.botCool){const threat=s.obstacles.find(o=>o.lane===s.botLane&&o.at>s.bot-12&&o.at<s.bot+105);
+   if(threat){const lanes=[0,1,2].filter(v=>v!==s.botLane);lanes.sort((a,b)=>{const risk=lane=>Math.min(200,...s.obstacles.filter(o=>o.lane===lane&&o.at>s.bot-12).map(o=>o.at-s.bot));return risk(b)-risk(a);});s.botLane=lanes[0];s.botCool=.24;}}
+ s.botX+=(s.botLane-s.botX)*Math.min(1,dt*10);
+ const botTarget=s.difficulty==='easy'?120:s.difficulty==='hard'?178:153;
+ s.botSpeed=clamp(s.botSpeed+clamp(botTarget-s.botSpeed,-220*dt,90*dt),45,botTarget);
+ s.bot+=s.botSpeed*dt;
+ for(const o of s.obstacles){
+   if(!o.hit&&Math.abs(o.at-s.distance)<24&&Math.abs(s.x-o.lane)<.42){o.hit=true;s.hits++;s.speed=48;s.flash=.5;}
+   if(!o.botHit&&Math.abs(o.at-s.bot)<24&&Math.abs(s.botX-o.lane)<.42){o.botHit=true;s.botHits++;s.botSpeed=48;}
+ }
  if(s.distance>=2400||s.bot>=2400){s.done=true;s.won=s.distance>=2400&&s.distance>=s.bot;}return s;
 }
 export function boardSize(kind){return kind==='xo'?[3,3,3]:[6,7,4];}
@@ -74,4 +90,80 @@ export function botMove(kind,board,hard=true){
  }
  const center=kind==='xo'?4:3,depth=kind==='xo'?moves.length:4;
  return moves.map(move=>{const next=boardPlay(kind,board,move,1);return {move,score:next.winner===1?1000:next.done?0:-search(next.board,0,depth-1)-Math.abs(move-center)*.01};}).sort((a,b)=>b.score-a.score)[0].move;
+}
+
+// Seeded, local-friendly arcade modes. State is deliberately plain data, so
+// games can be replayed and tested independently of a browser or a DOM.
+const initialSeed=seed=>Number.isInteger(seed)?seed>>>0:(Math.random()*0x100000000)>>>0;
+function random(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/0x100000000;}
+export const SNAKE_COLS=22,SNAKE_ROWS=15;
+const sameCell=(a,b)=>a.x===b.x&&a.y===b.y;
+function snakeFood(s){const occupied=new Set(s.body.map(p=>p.y*SNAKE_COLS+p.x));const open=[];
+ for(let y=0;y<SNAKE_ROWS;y++)for(let x=0;x<SNAKE_COLS;x++)if(!occupied.has(y*SNAKE_COLS+x))open.push({x,y});
+ return open.length?open[Math.floor(random(s)*open.length)]:null;
+}
+export function newSnake(seed){const rng=initialSeed(seed);const s={seed:rng,rng,body:[{x:6,y:7},{x:5,y:7},{x:4,y:7}],dir:{x:1,y:0},nextDir:{x:1,y:0},food:null,score:0,time:0,acc:0,interval:.17,done:false,won:false};s.food=snakeFood(s);return s;}
+export function snakeStep(s,input={},dt=0){
+ if(s.done)return s;dt=clamp(dt,0,.25);s.time+=dt;s.acc+=dt;
+ const directions=[[input.up,0,-1],[input.down,0,1],[input.left,-1,0],[input.right,1,0]];
+ for(const [active,x,y] of directions)if(active&&x*s.dir.x+y*s.dir.y===0){s.nextDir={x,y};break;}
+ while(s.acc>=s.interval&&!s.done){s.acc-=s.interval;s.dir=s.nextDir;const head={x:s.body[0].x+s.dir.x,y:s.body[0].y+s.dir.y};const eat=s.food&&sameCell(head,s.food);
+   if(head.x<0||head.x>=SNAKE_COLS||head.y<0||head.y>=SNAKE_ROWS||s.body.slice(0,eat?undefined:-1).some(p=>sameCell(p,head))){s.done=true;break;}
+   s.body.unshift(head);if(eat){s.score+=100;s.interval=Math.max(.075,.17-(s.body.length-3)*.006);s.food=snakeFood(s);if(!s.food){s.won=true;s.done=true;}}
+   else s.body.pop();
+ }return s;
+}
+
+export const BREAKOUT_PADDLE_Y=379,BREAKOUT_PADDLE_W=112,BREAKOUT_BALL_R=7;
+export function newBreakout(){const paddleX=W/2;
+ return {paddleX,ball:{x:paddleX,y:BREAKOUT_PADDLE_Y-BREAKOUT_BALL_R-2,vx:0,vy:0},lives:3,score:0,bricks:Array.from({length:45},(_,i)=>({x:39+i%9*59,y:40+Math.floor(i/9)*27,w:52,h:20,alive:true,row:Math.floor(i/9)})),waiting:true,ready:true,time:0,done:false,won:false};
+}
+function resetBall(s){s.waiting=true;s.ready=false;s.ball={x:s.paddleX,y:BREAKOUT_PADDLE_Y-BREAKOUT_BALL_R-2,vx:0,vy:0};}
+export function breakoutStep(s,input={},dt=0){
+ if(s.done)return s;dt=clamp(dt,0,.05);s.time+=dt;
+ const axis=Number(Boolean(input.right))-Number(Boolean(input.left)),half=BREAKOUT_PADDLE_W/2;
+ s.paddleX=clamp(Number.isFinite(input.pointer)?input.pointer:s.paddleX+axis*420*dt,12+half,W-12-half);
+ const launch=Boolean(input.up||input.brake);if(!launch)s.ready=true;
+ const b=s.ball,r=BREAKOUT_BALL_R;
+ if(s.waiting){b.x=s.paddleX;b.y=BREAKOUT_PADDLE_Y-r-2;if(launch&&s.ready){s.waiting=false;b.vx=145;b.vy=-238;}else return s;}
+ const steps=Math.max(1,Math.ceil(dt/.008));
+ for(let i=0;i<steps&&!s.waiting&&!s.done;i++){
+   const oldX=b.x,oldY=b.y;b.x+=b.vx*dt/steps;b.y+=b.vy*dt/steps;
+   if(b.x<r+9){b.x=r+9;b.vx=Math.abs(b.vx);}else if(b.x>W-r-9){b.x=W-r-9;b.vx=-Math.abs(b.vx);}
+   if(b.y<r+9){b.y=r+9;b.vy=Math.abs(b.vy);}
+   if(b.vy>0&&oldY+r<=BREAKOUT_PADDLE_Y&&b.y+r>=BREAKOUT_PADDLE_Y&&Math.abs(b.x-s.paddleX)<=half+r){
+     b.y=BREAKOUT_PADDLE_Y-r-.2;const speed=Math.min(465,Math.hypot(b.vx,b.vy)*1.035),angle=clamp((b.x-s.paddleX)/half,-1,1)*1.08;
+     b.vx=Math.sin(angle)*speed;b.vy=-Math.abs(Math.cos(angle)*speed);
+     if(Math.abs(b.vx)<30)b.vx=axis<0?-30:30;
+   }
+   for(const brick of s.bricks){if(!brick.alive)continue;const nx=clamp(b.x,brick.x,brick.x+brick.w),ny=clamp(b.y,brick.y,brick.y+brick.h);
+     if(Math.hypot(b.x-nx,b.y-ny)>r)continue;
+     brick.alive=false;s.score+=50;
+     if(oldY+r<=brick.y){b.y=brick.y-r-.1;b.vy=-Math.abs(b.vy);}else if(oldY-r>=brick.y+brick.h){b.y=brick.y+brick.h+r+.1;b.vy=Math.abs(b.vy);}else if(oldX+r<=brick.x){b.x=brick.x-r-.1;b.vx=-Math.abs(b.vx);}else if(oldX-r>=brick.x+brick.w){b.x=brick.x+brick.w+r+.1;b.vx=Math.abs(b.vx);}else b.vy=-b.vy;
+     if(!s.bricks.some(v=>v.alive)){s.won=true;s.done=true;s.score+=s.lives*150;}break;
+   }
+   if(b.y>H+r){s.lives--;if(s.lives===0)s.done=true;else resetBall(s);}
+ }return s;
+}
+
+export const REACTION_ROUNDS=5;
+// Same UTC-day challenge for everybody, computed locally without a server or login.
+export function dailyChallenge(day=Math.floor(Date.now()/86400000)){
+ const choices=['snake','reaction','race','parking','delivery','breakout'];
+ const index=((day%choices.length)+choices.length)%choices.length;
+ return {game:choices[index],level:((Math.floor(day/choices.length)%3)+3)%3,difficulty:'normal',seed:Math.imul(day,2654435761)>>>0};
+}
+function reactionDelay(s){return .9+random(s)*2.2;}
+export function newReaction(seed){const rng=initialSeed(seed),s={seed:rng,rng,phase:'wait',elapsed:0,delay:0,round:1,results:[],falseStarts:0,misses:0,score:0,time:0,done:false,last:null};s.delay=reactionDelay(s);return s;}
+function reactionResult(s,ms,reason){s.results.push(ms);s.last={ms,reason};s.score+=reason==='hit'?Math.max(0,Math.round(1000-ms)):0;s.phase='result';s.elapsed=0;}
+export function reactionPress(s){if(s.done)return s;
+ if(s.phase==='wait'){s.falseStarts++;reactionResult(s,2500,'early');}
+ else if(s.phase==='go'){reactionResult(s,Math.max(1,Math.round(s.elapsed*1000)),'hit');}
+ return s;
+}
+export function reactionStep(s,dt=0){if(s.done)return s;dt=clamp(dt,0,.25);s.time+=dt;s.elapsed+=dt;
+ if(s.phase==='wait'&&s.elapsed>=s.delay){s.elapsed-=s.delay;s.phase='go';}
+ if(s.phase==='go'&&s.elapsed>=2.5){s.misses++;reactionResult(s,2500,'miss');}
+ if(s.phase==='result'&&s.elapsed>=.85){if(s.results.length>=REACTION_ROUNDS){s.done=true;s.phase='finished';}else{s.round++;s.phase='wait';s.elapsed=0;s.delay=reactionDelay(s);}}
+ return s;
 }

@@ -9,7 +9,7 @@
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "test:smoke": "node --test tests/smoke.mjs",
-    "test:local": "npm run build && node --test tests/duel.mjs tests/arcade.mjs && node --import ./tests/local-worker.mjs --test tests/smoke.mjs"
+    "test:local": "npm run build && node --test tests/duel.mjs tests/arcade.mjs tests/advanced-qa.mjs tests/offline-qa.mjs tests/ui-qa.mjs && node --import ./tests/local-worker.mjs --test tests/smoke.mjs tests/multiplayer-extra-qa.mjs"
   },
   "devDependencies": {
     "wrangler": "4.170.0"

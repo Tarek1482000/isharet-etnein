@@ -7,7 +7,7 @@ const wordScenes=[
  'هتبدّلوا شغلكم ليوم واحد','طالعين رحلة والشنطة ضاعت','البيت كله صحي على صوت غريب','مفيش غير تذكرة واحدة'
 ];
 const wordAngles=['أول حاجة تدور عليها إيه؟','إيه الحاجة اللي ممكن تنقذ الموقف؟','أول حاجة تتوقع تحصل إيه؟','تحتاج إيه فورًا؟'];
-const roomModes=['classic','surprise','story','word','predict','sketch',...patternModes,...duelModes];
+const roomModes=['classic','surprise','story','word','predict','bluff','sketch',...patternModes,...duelModes];
 function wordDeck(rounds,seen=[]){
  const all=wordScenes.flatMap((_,scene)=>wordAngles.map((_,angle)=>scene*wordAngles.length+angle));
  const selected=shuffled(all.filter(id=>!seen.includes(id))).concat(shuffled(all.filter(id=>seen.includes(id)))).slice(0,rounds);
@@ -41,7 +41,7 @@ function wordView(r,i,result,id){
 const defaultActivities=['sketch','word','code','memory','story','wild'];
 const classicActivities=['puzzle','match','quiz','estimate','vote','order'];
 function mixActivities(value){
- const choices=Array.isArray(value)?[...new Set(value.filter(kind=>kind==='predict'||duelModes.includes(kind)||defaultActivities.includes(kind)||classicActivities.includes(kind)))]:[];
+ const choices=Array.isArray(value)?[...new Set(value.filter(kind=>kind==='predict'||kind==='bluff'||duelModes.includes(kind)||defaultActivities.includes(kind)||classicActivities.includes(kind)))]:[];
  return choices.length?choices:defaultActivities;
 }
 function surpriseDeck(rounds,r){
@@ -81,6 +81,7 @@ function matchDeck(mode,rounds,r,web){
  if(mode==='sketch')return sketchDeck(rounds,r.sketchSeen);
  if(mode==='code'||mode==='memory')return patternDeck(mode,rounds,r[mode+'Seen']??(r.mode===mode?r.patternSeen:undefined));
  if(mode==='predict')return predictionDeck(rounds,r.predictionSeen);
+ if(mode==='bluff')return bluffDeck(rounds,r.bluffSeen);
  if(mode==='story')return storyDeck(rounds,r.storySeen);
  if(mode==='word')return wordDeck(rounds,r.wordSeen);
  if(mode==='classic')return sequence(r.recent??[],rounds,r.topics,web);
