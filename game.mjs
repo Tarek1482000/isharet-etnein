@@ -408,6 +408,7 @@ function resetRound(r,now){
  r.guesses=[];
  r.art=null;
  r.sketchWinner=null;
+ r.sketchRetries=null;
  r.storyLines=[];
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow(r):null;
@@ -669,13 +670,19 @@ export default {
      if(b.action==='delete-message'){
        if(!deleted)return json({error:'تقدر تحذف رسالة بعتها بنفسك ولسه موجودة.'},404);
        r.chat=r.chat.filter(entry=>entry.id!==deleted.id);
-     }else if(!update(r,i,action,now,web))return json({state:view(r,i)});
+     }else if(!update(r,i,action,now,web)){
+       if(['sketch-correct','sketch-retry'].includes(b.action)||(b.action==='sketch-pick'&&b.previous!==undefined)){
+         return json({error:'التخمين أو الجولة اتغيّروا. استنى التحديث وجرّب تاني.'},409);
+       }
+       return json({state:view(r,i)});
+     }
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
        const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':phaseNotice(previousPhase,r.phase);
        if(b.action==='pattern-submit'&&r.phase==='play'&&cardAt(r,r.round)[0]==='code'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
        if((b.action==='story-add'||b.action==='story-pass')&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك تكمّل الحكاية.',i,[storyTurn(r)]));
+       if(b.action==='sketch-retry'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'الرسّام طلب منك تخمّن تاني.',i,[b.winner]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
      }

@@ -1,6 +1,8 @@
 const sketchColors=['#201836','#d23669','#236da7','#1c7b56','#d0770e'];
 let sketchDraft={key:null,strokes:[],ink:0};
 let sketchBoard=null;
+let editingSketchGuess=null;
+const guessRoundKey=s=>invite+':'+s.match+':'+s.round;
 function sketchMarkup(s){
  const artist=s.artist===s.i;
  const reveal=s.phase==='reveal';
@@ -9,7 +11,7 @@ function sketchMarkup(s){
  const title='<h2 class="mode-label">ارسم وخمّن</h2>';
  if(reveal){
    const result=s.winner===null?'محدش وصل للعبارة.':safe(s.names[s.winner])+' عرفها وكسبتوا نقطتين.';
-   return title+'<p class="clue">'+result+' العبارة كانت <strong>'+safe(s.sketchPrompt)+'</strong>.</p>'+board+
+   return title+'<p>'+result+'</p><div class="clue"><small>المطلوب من الرسّام</small><strong class="sketch-answer">'+safe(s.sketchPrompt)+'</strong></div>'+board+
      (s.attempts.some(Boolean)?'<ul class="answers">'+s.attempts.map((guess,i)=>guess?'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(guess)+'</span></li>':'').join('')+'</ul>':'');
  }
  if(active)return title+'<p class="clue"><strong>'+safe(s.sketchPrompt)+'</strong><small class="sketch-help">ارسم بإصبعك. خليك في الرسم من غير حروف أو أرقام.</small></p>'+board+
@@ -18,13 +20,15 @@ function sketchMarkup(s){
    '<button type="button" class="spaced" data-action="sketch-pass">عدّي الجولة</button>';
  if(!s.art)return title;
  if(artist){
-   const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><button type="button" data-sketch-winner="'+i+'">صح ✓</button></li>':'').join('');
+   const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><div class="sketch-judge"><button type="button" data-sketch-winner="'+i+'">صح ✓</button><button type="button" data-sketch-retry="'+i+'">خليه يحاول تاني</button></div></li>':'').join('');
    return title+board+
      (guesses?'<ul class="answers sketch-attempts">'+guesses+'</ul>':'')+
      '<button type="button" data-action="sketch-pass">اكشف العبارة من غير نقاط</button>';
  }
- return title+board+(s.selected!==null?'<p class="clue">تخمينك اتبعت <strong>'+safe(s.selected)+'</strong></p>':
-   '<form id="sketch-guess"><label for="sketch-text">الرسمة دي بتقول إيه؟</label><input id="sketch-text" name="guess" maxlength="90" placeholder="اكتب تخمينك" autocomplete="off" required><button class="primary">ابعت التخمين</button></form>');
+ if(editingSketchGuess&&(editingSketchGuess.key!==guessRoundKey(s)||editingSketchGuess.previous!==s.selected))editingSketchGuess=null;
+ const editing=editingSketchGuess!==null;
+ if(s.selected!==null&&!editing)return title+board+'<p class="clue">تخمينك <strong>'+safe(s.selected)+'</strong></p><button type="button" data-action="sketch-edit-guess">صحّح تخمينك</button>';
+ return title+board+'<form id="sketch-guess"><label for="sketch-text">'+(editing?'عدّل تخمينك':'الرسمة دي بتقول إيه؟')+'</label><input id="sketch-text" name="guess" maxlength="90" placeholder="اكتب تخمينك" autocomplete="off" value="'+safe(editing?editingSketchGuess.previous:'')+'" required><button class="primary">'+(editing?'ابعت التصحيح':s.retryRequested?'ابعت تخمين جديد':'ابعت التخمين')+'</button>'+(editing?'<button type="button" data-action="sketch-cancel-edit">إلغاء التصحيح</button>':'')+'</form>';
 }
 function paintSketch(canvas,strokes){
  const ctx=canvas.getContext('2d');
@@ -92,8 +96,15 @@ function handleSketchClick(button){
    refreshSketchTools();
    return true;
  }
- if(button.dataset.sketchWinner!==undefined){
-   run('sketch-pick',{round:state.round,winner:Number(button.dataset.sketchWinner)});
+ if(button.dataset.sketchWinner!==undefined||button.dataset.sketchRetry!==undefined){
+   const winner=Number(button.dataset.sketchWinner??button.dataset.sketchRetry);
+   run(button.dataset.sketchRetry===undefined?'sketch-pick':'sketch-retry',{round:state.round,winner,previous:state.attempts[winner]});
+   return true;
+ }
+ if(button.dataset.action==='sketch-edit-guess'||button.dataset.action==='sketch-cancel-edit'){
+   editingSketchGuess=button.dataset.action==='sketch-edit-guess'?{key:guessRoundKey(state),previous:state.selected}:null;
+   draw();
+   screen.querySelector(editingSketchGuess?'#sketch-text':'[data-action="sketch-edit-guess"]')?.focus();
    return true;
  }
  if(button.dataset.action==='sketch-undo'){

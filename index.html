@@ -222,6 +222,10 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .friends-items li div{display:flex;gap:6px;flex-wrap:wrap}
 .friends-items li button{min-height:44px;padding:6px 9px}
 @media(max-width:390px){.header-actions{gap:4px}#account-button,#friends-button{padding-inline:7px}header strong{white-space:nowrap}}
+.sketch-answer{display:block;margin-top:4px}
+.sketch-attempts li{flex-wrap:wrap;gap:8px}
+.sketch-judge{display:flex;flex-wrap:wrap;gap:6px}
+.sketch-judge button{min-height:44px}
 </style>
 </head>
 <body><main>
@@ -1437,7 +1441,14 @@ screen.addEventListener('submit',e=>{
    run('word-send',{round:state.round,word});
    return;
  }
- if(e.target.id==='sketch-guess'){run('sketch-guess',{round:state.round,guess:fields.get('guess')});return;}
+ if(e.target.id==='sketch-guess'){
+   const editing=editingSketchGuess?.key===guessRoundKey(state)&&state.selected!==null;
+   const guess=fields.get('guess');
+   run(editing?'sketch-correct':'sketch-guess',{round:state.round,guess,previous:editing?editingSketchGuess.previous:undefined}).then(ok=>{
+     if(ok&&editing){editingSketchGuess=null;draw();}
+   });
+   return;
+ }
  if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
  if(e.target.id==='estimate'){
    const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));

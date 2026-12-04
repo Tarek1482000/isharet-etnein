@@ -245,3 +245,31 @@ test('Accepted friends can join from an account invite without a room code',{ski
  await invitee({action:'friend-remove',username:host.username});
  assert.deepEqual((await owner({action:'social-list'})).contacts,[]);
 });
+
+test('Sketch guesses can be corrected, retried and reviewed with the original prompt',async()=>{
+ const room=await createRoom('sketch',3);
+ const guest=await room.join('QA guesser');
+ const secret=await room.act('start');
+ assert.ok(secret.sketchPrompt);
+ assert.equal((await room.action(guest.token,'state')).sketchPrompt,undefined);
+ await room.act('sketch-publish',{round:0,art:'000001010'});
+ await room.action(guest.token,'sketch-guess',{round:0,guess:'تمساح'});
+ const corrected=await room.action(guest.token,'sketch-correct',{round:0,previous:'تمساح',guess:'بطريق'});
+ assert.equal(corrected.selected,'بطريق');
+ await room.act('sketch-pick',{round:0,winner:1,previous:'تمساح'}).then(
+   ()=>assert.fail('The old guess should not be accepted'),
+   error=>assert.match(error.message,/409/)
+ );
+ assert.equal((await room.act('state')).attempts[1],'بطريق');
+ await room.act('sketch-retry',{round:0,winner:1,previous:'بطريق'});
+ const again=await room.action(guest.token,'state');
+ assert.equal(again.selected,null);
+ assert.equal(again.retryRequested,true);
+ assert.equal(again.sketchPrompt,undefined);
+ await room.action(guest.token,'sketch-guess',{round:0,guess:'بطريق بيرقص'});
+ await room.act('sketch-pick',{round:0,winner:1,previous:'بطريق بيرقص'});
+ const reveal=await room.action(guest.token,'state');
+ assert.equal(reveal.phase,'reveal');
+ assert.equal(reveal.sketchPrompt,secret.sketchPrompt);
+ assert.equal(reveal.attempts[1],'بطريق بيرقص');
+});

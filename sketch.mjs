@@ -22,7 +22,7 @@ function sketchView(r,i,result){
  const reveal=r.phase==='reveal';
  const [,id]=cardAt(r,r.round);
  return {...result,kind:'sketch',artist,art:r.art??null,
-   selected:r.answers[i],count:r.answers.filter(answer=>answer!==null).length,
+   selected:r.answers[i],retryRequested:Boolean(r.sketchRetries?.[i]&&r.answers[i]===null),count:r.answers.filter(answer=>answer!==null).length,
    ...(reveal||i===artist?{sketchPrompt:sketchSubjects[Math.floor(id/sketchActions.length)]+' '+sketchActions[id%sketchActions.length]}:{}),
    ...(reveal||i===artist?{attempts:r.answers}:{}),
    ...(reveal?{winner:r.sketchWinner??null,earned:r.earned}:{})};
@@ -43,14 +43,25 @@ function updateSketch(r,i,b,now){
    r.reminded=false;
    return true;
  }
- if(b.action==='sketch-guess'&&i!==artist&&r.art&&r.answers[i]===null&&typeof b.guess==='string'){
+ if((b.action==='sketch-guess'||b.action==='sketch-correct')&&i!==artist&&r.art&&typeof b.guess==='string'){
+   const previous=r.answers[i];
+   if(b.action==='sketch-guess'?previous!==null:typeof previous!=='string'||previous!==b.previous)return false;
    const guess=b.guess.trim();
    if(!guess||guess.length>90)return false;
    r.answers[i]=guess;
-   if(sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow(r);r.reminded=false;}
+   if(previous===null&&sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow(r);r.reminded=false;}
    return true;
  }
- if(b.action==='sketch-pick'&&i===artist&&r.art&&Number.isInteger(b.winner)&&typeof r.answers[b.winner]==='string'){
+ if((b.action==='sketch-pick'||b.action==='sketch-retry')&&i===artist&&r.art&&Number.isInteger(b.winner)&&typeof r.answers[b.winner]==='string'){
+   if((b.action==='sketch-retry'||b.previous!==undefined)&&b.previous!==r.answers[b.winner])return false;
+   if(b.action==='sketch-retry'){
+     r.answers[b.winner]=null;
+     r.sketchRetries??=r.names.map(()=>false);
+     r.sketchRetries[b.winner]=true;
+     r.dueAt=now+answerWindow(r);
+     r.reminded=false;
+     return true;
+   }
    r.sketchWinner=b.winner;
    finishRound(r,2);
    return true;
