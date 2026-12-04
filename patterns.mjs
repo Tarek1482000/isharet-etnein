@@ -35,7 +35,7 @@ function updatePattern(r,i,b,now,kind,answer){
    const misplaced=digits.filter((digit,index)=>answer[index]!==digit&&answer.includes(digit)).length;
    r.guesses.push({pattern:b.pattern,exact,misplaced,i});
    if(exact===4||r.guesses.length===6)finishRound(r,exact===4?2:0);
-   else {r.dueAt=now+answerWindow;r.reminded=false;}
+   else {r.dueAt=now+answerWindow(r);r.reminded=false;}
    return true;
  }
  if(now<r.peekUntil||r.answers[i]!==null)return false;

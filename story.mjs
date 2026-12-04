@@ -59,7 +59,7 @@ function updateStory(r,i,b,now,id){
    const count=r.storyLines.filter(entry=>entry.line).length;
    finishRound(r,count===storyLength(r)?2:count>0?1:0);
  }else{
-   r.dueAt=now+answerWindow;
+   r.dueAt=now+answerWindow(r);
    r.reminded=false;
  }
  return true;

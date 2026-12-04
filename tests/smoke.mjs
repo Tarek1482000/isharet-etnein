@@ -153,3 +153,19 @@ test('Custom activities and round length follow the host through a rematch',asyn
  const quick=await createRoom('classic',3);
  assert.equal(quick.host.state.total,3);
 });
+
+test('Reply window applies to the round and resets for the next storyteller',async()=>{
+ const room=await createRoom('story',3,{replyMinutes:5});
+ await room.join('QA timer guest');
+ const first=await room.act('start');
+ assert.equal(first.replyMinutes,5);
+ assert.ok(first.dueAt-first.serverTime>295000&&first.dueAt-first.serverTime<=300000);
+ const next=await room.act('story-add',{round:0,step:0,line:'وفجأة شوفنا '+first.keyword+' عند الباب.'});
+ assert.equal(next.turn,1);
+ assert.ok(next.dueAt-next.serverTime>295000&&next.dueAt-next.serverTime<=300000);
+ const standard=await createRoom('word');
+ await standard.join('QA default timer guest');
+ const normal=await standard.act('start');
+ assert.equal(normal.replyMinutes,2);
+ assert.ok(normal.dueAt-normal.serverTime>115000&&normal.dueAt-normal.serverTime<=120000);
+});

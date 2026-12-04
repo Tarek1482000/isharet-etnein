@@ -39,7 +39,7 @@ function updateSketch(r,i,b,now){
    const strokes=b.art.split('.');
    if(strokes.length>140||!strokes.every(stroke=>/^[0-4](?:[a-f0-9]{4})+$/.test(stroke)))return false;
    r.art=b.art;
-   r.dueAt=now+answerWindow;
+   r.dueAt=now+answerWindow(r);
    r.reminded=false;
    return true;
  }
@@ -47,7 +47,7 @@ function updateSketch(r,i,b,now){
    const guess=b.guess.trim();
    if(!guess||guess.length>90)return false;
    r.answers[i]=guess;
-   if(sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow;r.reminded=false;}
+   if(sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow(r);r.reminded=false;}
    return true;
  }
  if(b.action==='sketch-pick'&&i===artist&&r.art&&Number.isInteger(b.winner)&&typeof r.answers[b.winner]==='string'){

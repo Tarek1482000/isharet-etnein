@@ -1092,10 +1092,12 @@ const activitiesMenu=[
  ['wild','تحدّي كلاسيكي عشوائي'],['puzzle','حل التلميح'],['match','نفس الموجة'],
  ['quiz','سؤال سريع'],['estimate','أقرب رقم'],['vote','مين فينا؟'],['order','رتّبها']
 ];
-function gameSettings(rounds=6,activities=suggestedActivities){
+function gameSettings(rounds=6,activities=suggestedActivities,minutes=2){
  return '<details class="alt-start"><summary>خصّص الماتش</summary><fieldset class="round-pick"><legend>عدد الجولات</legend><div class="pick-options duration-picks">'+
    [[3,'سريع'],[6,'عادي'],[12,'طويل']].map(([count,label])=>'<label class="pick"><input type="radio" name="rounds" value="'+count+'" '+(rounds===count?'checked':'')+'><strong>'+label+'</strong><small>'+digit(count)+' جولات</small></label>').join('')+
-   '</div></fieldset><fieldset class="round-pick activity-settings"><legend>تحديات السهرة</legend><div class="pick-options activity-options">'+
+   '</div></fieldset><label for="reply-minutes">مهلة الرد قبل التنبيه</label>'+
+   '<select id="reply-minutes" name="replyMinutes">'+[[1,'دقيقة'],[2,'دقيقتين'],[3,'٣ دقايق'],[5,'٥ دقايق']].map(([value,label])=>'<option value="'+value+'" '+(value===minutes?'selected':'')+'>'+label+'</option>').join('')+'</select>'+
+   '<fieldset class="round-pick activity-settings"><legend>تحديات السهرة</legend><div class="pick-options activity-options">'+
    activitiesMenu.map(([id,title])=>'<label><input type="checkbox" name="activity" value="'+id+'" '+(activities.includes(id)?'checked':'')+'>'+title+'</label>').join('')+
    '</div><p>اختار تحدّي واحد أو أكتر.</p></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>';
 }
@@ -1103,7 +1105,7 @@ function readGameSettings(fields){
  const mode=fields.get('mode');
  const activities=fields.getAll('activity');
  if(mode==='surprise'&&!activities.length){showError('اختار تحدّي واحد على الأقل للسهرة.');return null;}
- return {mode,rounds:Number(fields.get('rounds')),activities,topics:selectedTopics};
+ return {mode,rounds:Number(fields.get('rounds')),replyMinutes:Number(fields.get('replyMinutes')),activities,topics:selectedTopics};
 }
 function storyMarkup(s){
  const title='<h2 class="mode-label">حكاية بتتشقلب</h2>';
@@ -1152,7 +1154,7 @@ function draw(){
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
    markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+
-     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
+     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';

@@ -325,7 +325,7 @@ function tally(r,kind,id){
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
- const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
+ const result = {replyMinutes:replyMinutes(r.replyMinutes),names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  if(i===0){
    result.activities=r.activities??defaultActivities;
    result.rounds=r.rounds??r.order.length;
@@ -364,7 +364,9 @@ const view = (r,i) => {
    ...(phase==='reveal'?{answer,success:guesses.includes(answer),earned:r.earned??(guesses.includes(answer)?3-guesses.length:0)}:{})};
 };
 
-const answerWindow=60000;
+const replyDurations=[1,2,3,5];
+function replyMinutes(value,fallback=2){return replyDurations.includes(value)?value:fallback;}
+function answerWindow(r){return replyMinutes(r.replyMinutes)*60000;}
 function waitingPlayers(r){
  const [kind]=cardAt(r,r.round);
  if(kind==='puzzle')return [solver(r)];
@@ -407,8 +409,8 @@ function resetRound(r,now){
  r.sketchWinner=null;
  r.storyLines=[];
  r.earned=0;
- r.dueAt=r.phase==='play'?now+answerWindow:null;
- if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow;}
+ r.dueAt=r.phase==='play'?now+answerWindow(r):null;
+ if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow(r);}
  r.reminded=false;
 }
 async function roomImage(db,roomId,r,i,imageId){
@@ -477,7 +479,8 @@ function update(r,i,b,now,web) {
        r.topics=chosenTopics(b.topics,web);
        r.webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
      }
-     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
+     const minutes=replyMinutes(i===0?b.replyMinutes:undefined,replyMinutes(r.replyMinutes));
+     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,replyMinutes:minutes,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
      resetRound(r,now);
    }
    return true;
@@ -579,7 +582,7 @@ export default {
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
      const activities=mixActivities(b.activities);
      const deck=matchDeck(mode,rounds,{topics,activities,recent:sanitizeRecent(b.recent)},web);
-     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
+     const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
