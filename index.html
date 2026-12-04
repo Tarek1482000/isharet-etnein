@@ -204,6 +204,8 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .story-lines li{padding:5px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .story-lines small{color:var(--gold)}
 .story-lines p{margin:3px 0 6px}
+.story-twist{margin:8px 0 0}
+#story-copy{width:100%;min-height:100px;margin-top:8px;font:inherit;padding:8px;border-radius:10px}
 </style>
 </head>
 <body><main>
@@ -1079,10 +1081,14 @@ function modePicker(current,label){
 }
 function storyMarkup(s){
  const title='<h2 class="mode-label">حكاية بتتشقلب</h2>';
- if(s.phase==='reveal')return title+'<p class="clue">'+safe(s.opening)+'</p><ol class="story-lines">'+s.lines.filter(entry=>entry.line).map(entry=>'<li><small>'+safe(s.names[entry.i])+'</small><p>'+safe(entry.line)+'</p></li>').join('')+'</ol>';
+ if(s.phase==='reveal'){
+   const lines=s.lines.filter(entry=>entry.line);
+   return title+'<p class="tag">كسبتوا '+digit(s.earned)+' من ٢ نقطة</p><p class="clue">'+safe(s.opening)+'</p>'+
+     (lines.length?'<ol class="story-lines">'+lines.map(entry=>'<li><small>'+safe(s.names[entry.i])+'</small><p>'+safe(entry.line)+'</p></li>').join('')+'</ol><button type="button" data-action="copy-story">انسخ الحكاية</button><textarea id="story-copy" aria-label="نص الحكاية" readonly hidden></textarea>':'<p>الجولة خلصت قبل ما حد يكمّل الحكاية.</p>');
+ }
  const step='<span class="tag">جملة '+digit(s.step+1)+' من '+digit(s.steps)+'</span>';
  if(s.turn!==s.i)return title+step+'<p class="turn-banner">'+safe(s.names[s.turn])+' بيكمّل الحكاية…</p><p>جمل القصة كلها هتظهر في آخر الجولة.</p>';
- return title+step+'<p class="clue">'+safe(s.previous)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
+ return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
 }
 function wordMarkup(s){
  let markup='<h2 class="mode-label">كلمة واحدة</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
@@ -1357,7 +1363,9 @@ screen.addEventListener('submit',e=>{
  if(e.target.id==='story-form'){
    const line=String(fields.get('line')).trim();
    const normalize=value=>value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي');
-   if(!normalize(line).match(/\p{L}+/gu)?.includes(normalize(state.keyword))){showError('استخدم كلمة «'+state.keyword+'» في الجملة زي ما هي.');return;}
+   const words=normalize(line).match(/\p{L}+/gu)??[];
+   const keyword=normalize(state.keyword);
+   if(words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)){showError('كمّل بجملة فيها كلمة «'+state.keyword+'».');return;}
    run('story-add',{round:state.round,step:state.step,line});
    return;
  }
@@ -1381,6 +1389,12 @@ screen.addEventListener('submit',e=>{
 screen.addEventListener('click',async e=>{
  const b=e.target.closest('button');
  if(!b)return;
+ if(b.dataset.action==='copy-story'){
+   const text=[state.opening,...state.lines.filter(entry=>entry.line).map(entry=>entry.line)].join('\n');
+   try{await navigator.clipboard.writeText(text);showError('الحكاية اتنسخت.');}
+   catch{const field=screen.querySelector('#story-copy');if(field){field.value=text;field.hidden=false;field.select();}}
+   return;
+ }
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;

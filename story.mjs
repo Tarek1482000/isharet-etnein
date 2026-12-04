@@ -27,20 +27,33 @@ function storyLength(r){
 function storyWord(id,step){
  return plotWords[(id%plotWords.length+step*5)%plotWords.length];
 }
+const storyTwists=[
+ 'حوّل الموقف لمقلب.','خلّي حاجة عادية تتكلم.','اكتب اللي حصل من وجهة نظر شخصية تانية.',
+ 'خلّي اللي باين إنه مشكلة يطلع هو الحل.','ادخل شخصية محدش كان متوقعها.',
+ 'خلّي القصة تتحوّل من موقف جاد لحاجة مضحكة.'
+];
+const storyEndings=['اختمها بكشف سر.','اقفل الحكاية بمفاجأة مضحكة.','اختمها بحاجة ترجعنا لأول الحكاية.'];
+function storyTwist(id,step,steps){
+ if(step===steps-1)return storyEndings[id%storyEndings.length];
+ return storyTwists[(id+Math.floor(id/plotWords.length)+step)%storyTwists.length];
+}
 function storyView(r,i,result,id){
  const reveal=r.phase==='reveal';
  const turn=storyTurn(r);
  const opening=storyOpenings[Math.floor(id/plotWords.length)];
  const previous=r.storyLines.findLast(entry=>entry.line)?.line??opening;
- return {...result,kind:'story',turn,step:r.storyLines.length,steps:storyLength(r),
-   ...(reveal?{opening,lines:r.storyLines,earned:r.earned}:turn===i?{previous,keyword:storyWord(id,r.storyLines.length)}:{})};
+ const step=r.storyLines.length,steps=storyLength(r);
+ return {...result,kind:'story',turn,step,steps,
+   ...(reveal?{opening,lines:r.storyLines,earned:r.earned}:turn===i?{previous,keyword:storyWord(id,step),twist:storyTwist(id,step,steps)}:{})};
 }
 function updateStory(r,i,b,now,id){
  if(b.action==='close'&&i===0){finishRound(r,r.storyLines.some(entry=>entry.line)?1:0);return true;}
  if(i!==storyTurn(r)||b.step!==r.storyLines.length)return false;
  const skip=b.action==='story-pass';
  const line=typeof b.line==='string'?b.line.trim().replace(/\s+/g,' '):'';
- if(!skip&&(b.action!=='story-add'||line.length>130||!wordKey(line).match(/\p{L}+/gu)?.includes(wordKey(storyWord(id,r.storyLines.length)))))return false;
+ const words=wordKey(line).match(/\p{L}+/gu)??[];
+ const keyword=wordKey(storyWord(id,r.storyLines.length));
+ if(!skip&&(b.action!=='story-add'||line.length>130||words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)))return false;
  r.storyLines.push({i,line:skip?'':line});
  if(r.storyLines.length===storyLength(r)){
    const count=r.storyLines.filter(entry=>entry.line).length;
