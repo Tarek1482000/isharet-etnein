@@ -6,7 +6,7 @@ async function wikiRequest(params){
  url.search=new URLSearchParams({action:'query',format:'json',formatversion:'2',...params});
  const response=await fetch(url,{
    headers:{'User-Agent':wikiAgent,'Api-User-Agent':wikiAgent},
-   signal:AbortSignal.timeout(3400),redirect:'error'
+   signal:AbortSignal.timeout(3400),redirect:'manual'
  });
  if(!response.ok)throw new Error('Wikipedia HTTP '+response.status);
  const data=await response.json();
