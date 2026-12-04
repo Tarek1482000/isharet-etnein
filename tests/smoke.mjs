@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+const origin=process.env.GAME_URL??'http://127.0.0.1:8787';
+async function request(body,status=200){
+ const response=await fetch(new URL('/api',origin),{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(body),
+   signal:AbortSignal.timeout(12000)
+ });
+ const data=await response.json();
+ assert.equal(response.status,status,JSON.stringify(data));
+ return data;
+}
+async function createRoom(mode,rounds=6){
+ const host=await request({action:'create',mode,rounds,name:'QA host'});
+ const {id,token}=host;
+ const join=(name,code=host.state.inviteCode,status=200)=>request({action:'join',id,code,name},status);
+ const action=(seat,action,fields={},status=200)=>request({action,id,token:seat,...fields},status).then(data=>data.state);
+ const act=(actionName,fields)=>action(token,actionName,fields);
+ return {join,action,act,host};
+}
+
+test('Room invitation, returning players and twelve-player capacity',async()=>{
+ const room=await createRoom('classic');
+ await room.join('Unauthorized','000000000000',403);
+ const original=await room.act('start');
+ assert.equal(original.phase,'wait');
+ const joiners=await Promise.all(Array.from({length:11},(_,i)=>room.join('QA '+(i+1))));
+ assert.deepEqual(joiners.map(guest=>guest.state.i).sort((a,b)=>a-b),Array.from({length:11},(_,i)=>i+1));
+ await room.join('Player thirteen',undefined,409);
+ const started=await room.act('start');
+ assert.equal(started.names.length,12);
+ assert.equal(started.phase,'play');
+ const guest=joiners[0];
+ const resumed=await room.action(guest.token,'state');
+ assert.equal(resumed.i,guest.state.i);
+ assert.equal(resumed.round,0);
+});
+
+test('Six and twelve round surprise decks rotate the activity and keep the same room',async()=>{
+ for(const rounds of [6,12]){
+   const room=await createRoom('surprise',rounds);
+   const guest=await room.join('QA guest');
+   let state=await room.act('start');
+   const modes=[];
+   for(let round=0;round<rounds;round++){
+     assert.equal(state.round,round);
+     assert.equal(state.phase,'play');
+     modes.push(state.kind);
+     if(state.kind==='memory')assert.ok(state.peekUntil>state.serverTime);
+     if(state.kind==='sketch')assert.equal(state.art,null);
+     const close=state.kind==='sketch'?'sketch-pass':'close';
+     assert.equal((await room.act(close,{round})).phase,'reveal');
+     state=await room.act('advance',{round});
+   }
+   assert.equal(state.phase,'end');
+   assert.ok(modes.every((kind,index)=>kind!==modes[index-1]));
+   for(let block=0;block<rounds;block+=6){
+     const kinds=modes.slice(block,block+6);
+     assert.equal(new Set(kinds).size,6);
+     for(const kind of ['word','sketch','code','memory'])assert.ok(kinds.includes(kind));
+   }
+   const asked=await room.action(guest.token,'again',{mode:'sketch'});
+   assert.equal(asked.phase,'end');
+   const rematch=await room.act('again',{mode:'word'});
+   assert.equal(rematch.match,1);
+   assert.equal(rematch.mode,'word');
+   assert.equal(rematch.kind,'word');
+   const rejoined=await room.action(guest.token,'state');
+   assert.equal(rejoined.match,1);
+   assert.equal(rejoined.kind,'word');
+ }
+});
+
+test('Words stay private, Arabic variations match, and the next prompt differs',async()=>{
+ const room=await createRoom('word');
+ const guest=await room.join('QA guest');
+ const first=await room.act('start');
+ const invalid=await room.act('word-send',{round:0,word:'كلمتين هنا'});
+ assert.equal(invalid.selected,null);
+ const host=await room.act('word-send',{round:0,word:'أَسَد'});
+ assert.equal(host.selected,'أَسَد');
+ const untilReveal=await room.action(guest.token,'state');
+ assert.equal(untilReveal.selected,null);
+ assert.equal(untilReveal.words,undefined);
+ const answered=await room.action(guest.token,'word-send',{round:0,word:'اسد'});
+ assert.equal(answered.phase,'reveal');
+ assert.deepEqual(answered.words,['أَسَد','اسد']);
+ assert.equal(answered.score,2);
+ const next=await room.act('advance',{round:0});
+ assert.notEqual(next.prompt,first.prompt);
+});

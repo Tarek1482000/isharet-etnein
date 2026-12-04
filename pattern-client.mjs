@@ -1,6 +1,5 @@
 const patternIcons=['🍋','🚀','🐙','🌙','🎈','🧲'];
 const patternNames=['ليمونة','صاروخ','أخطبوط','قمر','بالونة','مغناطيس'];
-const extraModeNames={sketch:'ارسمها من غير كلام',code:'كود الفريق',memory:'لقطة ذاكرة'};
 let patternDraft=[];
 let patternDraftKey='';
 let peekTimer,peekTimerKey='',closedPeek='';
@@ -17,7 +16,7 @@ function patternPad(){
    '<div class="pattern-actions"><button type="button" data-action="pattern-undo">تراجع</button><button type="button" class="primary" data-action="pattern-submit">أكد الترتيب</button></div>';
 }
 function patternsMarkup(s){
- const title='<h2 class="mode-label">'+extraModeNames[s.kind]+'</h2>';
+ const title='<h2 class="mode-label">'+modeTitles[s.kind]+'</h2>';
  const reveal=s.phase==='reveal';
  const code=s.kind==='code';
  if(code){
@@ -48,7 +47,7 @@ function refreshPatternPad(s){
  }
  const slots=screen.querySelectorAll('.pattern-slots > span');
  if(!slots.length)return;
- const key=invite+':'+s.kind+':'+s.round+':'+s.guesses.length;
+ const key=invite+':'+s.match+':'+s.kind+':'+s.round+':'+s.guesses.length;
  if(patternDraftKey!==key){patternDraftKey=key;patternDraft=[];}
  slots.forEach((slot,i)=>{
    const symbol=patternDraft[i];

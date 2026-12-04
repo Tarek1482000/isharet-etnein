@@ -263,12 +263,12 @@ function themedCard(kind,topic,seen){
  return [label,clue,[answer,answer+b,answer-1,answer+1].map(ar),0];
 }
 
-function sequence(recent=[],rounds=12,topics=null,web={}){
+function sequence(recent=[],rounds=12,topics=null,web={},selectedKinds){
  const seen=new Set(recent), usedWeb=new Set();
  const modes=['puzzle','match','quiz','estimate','vote','order'];
  const tail=rounds===6?modes.slice(1):[...modes.slice(1),...modes];
  let topicOrder=topics?shuffled(topics):[];
- const order=['puzzle',...shuffled(tail)]
+ const order=(selectedKinds??['puzzle',...shuffled(tail)])
    .map(kind=>{
      if(topics){
        if(!topicOrder.length)topicOrder=shuffled(topics);
@@ -276,29 +276,27 @@ function sequence(recent=[],rounds=12,topics=null,web={}){
        if(web[topic]){
          const available=shuffled(web[topic].deck).filter(card=>!usedWeb.has(fingerprint('quiz',card)));
          const chosen=available.find(card=>!seen.has(fingerprint('quiz',card)))??available[0];
-         if(!chosen)return null;
+         if(!chosen)return newGeneralCard(kind,seen);
          const key=fingerprint('quiz',chosen);
          usedWeb.add(key);seen.delete(key);seen.add(key);
          return ['quiz',permute('quiz',chosen),topic];
        }
        let card=themedCard(kind,topic,seen);
        for(let attempt=0;seen.has(fingerprint(kind,card))&&attempt<100;attempt++)card=themedCard(kind,topic,seen);
-       // A heavily used category can exhaust its fixed preference prompts.
-       if(seen.has(fingerprint(kind,card))&&(kind==='match'||kind==='vote')){
-         let version=between(100,99999);
-         const prompt=card[0];
-         do{card=[prompt+' / بطاقة '+ar(version++),...card.slice(1)];}while(seen.has(fingerprint(kind,card)));
-       }
+       if(seen.has(fingerprint(kind,card)))return newGeneralCard(kind,seen);
        seen.add(fingerprint(kind,card));
        return [kind,permute(kind,card),topic];
      }
-     const unused=shuffled(freshBanks[kind]).filter(card=>!seen.has(fingerprint(kind,card)));
-     let card=unused.length&&Math.random()<.7?unused[0]:factories[kind]();
-     while(seen.has(fingerprint(kind,card)))card=factories[kind]();
-     seen.add(fingerprint(kind,card));
-     return [kind,permute(kind,card)];
+     return newGeneralCard(kind,seen);
    }).filter(Boolean);
  return {order,recent:[...seen].slice(-240)};
+}
+function newGeneralCard(kind,seen){
+ const unused=shuffled(freshBanks[kind]).filter(card=>!seen.has(fingerprint(kind,card)));
+ let card=unused.length&&Math.random()<.7?unused[0]:factories[kind]();
+ while(seen.has(fingerprint(kind,card)))card=factories[kind]();
+ seen.add(fingerprint(kind,card));
+ return [kind,permute(kind,card)];
 }
 const hex = bytes => [...crypto.getRandomValues(new Uint8Array(bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
 function cardAt(r,round){
@@ -307,8 +305,7 @@ function cardAt(r,round){
  return Array.isArray(entry)?entry:[round===1||round===4?'match':'puzzle',entry];
 }
 function solver(r){
- const earlier=r.order.slice(0,r.round).filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
- return (earlier+(r.turnOffset??0))%r.names.length;
+ return roleTurns(r,'puzzle')%r.names.length;
 }
 function tally(r,kind,id){
  const group=r.answers.filter(value=>value!==null);
@@ -328,7 +325,7 @@ function tally(r,kind,id){
 const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
- const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,topics:r.topics,webLabels:r.webLabels};
+ const result = {names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  if(i===0){
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
@@ -340,6 +337,7 @@ const view = (r,i) => {
  }
  const [kind,id,topic]=cardAt(r,round);
  if(kind==='sketch')return sketchView(r,i,result);
+ if(kind==='word')return wordView(r,i,result,id);
  if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
  if(topic)result.topic=topic;
  if (kind!=='puzzle') {
@@ -401,10 +399,11 @@ function resetRound(r,now){
  r.answers=r.names.map(()=>null);
  r.ready=r.names.map(()=>false);
  r.guesses=[];
- if(r.mode==='sketch'){r.art=null;r.sketchWinner=null;}
+ r.art=null;
+ r.sketchWinner=null;
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow:null;
- if(r.mode==='memory'&&r.phase==='play'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow;}
+ if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow;}
  r.reminded=false;
 }
 async function roomImage(db,roomId,r,i,imageId){
@@ -454,6 +453,7 @@ function update(r,i,b,now,web) {
      if(kind!=='puzzle') return false;
      chatEntry.message=content(kind,id)[1];
      chatEntry.round=r.round;
+     chatEntry.match=r.match??0;
    }
    appendChat(r,chatEntry);
    return true;
@@ -461,14 +461,12 @@ function update(r,i,b,now,web) {
  if(b.action==='again' && r.phase==='end'){
    r.ready[i]=true;
    if(i===0||r.ready.every(Boolean)){
-     const sketch=r.mode==='sketch';
-     const patterns=patternModes.includes(r.mode);
-     const solved=sketch||patterns?r.order.length:r.order.filter((_,index)=>cardAt(r,index)[0]==='puzzle').length;
-     const recent=sketch||patterns?[]:r.recent??r.order.map((_,index)=>{
-       const [kind,id]=cardAt(r,index);
-       return fingerprint(kind,content(kind,id));
-     });
-     Object.assign(r,{round:0,phase:'play',score:0,...(sketch?sketchDeck(r.rounds??6,r.sketchSeen):patterns?patternDeck(r.mode,r.rounds??6,r.patternSeen):sequence(recent,r.rounds??12,r.topics,web)),turnOffset:((r.turnOffset??0)+solved)%r.names.length});
+     const mode=i===0&&roomModes.includes(b.mode)?b.mode:r.mode??'classic';
+     const roleOffsets=nextRoleOffsets(r);
+     for(const pattern of patternModes){
+       if(r.mode===pattern&&r.patternSeen)r[pattern+'Seen']=r.patternSeen;
+     }
+     Object.assign(r,matchDeck(mode,r.rounds??12,r,web),{mode,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
      resetRound(r,now);
    }
    return true;
@@ -486,6 +484,7 @@ function update(r,i,b,now,web) {
  if(r.phase!=='play') return false;
  const [kind,id]=cardAt(r,r.round);
  if(kind==='sketch')return updateSketch(r,i,b,now);
+ if(kind==='word')return updateWords(r,i,b,id);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
  if(b.action==='close'&&i===0){
    finishRound(r,kind==='puzzle'?0:tally(r,kind,id));
@@ -562,12 +561,12 @@ export default {
      await db.prepare('DELETE FROM rooms WHERE expires < ?').bind(now).run();
      const id=hex(8), token=hex(24);
      const rounds=b.rounds===6?6:12;
-     const mode=['sketch',...patternModes].includes(b.mode)?b.mode:'classic';
+     const mode=roomModes.includes(b.mode)?b.mode:'classic';
      const web=mode==='classic'?await loadWikiTopics(db,b.topics):{};
      const topics=chosenTopics(b.topics,web);
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
-     const deck=mode==='sketch'?sketchDeck(rounds):patternModes.includes(mode)?patternDeck(mode,rounds):sequence(sanitizeRecent(b.recent),rounds,topics,web);
-     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics:mode==='classic'?topics:undefined,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
+     const deck=matchDeck(mode,rounds,{topics,recent:sanitizeRecent(b.recent)},web);
+     const r={mode,names:[name],keys:[token],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -638,7 +637,7 @@ export default {
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
        const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':phaseNotice(previousPhase,r.phase);
-       if(b.action==='pattern-submit'&&r.mode==='code'&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
+       if(b.action==='pattern-submit'&&r.phase==='play'&&cardAt(r,r.round)[0]==='code'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
        return json({state:view(r,i)});
      }

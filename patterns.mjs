@@ -8,7 +8,7 @@ function patternDeck(mode,rounds,seen=[]){
  return {order:selected.map(item=>[mode,item]),patternSeen:[...new Set([...seen.filter(item=>!selected.includes(item)),...selected])].slice(-348)};
 }
 function codeTurn(r){
- return ((r.turnOffset??0)+r.round+r.guesses.length)%r.names.length;
+ return (roleTurns(r,'code')+r.guesses.length)%r.names.length;
 }
 function patternView(r,i,result,kind,answer){
  const reveal=r.phase==='reveal';

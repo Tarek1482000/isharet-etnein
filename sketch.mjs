@@ -15,7 +15,7 @@ function sketchDeck(rounds,seen=[]){
  return {order:cards.map(id=>['sketch',id]),sketchSeen:[...new Set([...seen.filter(id=>!cards.includes(id)),...cards])].slice(-(ids.length-rounds))};
 }
 function sketchArtist(r){
- return (r.round+(r.turnOffset??0))%r.names.length;
+ return roleTurns(r,'sketch')%r.names.length;
 }
 function sketchView(r,i,result){
  const artist=sketchArtist(r);

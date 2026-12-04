@@ -237,6 +237,8 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
   <ol id="help-items">
     <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
+    <li><strong>سهرة مفاجآت</strong> · نوع التحدي بيتبدّل بين الرسم والشفرة والذاكرة والكلمات وألعاب تانية.</li>
+    <li><strong>كلمة واحدة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
     <li><strong>ارسمها من غير كلام</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
     <li><strong>كود الفريق</strong> · خمّنوا ٤ رموز في ٦ محاولات. كل تخمين يبيّن كام رمز صح وكام رمز في مكان تاني.</li>
     <li><strong>لقطة ذاكرة</strong> · احفظوا ٤ رموز في ٧ ثواني. بعد ما يختفوا، كل واحد يعيد ترتيبهم لوحده.</li>
@@ -1055,6 +1057,29 @@ function paintRoundClock(){
 
 __SKETCH_CLIENT__
 __PATTERN_CLIENT__
+const modeCards=[
+ ['surprise','سهرة مفاجآت','ألعاب بتتبدّل كل جولة'],
+ ['word','كلمة واحدة','اكتبوا من غير اتفاق'],
+ ['sketch','ارسمها من غير كلام','رسم وتخمين حر'],
+ ['code','كود الفريق','فكّوا شفرة سوا'],
+ ['memory','لقطة ذاكرة','احفظوا ترتيب الرموز'],
+ ['classic','ألعاب متنوعة','أسئلة وفوازير وتحديات']
+];
+const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
+function modePicker(current,label){
+ return '<fieldset class="round-pick"><legend>'+label+'</legend><div class="pick-options">'+
+   modeCards.map(([id,title,description])=>'<label class="pick"><input type="radio" name="mode" value="'+id+'" '+(id===current?'checked':'')+'><strong>'+title+'</strong><small>'+description+'</small></label>').join('')+'</div></fieldset>';
+}
+function wordMarkup(s){
+ let markup='<h2 class="mode-label">كلمة واحدة</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ if(s.phase==='reveal'){
+   const result=s.earned===2?'كلكم فكّرتوا في نفس الكلمة!':s.earned===1?'فيه لاعبين كتبوا نفس الكلمة.':'كل واحد فكّر في حاجة مختلفة.';
+   return markup+'<p class="clue">'+result+'</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+'</span></li>').join('')+'</ul>';
+ }
+ markup+='<p id="response-count" class="tag" role="status"></p>';
+ if(s.selected!==null)return markup+'<p class="clue">كلمتك اتسجّلت. هتشوفوا الاختيارات بعد ما الكل يكتب.</p>';
+ return markup+'<form id="word-form"><label for="word-answer">اكتب أول كلمة جت في بالك</label><input id="word-answer" name="word" maxlength="24" autocomplete="off" required><button class="primary">ثبّت كلمتك</button></form>';
+}
 function draw(){
  const s=state;
  const joining=Boolean(invite||codeOnly);
@@ -1066,7 +1091,7 @@ function draw(){
    markup+=
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
-   (!joining?'<fieldset class="round-pick"><legend>هتلعبوا إيه؟</legend><div class="pick-options"><label class="pick"><input type="radio" name="mode" value="classic" checked><strong>ألعاب متنوعة</strong><small>٦ أنواع تحديات</small></label><label class="pick"><input type="radio" name="mode" value="sketch"><strong>ارسمها من غير كلام</strong><small>رسم وتخمين حر</small></label><label class="pick"><input type="radio" name="mode" value="code"><strong>كود الفريق</strong><small>فكّوا شفرة سوا</small></label><label class="pick"><input type="radio" name="mode" value="memory"><strong>لقطة ذاكرة</strong><small>احفظوا ترتيب الرموز</small></label></div></fieldset>':'')+
+   (!joining?modePicker('surprise','هتلعبوا إيه؟'):'')+
    '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
    (!joining?'<details class="alt-start"><summary>إعدادات الماتش والمواضيع</summary><fieldset class="round-pick"><legend>مدة الماتش</legend><div class="pick-options"><label class="pick"><input type="radio" name="rounds" value="6" checked><strong>سريع</strong><small>٦ جولات</small></label><label class="pick"><input type="radio" name="rounds" value="12"><strong>كامل</strong><small>١٢ جولة</small></label></div></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>':'')+'</form>'+
    (!joining?'<a href="/?join=code" class="resume-link">معايا كود دعوة</a>':'')+
@@ -1074,13 +1099,14 @@ function draw(){
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
-   markup='<h2 class="lobby-title">'+(extraModeNames[s.mode]??'أوضة اللعب')+'</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
+   markup='<h2 class="lobby-title">'+(modeTitles[s.mode]??'أوضة اللعب')+'</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<p class="room-status">دخلت الأوضة. مستنيين '+safe(s.names[0])+' يبدأ.</p>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
-   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الإشارة وصلت!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+ready('again',s.i===0?'ابدأ لعبة جديدة':'اطلب لعبة جديدة',s);
+   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+
+     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
@@ -1088,7 +1114,8 @@ function draw(){
    markup='<div class="round-meta"><span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span><span class="score">'+digit(s.score)+' نقطة للفريق</span>'+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
-   if(s.kind==='sketch')markup+=sketchMarkup(s);
+   if(s.kind==='word')markup+=wordMarkup(s);
+   else if(s.kind==='sketch')markup+=sketchMarkup(s);
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
    else if(s.kind!=='puzzle'){
      const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
@@ -1128,7 +1155,7 @@ function draw(){
      if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
      else if(s.role==='guide') markup+='<p class="turn-banner">دورك تبعت التلميح لـ '+safe(s.names[s.solver])+'.</p><p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
      else{
-       const hint=s.chat.findLast(entry=>entry.kind==='hint'&&entry.round===s.round);
+       const hint=s.chat.findLast(entry=>entry.kind==='hint'&&entry.round===s.round&&(entry.match??0)===s.match);
        markup+='<p class="turn-banner">دورك تختار الإجابة</p>'+
          (hint?'<div class="hint-preview"><small>تلميح من '+safe(s.names[hint.i])+'</small><br>'+safe(hint.message)+'</div>':'<p>التلميح هيظهر هنا لما الفريق يبعته. عندك '+digit(2-s.guesses.length)+' محاولة.</p>')+options(s);
      }
@@ -1233,7 +1260,7 @@ function options(s){
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
- if(['choose','hint','sketch-guess','sketch-publish','pattern-submit'].includes(action))localCue('choice');
+ if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send'].includes(action))localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
  pollController?.abort();
@@ -1311,6 +1338,13 @@ stickerPicker.addEventListener('click',async event=>{
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
+ if(e.target.id==='rematch'){run('again',{mode:fields.get('mode')});return;}
+ if(e.target.id==='word-form'){
+   const word=String(fields.get('word')).trim().normalize('NFKC');
+   if(!/^(?:\p{L}|\p{M}|\p{Nd}){1,24}$/u.test(word)||!/[\p{L}\p{Nd}]/u.test(word)){showError('اكتب كلمة واحدة من غير مسافات أو علامات.');return;}
+   run('word-send',{round:state.round,word});
+   return;
+ }
  if(e.target.id==='sketch-guess'){run('sketch-guess',{round:state.round,guess:fields.get('guess')});return;}
  if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
  if(e.target.id==='estimate'){
