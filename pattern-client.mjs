@@ -23,15 +23,15 @@ function patternsMarkup(s){
    const used=s.guesses.length;
    const history=s.guesses.map(guess=>'<li><div>'+patternLine(guess.pattern)+'<small>'+safe(s.names[guess.i])+'</small></div><span>'+digit(guess.exact)+' في مكانه · '+digit(guess.misplaced)+' في مكان تاني</span></li>').join('');
    return title+(reveal?'<p class="clue">'+(s.earned?'فكّيتوا الكود!':'الكود كان')+' '+patternLine(s.pattern)+'</p>':
-     '<p class="tag">محاولة '+digit(used+1)+' من ٦</p>'+
+     '<p class="tag">محاولة '+digit(used+1)+' من ٦</p>'+(used<5?'<p>الدور اللي بعده على '+safe(s.names[s.nextTurn])+'.</p>':'')+
      (s.turn===s.i?patternPad():''))+
      (history?'<ul class="answers pattern-history">'+history+'</ul>':'');
  }
- if(reveal)return title+'<p class="clue">الترتيب الصح '+patternLine(s.pattern)+'</p><ul class="answers pattern-history">'+s.submissions.map((answer,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+(answer?patternLine(answer):'ما جاوبش')+(answer===s.pattern?' ✓':'')+'</span></li>').join('')+'</ul>';
+ if(reveal)return title+'<p class="clue">الترتيب الصح '+patternLine(s.pattern)+'</p><p>'+digit(s.correct)+' من '+digit(s.names.length)+' رجّعوا الترتيب صح.</p><ul class="answers pattern-history">'+s.submissions.map((answer,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+(answer?patternLine(answer):'ما جاوبش')+(answer===s.pattern?' ✓':'')+'</span></li>').join('')+'</ul>';
  if(s.pattern&&s.serverTime<s.peekUntil&&closedPeek!==peekKey(s)){
    return title+'<div id="memory-peek" class="memory-peek">'+patternLine(s.pattern)+'</div><p>الرموز بتظهر ٧ ثواني من بداية الجولة.</p>';
  }
- return title+(s.selected!==null?'':patternPad());
+ return title+(s.selected!==null?'':patternPad()+'<button type="button" data-action="memory-pass">فاتتني اللقطة</button>');
 }
 function refreshPatternPad(s){
  const peek=screen.querySelector('#memory-peek');

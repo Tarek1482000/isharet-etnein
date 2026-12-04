@@ -19,7 +19,7 @@ function storyDeck(rounds,seen=[]){
  return {order:cards.map(id=>['story',id]),storySeen:[...new Set([...seen.filter(id=>!cards.includes(id)),...cards])].slice(-132)};
 }
 function storyTurn(r){
- return (roleTurns(r,'story')+r.storyLines.length)%r.names.length;
+ return (roleTurns(r,'story')*storyLength(r)+r.storyLines.length)%r.names.length;
 }
 function storyLength(r){
  return Math.max(3,Math.min(4,r.names.length));
@@ -32,7 +32,7 @@ const storyTwists=[
  'خلّي اللي باين إنه مشكلة يطلع هو الحل.','ادخل شخصية محدش كان متوقعها.',
  'خلّي القصة تتحوّل من موقف جاد لحاجة مضحكة.'
 ];
-const storyEndings=['اختمها بكشف سر.','اقفل الحكاية بمفاجأة مضحكة.','اختمها بحاجة ترجعنا لأول الحكاية.'];
+const storyEndings=['اختمها بكشف سر.','اقفل الحكاية بمفاجأة مضحكة.','حوّل حاجة في آخر جملة لمفاجأة في النهاية.'];
 function storyTwist(id,step,steps){
  if(step===steps-1)return storyEndings[id%storyEndings.length];
  return storyTwists[(id+Math.floor(id/plotWords.length)+step)%storyTwists.length];

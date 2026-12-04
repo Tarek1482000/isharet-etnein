@@ -226,6 +226,10 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .sketch-attempts li{flex-wrap:wrap;gap:8px}
 .sketch-judge{display:flex;flex-wrap:wrap;gap:6px}
 .sketch-judge button{min-height:44px}
+.round-reactions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.round-reactions button{min-width:52px;min-height:44px;padding:6px 8px}
+.round-reactions button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px}
+.match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
 </style>
 </head>
 <body><main>
@@ -1058,31 +1062,42 @@ async function api(action,extra,cancelSignal){
 
 const timerDigits=new Intl.NumberFormat('ar-EG',{minimumIntegerDigits:2,useGrouping:false});
 let clockInterval, clockDue, serverSkew=0, clockCue=0;
+let clockSample=null;
 function updateRoundClock(s){
  const dial=document.querySelector('#round-timer');
  if(!dial||!s?.dueAt){
    clearInterval(clockInterval);
-   clockInterval=null;clockDue=null;clockCue=0;
+   clockInterval=null;clockDue=null;clockCue=0;clockSample=null;
    return;
  }
  if(clockDue!==s.dueAt){
    clockDue=s.dueAt;
    clockCue=0;
  }
- serverSkew=s.serverTime-Date.now();
+ if(clockSample!==s){clockSample=s;serverSkew=s.serverTime-Date.now();}
  if(!clockInterval)clockInterval=setInterval(paintRoundClock,250);
  paintRoundClock();
 }
 function paintRoundClock(){
  const s=state, dial=document.querySelector('#round-timer');
  if(!s?.dueAt||!dial)return;
- const remaining=Math.max(0,Math.ceil((s.dueAt-Date.now()-serverSkew)/1000));
+ const peeking=s.kind==='memory'&&Boolean(document.querySelector('#memory-peek'));
+ const end=peeking?s.peekUntil:s.dueAt;
+ const maxSeconds=peeking?7:(s.replyMinutes??2)*60;
+ const remaining=Math.min(maxSeconds,Math.max(0,Math.ceil((end-Date.now()-serverSkew)/1000)));
+ const label=peeking?'وقت حفظ الرموز':'وقت الرد';
+ if(dial.getAttribute('aria-label')!==label)dial.setAttribute('aria-label',label);
  const display=timerDigits.format(Math.floor(remaining/60))+':'+timerDigits.format(remaining%60);
  const time=dial.querySelector('time');
  if(time.textContent!==display)time.textContent=display;
  dial.classList.toggle('urgent',remaining<=10);
  dial.classList.toggle('late',remaining===0);
  const status=document.querySelector('#round-timer-status');
+ if(peeking){
+   const text='احفظ الرموز قبل ما الوقت يخلص.';
+   if(status.textContent!==text)status.textContent=text;
+   return;
+ }
  const waiting=s.kind==='puzzle'||s.kind==='code'||s.kind==='story'?1:s.kind==='sketch'?(!s.art?1:Math.max(1,s.names.length-1-s.count)):s.names.length-s.count;
  const text=remaining===0?'الوقت عدى. مستنيين '+(waiting===1?'رد واحد.':digit(waiting)+' ردود.'):remaining<=10?'آخر عشر ثواني.':'';
  if(status.textContent!==text)status.textContent=text;
@@ -1164,6 +1179,41 @@ function roundInstruction(s){
  return '<section class="round-guide" role="status" aria-label="تعمل إيه دلوقتي؟"><strong>'+safe(heading)+'</strong><p>'+safe(detail)+'</p></section>';
 }
 let visibleGameStep='';
+const classicRoundTitles={puzzle:'حل التلميح',match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'};
+const resultReactions=['clap','laugh','eyes','fire'];
+function roundReactions(){
+ return '<div class="round-reactions" aria-label="تفاعلات النتيجة" role="group">'+resultReactions.map(key=>{
+   const [emoji,label]=stickerArt[key];
+   return '<button type="button" data-round-reaction="'+key+'" aria-label="'+label+'" aria-pressed="false">'+emoji+'<span></span></button>';
+ }).join('')+'</div>';
+}
+function updateRoundReactions(s){
+ if(s?.phase!=='reveal')return;
+ for(const button of screen.querySelectorAll('[data-round-reaction]')){
+   const key=button.dataset.roundReaction;
+   const count=s.reactionCounts?.[key]??0;
+   const label=stickerArt[key][1]+(count?'، '+digit(count):'');
+   const display=count?' '+digit(count):'';
+   const number=button.querySelector('span');
+   if(number.textContent!==display)number.textContent=display;
+   const pressed=String(s.reaction===key);
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+   if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+ }
+}
+function matchRecap(s){
+ if(!s.recap?.length)return '';
+ let streak=0,best=0,scored=0;
+ const entries=s.recap.map((round,i)=>{
+   if(!round){streak=0;return '';}
+   if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
+   const title=modeTitles[round.kind]??classicRoundTitles[round.kind];
+   return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢</span></li>';
+ }).join('');
+ return '<div class="match-highlights"><span class="tag">جولات جبتوا فيها نقط '+digit(scored)+'</span>'+
+   (best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+
+   '</div><details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
+}
 function draw(){
  const s=state;
  const joining=Boolean(invite||codeOnly);
@@ -1190,7 +1240,7 @@ function draw(){
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
-   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+
+   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+matchRecap(s)+
      (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
@@ -1205,7 +1255,7 @@ function draw(){
    else if(s.kind==='sketch')markup+=sketchMarkup(s);
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
    else if(s.kind!=='puzzle'){
-     const title={match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'}[s.kind];
+     const title=classicRoundTitles[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
      if(reveal){
        if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
@@ -1217,7 +1267,7 @@ function draw(){
          if(s.kind==='vote')return '<li><strong>'+safe(name)+'</strong><span>'+digit(s.votes[i])+' صوت</span></li>';
          const value=s.reveal[i];
          const label=value===null?'ما جاوبش':answerLabel(s,value);
-         const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&Math.abs(value-s.target)===closest);
+         const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&closest<=s.margin&&Math.abs(value-s.target)===closest);
          return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
        });
        markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><details class="answer-review"><summary>'+ (s.kind==='vote'?'شوف الأصوات':'شوف إجابات اللاعبين')+'</summary><ul class="answers">'+answers.join('')+'</ul></details>';
@@ -1241,8 +1291,11 @@ function draw(){
        markup+=options(s);
      }
    }
-   if(reveal) markup+=ready('next',s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية',s);
-   if(s.i===0) markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-pass':'close')+'">'+(reveal?'كمّل من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
+   if(reveal) markup+=roundReactions()+ready('next',s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية',s);
+   if(s.i===0&&reveal&&s.ready[0]&&s.ready.some(value=>!value)){
+     const waiting=s.ready.filter(value=>!value).length;
+     markup+='<p>لسه '+digit(waiting)+' من اللاعبين ما أكدوش إنهم جاهزين.</p><button type="button" data-action="advance">كمّل من غير ما تستنى</button>';
+   }else if(s.i===0)markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;}
  const step=s?invite+':'+s.match+':'+s.round+':'+s.phase:'';
@@ -1250,6 +1303,7 @@ function draw(){
    visibleGameStep=step;
    if(s&&!openDialog&&screen.getBoundingClientRect().top<0)screen.scrollIntoView({block:'start'});
  }
+ updateRoundReactions(s);
  if(s?.kind==='sketch')bindSketch(s);
  if(s?.kind==='code'||s?.kind==='memory')refreshPatternPad(s);
  const count=document.querySelector('#response-count');
@@ -1468,6 +1522,7 @@ screen.addEventListener('click',async e=>{
    catch{const field=screen.querySelector('#story-copy');if(field){field.value=text;field.hidden=false;field.select();}}
    return;
  }
+ if(b.dataset.roundReaction){run('round-react',{round:state.round,reaction:b.dataset.roundReaction});return;}
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;

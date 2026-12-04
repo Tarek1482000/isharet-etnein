@@ -8,17 +8,17 @@ function patternDeck(mode,rounds,seen=[]){
  return {order:selected.map(item=>[mode,item]),patternSeen:[...new Set([...seen.filter(item=>!selected.includes(item)),...selected])].slice(-348)};
 }
 function codeTurn(r){
- return (roleTurns(r,'code')+r.guesses.length)%r.names.length;
+ return ((r.codeNext??roleTurns(r,'code'))+r.guesses.length)%r.names.length;
 }
 function patternView(r,i,result,kind,answer){
  const reveal=r.phase==='reveal';
  const base={...result,kind,count:r.answers.filter(value=>value!==null).length,selected:r.answers[i],earned:r.earned};
  if(kind==='code'){
-   return {...base,turn:codeTurn(r),...(reveal?{pattern:answer}:{})};
+   return {...base,turn:codeTurn(r),nextTurn:(codeTurn(r)+1)%r.names.length,...(reveal?{pattern:answer}:{})};
  }
  return {...base,peekUntil:r.peekUntil,
    ...(reveal||Date.now()<r.peekUntil?{pattern:answer}:{}),
-   ...(reveal?{submissions:r.answers}:{}),
+   ...(reveal?{submissions:r.answers,correct:r.answers.filter(value=>value===answer).length}:{}),
  };
 }
 function patternWaiting(r,kind){
@@ -27,7 +27,8 @@ function patternWaiting(r,kind){
 }
 function updatePattern(r,i,b,now,kind,answer){
  if(b.action==='close'&&i===0){finishRound(r,0);return true;}
- if(b.action!=='pattern-submit'||typeof b.pattern!=='string'||!/^[0-5]{4}$/.test(b.pattern)||new Set(b.pattern).size!==4)return false;
+ const pass=kind==='memory'&&b.action==='memory-pass';
+ if(!pass&&(b.action!=='pattern-submit'||typeof b.pattern!=='string'||!/^[0-5]{4}$/.test(b.pattern)||new Set(b.pattern).size!==4))return false;
  if(kind==='code'){
    if(i!==codeTurn(r)||r.guesses.some(item=>item.pattern===b.pattern))return false;
    const digits=[...b.pattern];
@@ -39,10 +40,10 @@ function updatePattern(r,i,b,now,kind,answer){
    return true;
  }
  if(now<r.peekUntil||r.answers[i]!==null)return false;
- r.answers[i]=b.pattern;
+ r.answers[i]=pass?'':b.pattern;
  if(r.answers.every(value=>value!==null)){
    const correct=r.answers.filter(value=>value===answer).length;
-   finishRound(r,correct===r.names.length?2:correct?1:0);
+   finishRound(r,correct===r.names.length?2:correct>=Math.max(1,Math.ceil(r.names.length/2))?1:0);
  }
  return true;
 }

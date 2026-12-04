@@ -253,7 +253,7 @@ function themedCard(kind,topic,seen){
  }
  const total=a*b;
  const prompt='في '+scene+' فيه '+ar(a)+' × «'+group+'»، وكل واحدة فيها '+ar(b)+' × «'+item+'». العدد الكلي كام؟';
- if(kind==='estimate')return [prompt,total,Math.max(10,Math.round(total*.08)),'العدد الكلي '+ar(a)+' × '+ar(b)+' = '+ar(total)+'.'];
+ if(kind==='estimate')return themedEstimate(scene,group,item,a,b);
  if(kind==='quiz')return [prompt,[total,total+b,total-b,total+a].map(ar),0,'اضرب عدد المجموعات في عدد العناصر جوه كل مجموعة.'];
  const [riddle,...alternatives]=themedRiddles[topic];
  const authored=[label,riddle,alternatives,0];
@@ -263,24 +263,39 @@ function themedCard(kind,topic,seen){
  return [label,clue,[answer,answer+b,answer-1,answer+1].map(ar),0];
 }
 
+function themedEstimate(scene,group,item,a,b){
+ const guesses=[
+   ['في '+scene+'، لو بدأنا الساعة ٣:٠٠ وكل فقرة بتاخد '+ar(b)+' دقيقة، كام دقيقة بتعدّي في '+ar(a)+' فقرة؟',a*b,'عدد الفقرات × مدة الفقرة.'],
+   ['كان عندنا '+ar(a*b)+' من «'+item+'» في '+scene+'، ووزّعنا '+ar(a)+' في كل مرة. كام هيفضل بعد '+ar(Math.floor(b/2))+' مرات توزيع؟',a*(b-Math.floor(b/2)),'اطرح اللي اتوزّع في المرات دي من الإجمالي.'],
+   ['في '+scene+'، حطّينا '+ar(a)+' من «'+item+'» في كل «'+group+'»، وبعدين شلنا '+ar(b)+' من كل مجموعة. كام قطعة فضلت في '+ar(b)+' مجموعات؟',Math.abs(a-b)*b,'احسب اللي فاضل في المجموعة واضربه في عدد المجموعات.'],
+   ['في '+scene+'، عدّينا '+ar(a)+' من «'+item+'» في أول عشر دقايق. لو المعدل فضل ثابت، كام نتوقّع في '+ar(b*10)+' دقيقة؟',a*b,'كل عشر دقايق بتضيف نفس العدد.']
+ ];
+ if(a<=b)guesses.splice(2,1);
+ const [prompt,answer,explanation]=shuffled(guesses)[0];
+ return [prompt,answer,Math.max(5,Math.round(answer*.08)),explanation];
+}
+
 function sequence(recent=[],rounds=12,topics=null,web={},selectedKinds){
  const seen=new Set(recent), usedWeb=new Set();
  const modes=['puzzle','match','quiz','estimate','vote','order'];
  const tail=rounds<=6?modes.slice(1):[...modes.slice(1),...modes];
- let topicOrder=topics?shuffled(topics):[];
+ const webTopics=(topics??[]).filter(topic=>web[topic]);
+ const localTopics=(topics??[]).filter(topic=>!web[topic]);
+ let topicOrder=shuffled(localTopics);
  const order=(selectedKinds??['puzzle',...shuffled(tail)].slice(0,rounds))
    .map(kind=>{
-     if(topics){
-       if(!topicOrder.length)topicOrder=shuffled(topics);
-       const topic=topicOrder.pop();
-       if(web[topic]){
-         const available=shuffled(web[topic].deck).filter(card=>!usedWeb.has(fingerprint('quiz',card)));
-         const chosen=available.find(card=>!seen.has(fingerprint('quiz',card)))??available[0];
-         if(!chosen)return newGeneralCard(kind,seen);
-         const key=fingerprint('quiz',chosen);
-         usedWeb.add(key);seen.delete(key);seen.add(key);
-         return ['quiz',permute('quiz',chosen),topic];
+     if(kind==='quiz'&&webTopics.length){
+       const candidates=shuffled(webTopics).flatMap(topic=>shuffled(web[topic].deck).map(card=>({topic,card,key:fingerprint('quiz',card)})))
+         .filter(item=>!usedWeb.has(item.key));
+       const chosen=candidates.find(item=>!seen.has(item.key))??candidates[0];
+       if(chosen){
+         usedWeb.add(chosen.key);seen.delete(chosen.key);seen.add(chosen.key);
+         return ['quiz',permute('quiz',chosen.card),chosen.topic];
        }
+     }
+     if(localTopics.length){
+       if(!topicOrder.length)topicOrder=shuffled(localTopics);
+       const topic=topicOrder.pop();
        let card=themedCard(kind,topic,seen);
        for(let attempt=0;seen.has(fingerprint(kind,card))&&attempt<100;attempt++)card=themedCard(kind,topic,seen);
        if(seen.has(fingerprint(kind,card)))return newGeneralCard(kind,seen);
@@ -312,7 +327,7 @@ function tally(r,kind,id){
  const majority=Array.isArray(r.order[0])?Math.ceil(r.names.length*2/3):r.names.length;
  if(kind==='match'||kind==='vote'){
    const largest=Math.max(0,...group.map(choice=>group.filter(value=>value===choice).length));
-   return largest>=majority?2:0;
+   return largest>=majority?2:largest>=Math.floor(r.names.length/2)+1?1:0;
  }
  if(kind==='quiz'||kind==='order'){
    const correct=group.filter(value=>value===content(kind,id)[2]).length;
@@ -333,7 +348,13 @@ const view = (r,i) => {
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
  }
- if (phase==='wait' || phase==='end') return result;
+ if(phase==='end')return {...result,recap:r.recap??[]};
+ if(phase==='wait')return result;
+ if(phase==='reveal'){
+   const reactions=r.roundReactions??[];
+   result.reaction=reactions[i]??null;
+   result.reactionCounts=Object.fromEntries(roundReactionKeys.map(key=>[key,reactions.filter(value=>value===key).length]));
+ }
  if(phase==='play'&&Number.isFinite(r.dueAt)){
    result.dueAt=r.dueAt;
    result.serverTime=Date.now();
@@ -396,7 +417,10 @@ async function checkLateRooms(env,now){
  for(const row of results)await remindLate(env,row.id,row.version,JSON.parse(row.data),now);
 }
 
+const roundReactionKeys=['clap','laugh','eyes','fire'];
 function finishRound(r,points){
+ const [kind]=cardAt(r,r.round);
+ (r.recap??=[])[r.round]={kind,points};
  r.score+=points;
  r.earned=points;
  r.phase='reveal';
@@ -408,8 +432,10 @@ function resetRound(r,now){
  r.guesses=[];
  r.art=null;
  r.sketchWinner=null;
+ r.sketchMarked=null;
  r.sketchRetries=null;
  r.storyLines=[];
+ r.roundReactions=null;
  r.earned=0;
  r.dueAt=r.phase==='play'?now+answerWindow(r):null;
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow(r);}
@@ -482,15 +508,21 @@ function update(r,i,b,now,web) {
        r.webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
      }
      const minutes=replyMinutes(i===0?b.replyMinutes:undefined,replyMinutes(r.replyMinutes));
-     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,replyMinutes:minutes,roleOffsets,round:0,phase:'play',score:0,match:(r.match??0)+1});
+     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,replyMinutes:minutes,roleOffsets,round:0,phase:'play',score:0,recap:[],match:(r.match??0)+1});
      resetRound(r,now);
    }
    return true;
  }
  if(b.round!==r.round) return false;
+ if(b.action==='round-react'&&r.phase==='reveal'&&roundReactionKeys.includes(b.reaction)){
+   r.roundReactions??=r.names.map(()=>null);
+   r.roundReactions[i]=r.roundReactions[i]===b.reaction?null:b.reaction;
+   return true;
+ }
  if((b.action==='next'||(b.action==='advance'&&i===0)) && r.phase==='reveal'){
    r.ready[i]=true;
    if(b.action==='advance'||r.ready.every(Boolean)){
+     if(cardAt(r,r.round)[0]==='code')r.codeNext=((r.codeNext??roleTurns(r,'code'))+Math.max(1,r.guesses.length))%r.names.length;
      r.round++;
      r.phase=r.round===r.order.length?'end':'play';
      resetRound(r,now);

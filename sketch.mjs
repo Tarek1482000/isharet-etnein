@@ -25,6 +25,7 @@ function sketchView(r,i,result){
    selected:r.answers[i],retryRequested:Boolean(r.sketchRetries?.[i]&&r.answers[i]===null),count:r.answers.filter(answer=>answer!==null).length,
    ...(reveal||i===artist?{sketchPrompt:sketchSubjects[Math.floor(id/sketchActions.length)]+' '+sketchActions[id%sketchActions.length]}:{}),
    ...(reveal||i===artist?{attempts:r.answers}:{}),
+   ...(i===artist&&!reveal?{markedWinner:r.sketchMarked??null}:{}),
    ...(reveal?{winner:r.sketchWinner??null,earned:r.earned}:{})};
 }
 function sketchWaiting(r){
@@ -48,13 +49,18 @@ function updateSketch(r,i,b,now){
    if(b.action==='sketch-guess'?previous!==null:typeof previous!=='string'||previous!==b.previous)return false;
    const guess=b.guess.trim();
    if(!guess||guess.length>90)return false;
+   if(previous!==guess&&i===r.sketchMarked)r.sketchMarked=null;
    r.answers[i]=guess;
-   if(previous===null&&sketchWaiting(r)[0]===artist){r.dueAt=now+answerWindow(r);r.reminded=false;}
+   if(sketchWaiting(r)[0]===artist){
+     if(r.sketchMarked!=null){r.sketchWinner=r.sketchMarked;finishRound(r,2);}
+     else if(previous===null){r.dueAt=now+answerWindow(r);r.reminded=false;}
+   }
    return true;
  }
  if((b.action==='sketch-pick'||b.action==='sketch-retry')&&i===artist&&r.art&&Number.isInteger(b.winner)&&typeof r.answers[b.winner]==='string'){
    if((b.action==='sketch-retry'||b.previous!==undefined)&&b.previous!==r.answers[b.winner])return false;
    if(b.action==='sketch-retry'){
+     if(b.winner===r.sketchMarked)r.sketchMarked=null;
      r.answers[b.winner]=null;
      r.sketchRetries??=r.names.map(()=>false);
      r.sketchRetries[b.winner]=true;
@@ -62,8 +68,13 @@ function updateSketch(r,i,b,now){
      r.reminded=false;
      return true;
    }
-   r.sketchWinner=b.winner;
-   finishRound(r,2);
+   r.sketchMarked=b.winner;
+   if(sketchWaiting(r)[0]===artist){r.sketchWinner=b.winner;finishRound(r,2);}
+   return true;
+ }
+ if(b.action==='sketch-end'&&(i===artist||i===0)){
+   r.sketchWinner=r.sketchMarked??null;
+   finishRound(r,r.sketchWinner===null?0:2);
    return true;
  }
  if(b.action==='sketch-pass'&&(i===artist||i===0)){

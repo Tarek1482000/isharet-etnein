@@ -38,6 +38,7 @@ export function roundGuide(s,context={}){
      :{heading:'دور '+who(s.turn),detail:'تابع نتيجة المحاولة. الدور بيتنقل بعد كل محاولة.'};
  }
  if(s.kind==='memory'){
+   if(s.selected==='')return {heading:'عدّيت الجولة',detail:'استنى باقي اللاعبين عشان تشوفوا الترتيب الصح.'};
    if(context.peeking)return {heading:'احفظ الرموز دلوقتي',detail:'بصّ عليها من الشمال لليمين. بعد ما تختفي هتضغط عليها بنفس الترتيب.'};
    if(s.selected===null)return {heading:'رجّع ترتيب الرموز',detail:'اضغط على الـ٤ رموز من الشمال لليمين بنفس الترتيب، وبعدين «أكد الترتيب».'};
  }

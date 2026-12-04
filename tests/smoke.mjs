@@ -116,7 +116,7 @@ test('Story turns keep the full story hidden until the finish',async()=>{
  await room.action(guest.token,'story-add',{round:0,step:1,line:secondLine});
  const third=await room.act('state');
  assert.equal(third.previous,secondLine);
- assert.match(third.twist,/^(اختمها|اقفل الحكاية)/);
+ assert.match(third.twist,/^(اختمها|اقفل الحكاية|حوّل حاجة)/);
  assert.equal(third.lines,undefined);
  assert.equal((await room.act('story-pass',{round:0,step:0})).step,2);
  const final=await room.act('story-add',{round:0,step:2,line:'السر كله كان في '+third.keyword+'.'});
@@ -272,4 +272,85 @@ test('Sketch guesses can be corrected, retried and reviewed with the original pr
  assert.equal(reveal.phase,'reveal');
  assert.equal(reveal.sketchPrompt,secret.sketchPrompt);
  assert.equal(reveal.attempts[1],'بطريق بيرقص');
+});
+
+test('All twelve storytellers get a turn within three rounds',async()=>{
+ const room=await createRoom('story',3);
+ const guests=await Promise.all(Array.from({length:11},(_,i)=>room.join('Story player '+i)));
+ const players=[room.host,...guests].sort((a,b)=>a.state.i-b.state.i);
+ let state=await room.act('start');
+ const authors=[];
+ for(let round=0;round<3;round++){
+   for(let step=0;step<4;step++){
+     authors.push(state.turn);
+     state=await room.action(players[state.turn].token,'story-pass',{round,step});
+   }
+   assert.equal(state.phase,'reveal');
+   state=await room.act('advance',{round});
+ }
+ assert.equal(new Set(authors).size,12);
+ assert.equal(state.recap.length,3);
+});
+test('The code turn picks up after the previous player',async()=>{
+ const room=await createRoom('code',3);
+ const guests=await Promise.all(Array.from({length:11},(_,i)=>room.join('Code player '+i)));
+ const players=[room.host,...guests].sort((a,b)=>a.state.i-b.state.i);
+ let state=await room.act('start');
+ for(const pattern of ['0123','1245','3450','4025','5320','2513']){
+   const seat=state.turn;
+   state=await room.action(players[seat].token,'pattern-submit',{round:0,pattern});
+   if(state.phase==='reveal')break;
+ }
+ assert.equal(state.phase,'reveal');
+ const nextSeat=(state.guesses.at(-1).i+1)%12;
+ const next=await room.act('advance',{round:0});
+ assert.equal(next.turn,nextSeat);
+});
+test('The artist can mark a guess while the remaining players keep guessing',async()=>{
+ const room=await createRoom('sketch',3);
+ const a=await room.join('Guess A');
+ const b=await room.join('Guess B');
+ await room.act('start');
+ await room.act('sketch-publish',{round:0,art:'000001010'});
+ await room.action(a.token,'sketch-guess',{round:0,guess:'قطة'});
+ const marked=await room.act('sketch-pick',{round:0,winner:a.state.i,previous:'قطة'});
+ assert.equal(marked.phase,'play');
+ assert.equal(marked.markedWinner,a.state.i);
+ const revealed=await room.action(b.token,'sketch-guess',{round:0,guess:'تمساح'});
+ assert.equal(revealed.phase,'reveal');
+ assert.equal(revealed.winner,a.state.i);
+ assert.equal(revealed.earned,2);
+});
+test('Memory allows a pass after the peek and reports correct count',async()=>{
+ const room=await createRoom('memory',3);
+ const a=await room.join('Memory A');
+ const b=await room.join('Memory B');
+ const first=await room.act('start');
+ assert.equal((await room.action(a.token,'memory-pass',{round:0})).selected,null);
+ const remaining=first.peekUntil-first.serverTime;
+ if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining+200));
+ const passed=await room.action(a.token,'memory-pass',{round:0});
+ assert.equal(passed.selected,'');
+ await room.action(b.token,'pattern-submit',{round:0,pattern:first.pattern});
+ const finished=await room.act('pattern-submit',{round:0,pattern:first.pattern});
+ assert.equal(finished.correct,2);
+ assert.equal(finished.earned,1);
+});
+test('Reactions stay on a round and the match recap keeps the result',async()=>{
+ const room=await createRoom('surprise',3,{activities:['match']});
+ const guest=await room.join('Reaction guest');
+ let state=await room.act('start');
+ await room.act('choose',{round:0,choice:0});
+ state=await room.action(guest.token,'choose',{round:0,choice:0});
+ assert.equal(state.earned,2);
+ assert.equal((await room.act('round-react',{round:0,reaction:'clap'})).reactionCounts.clap,1);
+ assert.equal((await room.action(guest.token,'round-react',{round:0,reaction:'clap'})).reactionCounts.clap,2);
+ assert.equal((await room.action(guest.token,'round-react',{round:0,reaction:'clap'})).reactionCounts.clap,1);
+ state=await room.act('advance',{round:0});
+ assert.equal(state.reactionCounts,undefined);
+ for(let round=1;round<3;round++){
+   await room.act('close',{round});
+   state=await room.act('advance',{round});
+ }
+ assert.deepEqual(state.recap,[{kind:'match',points:2},{kind:'match',points:0},{kind:'match',points:0}]);
 });

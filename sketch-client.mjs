@@ -20,10 +20,10 @@ function sketchMarkup(s){
    '<button type="button" class="spaced" data-action="sketch-pass">عدّي الجولة</button>';
  if(!s.art)return title;
  if(artist){
-   const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><div class="sketch-judge"><button type="button" data-sketch-winner="'+i+'">صح ✓</button><button type="button" data-sketch-retry="'+i+'">خليه يحاول تاني</button></div></li>':'').join('');
+   const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><div class="sketch-judge"><button type="button" data-sketch-winner="'+i+'" aria-pressed="'+(s.markedWinner===i)+'">'+(s.markedWinner===i?'اتحدد ✓':'صح ✓')+'</button><button type="button" data-sketch-retry="'+i+'">خليه يحاول تاني</button></div></li>':'').join('');
    return title+board+
      (guesses?'<ul class="answers sketch-attempts">'+guesses+'</ul>':'')+
-     '<button type="button" data-action="sketch-pass">اكشف العبارة من غير نقاط</button>';
+     (s.markedWinner!=null?'<p>التخمين اتحدد. النتيجة هتظهر لما الباقي يجاوبوا، أو تقدر تعرضها دلوقتي.</p><button type="button" data-action="sketch-end">اعرض النتيجة دلوقتي</button>':'<button type="button" data-action="sketch-pass">اكشف العبارة من غير نقاط</button>');
  }
  if(editingSketchGuess&&(editingSketchGuess.key!==guessRoundKey(s)||editingSketchGuess.previous!==s.selected))editingSketchGuess=null;
  const editing=editingSketchGuess!==null;
