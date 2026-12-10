@@ -22,12 +22,16 @@ jobs:
       - run: npm ci
       - run: npm run test:local
       - uses: actions/configure-pages@v5
+      - name: Mark deployed revision
+        run: printf '%s\n' "$GITHUB_SHA" > dist/pages/release.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pages
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -35,3 +39,23 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.65.2
+          npx playwright install --with-deps chromium
+      - name: Verify published revision and play a match
+        env:
+          LIVE_URL: ${{ needs.deploy.outputs.page_url }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node tests/live-pages.mjs
