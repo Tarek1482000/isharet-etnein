@@ -31,6 +31,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 input,select{background:#191127;color:var(--ink);border:1px solid var(--line);padding:10px;border-radius:10px;max-width:100%}#challenge-note{border:1px dashed #b18ada;background:#39224c;padding:10px 14px;border-radius:12px;color:var(--gold);margin:0 0 12px}
 [hidden]{display:none!important}@media(max-width:480px){header{gap:6px}.brand{font-size:1rem}.header-actions .link{font-size:.79rem;padding:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{min-height:178px;padding:11px}.tile strong{font-size:1rem}.tile small{font-size:.79rem}.tile-head{gap:4px}.tile .game-logo{width:60px;height:45px}.tile .tag{font-size:.64rem;padding:2px 6px;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.controls{gap:4px}.controls button{font-size:.78rem;min-height:48px}.game-actions button{padding:9px}.panel{padding:11px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
 .controls button,.stage canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.controls button[aria-pressed=true]{background:#f7a3bb;color:#29142c;border-color:#ffe0a2}
 </style>
 <style>
 /* Clear game discovery and a visible start action before the play field. */
@@ -159,7 +160,8 @@ function configureControls(id){
  const labels={left:['◀','شمال'],right:['▶','يمين'],up:['▲',id==='snake'?'فوق':'قدّام'],down:['▼',id==='snake'?'تحت':'رجوع'],brake:['',id==='breakout'?'إطلاق':'فرامل']};
  for(const b of $('controls').querySelectorAll('button')){const [symbol,label]=labels[b.dataset.key];b.hidden=!visible.includes(b.dataset.key);b.classList.remove('active');b.setAttribute('aria-label',label);b.replaceChildren();if(symbol){const icon=document.createElement('span');icon.textContent=symbol;icon.setAttribute('aria-hidden','true');b.append(icon);}const caption=document.createElement('span');caption.className='control-label';caption.textContent=label;b.append(caption);}
  $('controls').style.setProperty('--control-count',visible.length);
- $('control-help').textContent=id==='snake'?'استخدم الأسهم أو اسحب بإصبعك على الملعب لتغيير الاتجاه.':id==='breakout'?'اسحب على الملعب أو استخدم يمين وشمال لتحريك المضرب. اضغط إطلاق عشان تبدأ.':'خليك دايس على قدّام بإصبع، واضغط يمين أو شمال بإصبع تاني عشان تلف.';
+ $('control-help').textContent=id==='snake'?'استخدم الأسهم أو اسحب بإصبعك على الملعب لتغيير الاتجاه.':id==='breakout'?'اسحب على الملعب أو استخدم يمين وشمال لتحريك المضرب. اضغط إطلاق عشان تبدأ.':'لمسة على قدّام تشغّل الحركة. لمسة على يمين أو شمال تلفّ العربية. اضغط فرامل عشان تبطّأ.';
+ syncGearButtons();
 }
 function configureDifficulty(id,difficulty){
  $('difficulty-label').hidden=!hasDifficulty(id);if(!hasDifficulty(id))return;
@@ -283,7 +285,7 @@ function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paus
 function loop(now){
  if(!mode||s.done)return;const dt=Math.min(mode==='reaction'?.25:.05,Math.max(0,(now-last)/1000));last=now;
  if(!paused&&!document.hidden){
-  const controls={...keys,...pulse};pulse={};const oldScore=s.score,oldHits=s.hits,oldCheckpoint=s.checkpoint,oldLives=s.lives;
+  const controls={...tapDrivingControls(dt),...keys,...pulse};pulse={};const oldScore=s.score,oldHits=s.hits,oldCheckpoint=s.checkpoint,oldLives=s.lives;
   if(mode==='race')raceStep(s,controls,dt);else if(mode==='snake')snakeStep(s,controls,dt);else if(mode==='breakout')breakoutStep(s,controls,dt);else if(mode==='reaction')reactionStep(s,dt);else driveStep(s,controls,dt);
   if(s.score>oldScore||s.checkpoint>oldCheckpoint)beep(680,.08);if(s.hits>oldHits||s.lives<oldLives)beep(150,.12);renderGame();
   if(s.done){
@@ -299,6 +301,35 @@ function loop(now){
 }
 const heldButtons=new Map();
 const heldKeys=new Map();
+let gear=null,turn=null,turnRemaining=0;
+function usesTapDriving(id){return id==='parking'||id==='delivery'||id==='race';}
+function syncGearButtons(){
+ for(const button of $('controls').querySelectorAll('[data-key]')){
+  const key=button.dataset.key;
+  if(usesTapDriving(mode)&&['up','down','brake'].includes(key)){
+   button.setAttribute('aria-pressed',String(gear===key));
+  }else button.removeAttribute('aria-pressed');
+ }
+}
+function tapDriving(key){
+ if(key==='left'||key==='right'){
+  turn=key;
+  turnRemaining=.18;
+ }else{
+  gear=gear===key?null:key;
+  syncGearButtons();
+ }
+}
+function tapDrivingControls(dt){
+ const controls={};
+ if(!usesTapDriving(mode))return controls;
+ if(gear)controls[gear]=true;
+ if(turnRemaining>0){
+  controls[turn]=true;
+  turnRemaining=Math.max(0,turnRemaining-dt);
+ }
+ return controls;
+}
 function syncControl(key){
  const held=[...heldButtons.values()].some(button=>button.dataset.key===key)||[...heldKeys.values()].includes(key);
  if(held)keys[key]=true;else delete keys[key];
@@ -310,6 +341,10 @@ function resetControls(){
  keys={};
  pulse={};
  gesture=null;
+ gear=null;
+ turn=null;
+ turnRemaining=0;
+ syncGearButtons();
 }
 function releasePointer(e){
  const button=heldButtons.get(e.pointerId);
@@ -352,7 +387,7 @@ for(const button of $('controls').querySelectorAll('[data-key]')){
  const key=button.dataset.key;
  button.addEventListener('contextmenu',e=>e.preventDefault());
  button.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!isCanvas(mode)||paused||s?.done)return;
+  if(e.button!==0||!isCanvas(mode)||usesTapDriving(mode)||paused||s?.done)return;
   e.preventDefault();
   heldButtons.set(e.pointerId,button);
   try{button.setPointerCapture(e.pointerId);}catch{}
@@ -360,7 +395,11 @@ for(const button of $('controls').querySelectorAll('[data-key]')){
   pulse[key]=true;
   button.classList.add('active');
  });
- button.addEventListener('click',e=>{if(e.detail===0&&!paused&&!s?.done)pulse[key]=true;});
+ button.addEventListener('click',e=>{
+  if(paused||s?.done)return;
+  if(usesTapDriving(mode))tapDriving(key);
+  else if(e.detail===0)pulse[key]=true;
+ });
 }
 let gesture=null;
 const pointerX=e=>{const r=canvas.getBoundingClientRect();return Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width));};

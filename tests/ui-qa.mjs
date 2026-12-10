@@ -14,11 +14,13 @@ test('Arcade keeps independent touches held and clears cancelled or interrupted 
   node.classList=new Set();
   node.classList.remove=node.classList.delete.bind(node.classList);
   node.setPointerCapture=()=>{};
+  node.setAttribute=()=>{};
+  node.removeAttribute=()=>{};
   return node;
  }
  const up=target('up'),left=target('left'),window=target(),canvas=target(),document=target();
  const controls={querySelectorAll:()=>[up,left]};
- const api=vm.runInNewContext('let mode="race",s={},paused=false,keys={},pulse={};\n'+code+'\n;({keys:()=>keys})',{
+ const api=vm.runInNewContext('let mode="breakout",s={},paused=false,keys={},pulse={};\n'+code+'\n;({keys:()=>keys, selectRace:()=>{mode="race";}, tapDrivingControls})',{
   window,canvas,document,$:()=>controls,isCanvas:()=>true
  });
  const fire=(node,type,pointerId)=>node.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{pointerId,button:0}));
@@ -34,6 +36,16 @@ test('Arcade keeps independent touches held and clears cancelled or interrupted 
  window.dispatchEvent(new Event('blur'));
  assert.equal(api.keys().left,undefined);
  assert.equal(left.classList.has('active'),false);
+ api.selectRace();
+ fire(up,'pointerdown',4);
+ assert.equal(api.keys().up,undefined);
+ up.dispatchEvent(new Event('click'));
+ left.dispatchEvent(new Event('click'));
+ assert.equal(api.tapDrivingControls(.2).left,true);
+ assert.equal(api.tapDrivingControls(.01).left,undefined);
+ assert.equal(api.tapDrivingControls(.01).up,true);
+ window.dispatchEvent(new Event('blur'));
+ assert.equal(api.tapDrivingControls(.01).up,undefined);
 });
 
 test('Built home and arcade scripts compile, and UI integration has no unresolved placeholders',async()=>{
