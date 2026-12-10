@@ -41,6 +41,18 @@ test('XO rotates competitors, rejects invalid and stale moves, and detects wins'
  }
  assert.equal(s.winner,0);assert.equal(s.phase,'reveal');assert.equal(s.line.length,3);
  s=await room.act('advance',{round:0});assert.deepEqual(s.players,[1,2]);assert.equal(s.moves,0);
+ for(const [step,cell] of [0,1,2,4,3,5,7,6,8].entries()){
+   s=await room.action(step%2?watcher.token:guest.token,'duel-move',{round:1,step,cell});
+ }
+ assert.equal(s.phase,'reveal');assert.equal(s.winner,null);
+ s=await room.act('advance',{round:1});assert.deepEqual(s.players,[2,0]);
+ s=await room.act('close',{round:2});assert.equal(s.phase,'reveal');
+ s=await room.act('advance',{round:2});assert.equal(s.phase,'end');
+ assert.deepEqual(s.recap,[
+   {kind:'xo',points:2,players:[0,1],winner:0,outcome:'win'},
+   {kind:'xo',points:2,players:[1,2],winner:null,outcome:'draw'},
+   {kind:'xo',points:0,players:[2,0],winner:null,outcome:'closed'}
+ ]);
 });
 
 test('Connect four uses gravity and determines a horizontal winner',async()=>{

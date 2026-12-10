@@ -1207,11 +1207,17 @@ const modeCards=[
 ];
 const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
 function isDuel(s){return s?.kind==='xo'||s?.kind==='connect4';}
+function duelSeats(s,players,marks,activePlayer=null){
+ return '<div class="versus" aria-label="المتنافسين">'+players.map((id,slot)=>
+  '<div class="versus-seat'+(id===activePlayer?' current':'')+'"><span aria-hidden="true">'+marks[slot]+'</span><strong>'+safe(s.names[id]??'لاعب')+'</strong>'+(id===s.i?'<small>أنت</small>':'')+'</div>'
+ ).join('<span class="versus-divider">ضد</span>')+'</div>';
+}
 function duelMarkup(s){
  const xo=s.kind==='xo', cols=xo?3:7, marks=xo?['❌','⭕']:['🔴','🟡'];
  const active=s.phase==='play'&&s.turn===s.i;
  const status=s.phase==='reveal'?(s.winner!==null?'الفائز: '+s.names[s.winner]:s.earned?'تعادل!':'الجولة اتقفلت'):s.turn===s.i?'دورك دلوقتي':'دور '+s.names[s.turn];
- return '<h2 class="mode-label">'+modeTitles[s.kind]+'</h2><p>'+marks[0]+' '+safe(s.names[s.players[0]])+' · '+marks[1]+' '+safe(s.names[s.players[1]])+'</p><p class="tag">'+safe(status)+'</p><div class="duel-board" style="--cols:'+cols+'">'+s.board.map((mark,index)=>{
+ const spectator=!s.players.includes(s.i);
+ return '<h2 class="mode-label">'+modeTitles[s.kind]+'</h2>'+duelSeats(s,s.players,marks,s.phase==='play'?s.turn:null)+'<p class="clue" role="status">'+safe(status)+(spectator?' · أنت بتتفرّج على الجولة دي':'')+'</p><div class="duel-board" style="--cols:'+cols+'">'+s.board.map((mark,index)=>{
    const cell=xo?index:index%cols;
    const enabled=active&&(xo?mark===null:s.board[cell]===null);
    return '<button type="button" data-duel-cell="'+cell+'" aria-label="'+(xo?'خانة ':'عمود ')+digit(cell+1)+(mark===null?'':' '+marks[mark])+'" '+(enabled?'':'disabled')+' class="'+(s.line.includes(index)?'winning':'')+'">'+(mark===null?'·':marks[mark])+'</button>';
@@ -1321,11 +1327,29 @@ function matchRecap(s){
    if(!round){streak=0;return '';}
    if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
    const title=modeTitles[round.kind]??classicRoundTitles[round.kind];
+   if(Array.isArray(round.players)){
+     const result=round.outcome==='win'?'الفائز: '+(s.names[round.winner]??'لاعب'):round.outcome==='draw'?'تعادل':'الجولة اتقفلت من غير فائز';
+     return '<li class="recap-duel"><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+safe(round.players.map(id=>s.names[id]??'لاعب').join(' ضد '))+'</span><b>'+safe(result)+'</b></li>';
+   }
    return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢</span></li>';
  }).join('');
  return '<div class="match-highlights"><span class="tag">جولات جبتوا فيها نقط '+digit(scored)+'</span>'+
    (best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+
    '</div><details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
+}
+function finalScoreMarkup(s){
+ if(!['xo','connect4'].includes(s.mode))return '<p>لعبتوا كفريق واحد وجمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة.</p>';
+ const duels=(s.recap??[]).filter(round=>Array.isArray(round?.players));
+ if(!duels.length)return '<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>';
+ const wins=new Map();
+ let draws=0;
+ for(const round of duels){
+  for(const id of round.players)if(!wins.has(id))wins.set(id,0);
+  if(round.outcome==='win')wins.set(round.winner,(wins.get(round.winner)??0)+1);
+  if(round.outcome==='draw')draws++;
+ }
+ const ranked=[...wins].sort((a,b)=>b[1]-a[1]);
+ return '<h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
 }
 __HOME_CLIENT__
 function draw(){
@@ -1353,7 +1377,7 @@ function draw(){
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
-   markup='<div class="art" aria-hidden="true"><span>✦</span></div><h2 class="spaced">الماتش خلص!</h2><p>جمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة مع بعض.</p>'+matchRecap(s)+bluffMatchMarkup(s)+
+   markup='<h2 class="spaced">نتيجة الماتش</h2>'+finalScoreMarkup(s)+matchRecap(s)+bluffMatchMarkup(s)+
      (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';

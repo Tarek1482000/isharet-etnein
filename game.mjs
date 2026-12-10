@@ -425,7 +425,13 @@ async function checkLateRooms(env,now){
 const roundReactionKeys=['clap','laugh','eyes','fire'];
 function finishRound(r,points){
  const [kind]=cardAt(r,r.round);
- (r.recap??=[])[r.round]={kind,points};
+ const result={kind,points};
+ if(duelModes.includes(kind)){
+   result.players=duelPlayers(r);
+   result.winner=r.duel.winner;
+   result.outcome=r.duel.winner!==null?'win':points>0?'draw':'closed';
+ }
+ (r.recap??=[])[r.round]=result;
  r.score+=points;
  r.earned=points;
  r.phase='reveal';
