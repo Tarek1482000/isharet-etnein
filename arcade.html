@@ -211,7 +211,12 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
   $('difficulty-label').hidden=boardOpponent==='local';
   boardTurn=0;
   board={board:Array(boardSize(id)[0]*boardSize(id)[1]).fill(null),line:[],done:false,winner:null};
-  if(boardOpponent==='local')$('game-help').textContent=(id==='xo'?'وصل ٣ علامات قبل صاحبك.':'وصل ٤ قطع قبل صاحبك.')+' سلّم الجهاز لصاحب الدور بعد كل حركة.';
+  $('game-phase').textContent='';
+  if(boardOpponent==='local'){
+   $('title').lastElementChild.textContent=id==='xo'?'X O مع صاحبك':'وصّل أربعة مع صاحبك';
+   $('instructions').textContent='لاعبين على نفس الجهاز.';
+   $('game-help').textContent=(id==='xo'?'وصل ٣ علامات قبل صاحبك.':'وصل ٤ قطع قبل صاحبك.')+' سلّم الجهاز لصاحب الدور بعد كل حركة.';
+  }
   renderBoard();
   return;
  }
@@ -256,7 +261,6 @@ function renderBoard(){
  stats([[names[0],marks[0]],[names[1],marks[1]],['الدور',board.done?'انتهى':names[thinking?1:boardTurn]]]);
  const move=mode==='xo'?'خانة فاضية.':'عمود فيه مكان.';
  $('board-status').textContent=board.done?'انتهى الماتش.':thinking?'الكمبيوتر بيلعب، استنى لحظة.':boardOpponent==='local'?'دور '+names[boardTurn]+' '+marks[boardTurn]+' — اختار '+move:'دورك — اختار '+move;
- if(!board.done)$('game-phase').textContent=$('board-status').textContent;
  const legal=boardMoves(mode,board.board);
  for(let i=0;i<board.board.length;i++){const cell=mode==='xo'?i:i%cols,b=document.createElement('button');b.type='button';b.textContent=board.board[i]===null?'·':marks[board.board[i]];b.disabled=thinking||board.done||!legal.includes(cell);const occupant=board.board[i]===null?'فاضية':names[board.board[i]];b.setAttribute('aria-label',(mode==='xo'?'خانة '+(i+1):'عمود '+(cell+1)+'، صف '+(Math.floor(i/cols)+1))+'، '+occupant);if(board.line.includes(i))b.classList.add('win');b.onclick=()=>playBoard(cell);$('board').append(b);}
 }
