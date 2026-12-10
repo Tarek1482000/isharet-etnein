@@ -7,6 +7,7 @@
 - Keep actionable errors close to the relevant action, preserve user input on failure, and avoid exposing internal server details.
 - Use free-tier services only. Keep server-only secrets out of the repository and static frontend. Keep D1 authoritative until its data is safely migrated, verified, and the Supabase cutover is explicitly ready.
 - Before publishing, run `npm run test:local`, check relevant browser flows when available, and verify deployment results. Do not claim a feature or deployment is tested unless it actually passed.
+- For each requested app update, own the release end to end. Implement and test it, publish it on `main` after checking the remote branch, verify GitHub Pages deployment and its live checks, and test the changed path on the public site. If a release is blocked, report the exact failing or waiting step and which site still serves the previous revision.
 - Retain durable lessons in this file when specific to Lamma Laab; capture reusable, independently useful procedures in project or personal skills without duplicating rules or storing credentials.
 
 The UI/UX Pro Max skill is vendored from Next Level Builder under its included MIT license; upstream snapshot `6bebbb93e759b849b259e86804f1b281aacd3ddc`.
