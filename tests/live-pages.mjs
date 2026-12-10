@@ -64,6 +64,40 @@ try {
   await page.getByRole('textbox', {name: 'كود الدعوة'}).waitFor();
   await page.goBack({waitUntil: 'domcontentloaded'});
 
+  const host = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+  const guest = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+  await host.goto(base.href, {waitUntil:'domcontentloaded'});
+  await host.getByRole('link',{name:/اعمل أوضة جديدة/}).tap();
+  await host.getByLabel('اسمك في اللعبة').fill('QA host');
+  await host.locator('[data-home-mode="code"]').tap();
+  await host.getByRole('button',{name:'افتح أوضة',exact:true}).tap();
+  await host.getByRole('button',{name:'شارك رابط الدعوة'}).waitFor();
+  const invite = await host.locator('#link').inputValue();
+  await guest.goto(invite,{waitUntil:'domcontentloaded'});
+  await guest.getByLabel('اسمك في اللعبة').fill('QA guest');
+  await guest.getByRole('button',{name:'ادخل الأوضة',exact:true}).tap();
+  await host.getByRole('button',{name:'ابدأ اللعب'}).tap();
+  for(const player of [host,guest]){
+    await player.getByText('محاولة ١ من ٦',{exact:true}).waitFor();
+    const nav = player.locator('#pushButton');
+    await nav.waitFor();
+    assert.equal(await nav.textContent(),'تنبيه');
+    assert.equal(await nav.evaluate(button=>button.scrollWidth<=button.clientWidth && button.offsetHeight>=44),true);
+  }
+  const active = await host.locator('[data-symbol]').count() ? host : guest;
+  for(const symbol of [2,1,4,0])await active.locator('[data-symbol="'+symbol+'"]').tap();
+  await active.getByRole('button',{name:'أكد الترتيب'}).tap();
+  for(const player of [host,guest]){
+    const feedback=player.locator('.code-feedback').first();
+    await feedback.waitFor();
+    const counts=(await feedback.locator('dd').allTextContents()).map(value=>'٠١٢٣٤'.indexOf(value));
+    assert.equal(counts.length,3);
+    assert.ok(counts.every(value=>value>=0));
+    assert.equal(counts.reduce((total,value)=>total+value,0),4);
+  }
+  await host.close();
+  await guest.close();
+
   await page.getByRole('link', {name: /نفس الجهاز/}).tap();
   await page.getByRole('heading', {name: 'X O مع صاحبك'}).waitFor();
   await page.locator('#game-help').getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
@@ -80,7 +114,7 @@ try {
   await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
-  console.log('Live checks passed: Pages, Worker CORS, signup guidance, invite form, mobile-size local match, win, replay.');
+  console.log('Live checks passed: Pages, Worker CORS, signup, invites, online code feedback and compact navigation, local multiplayer, win and replay.');
 } finally {
   await browser.close();
 }

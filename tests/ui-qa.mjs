@@ -20,6 +20,25 @@ test('Code feedback counts each symbol once and matches the reported three attem
  assert.equal(disjoint.exact+disjoint.misplaced,0);
 });
 
+test('Code shows the latest attempt first, labels all counts, and credits the solver',()=>{
+ const source=readFileSync(new URL('../pattern-client.mjs',import.meta.url),'utf8');
+ const render=vm.runInNewContext(source+'\n;patternsMarkup',{
+   digit:String,safe:String,modeTitles:{code:'فك الشفرة'}
+ });
+ const round={
+   kind:'code',phase:'play',i:0,turn:1,names:['نور','tarek'],
+   guesses:[{pattern:'2140',exact:1,misplaced:2,i:0},{pattern:'1235',exact:0,misplaced:3,i:1}]
+ };
+ const play=render(round);
+ assert.match(play,/محاولة 3 من ٦/);
+ assert.ok(play.indexOf('محاولة 2 · <bdi>tarek')<play.indexOf('محاولة 1 · <bdi>نور'));
+ assert.match(play,/<dt>في مكانه الصح<\/dt><dd>0<\/dd>.*<dt>في مكان تاني<\/dt><dd>3<\/dd>.*<dt>مش في الشفرة<\/dt><dd>1<\/dd>/);
+ assert.doesNotMatch(play,/data-action="pattern-submit"/);
+ round.guesses.push({pattern:'2451',exact:4,misplaced:0,i:0});
+ const reveal=render({...round,phase:'reveal',earned:2,pattern:'2451'});
+ assert.match(reveal,/<bdi>نور<\/bdi> فكّ الشفرة في محاولة 3/);
+});
+
 test('Room notifications auto-start only after granted permission and respect opt-out',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('function autoRoomPush(){'),html.indexOf('async function registerNotifications(){'));

@@ -212,9 +212,11 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .pattern-history small{display:block}
 .pattern-slots .pattern-position,.pattern-entry .pattern-position{display:block;color:var(--muted);font-size:.69rem;line-height:1.2}
 .pattern-entry{display:inline-flex;min-width:25px;flex-direction:column;align-items:center}
-.code-feedback{display:flex;flex-wrap:wrap;gap:6px;font-size:.85rem}
-.code-feedback span{padding:3px 7px;border:1px solid var(--line);border-radius:8px}
-.code-feedback b{color:var(--mint)}
+.code-history-title{margin:16px 0 3px;font-size:1rem}
+.pattern-history li:has(.code-feedback){display:grid;grid-template-columns:1fr;gap:8px}
+.code-feedback{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;text-align:center;font-size:.8rem}
+.code-feedback div{display:flex;flex-direction:column-reverse;padding:4px;border:1px solid var(--line);border-radius:8px}
+.code-feedback dd{margin:0;font-size:1.12rem;font-weight:800;color:var(--mint)}
 
 #story-line{width:100%;resize:vertical;min-height:92px;border:1px solid var(--line);background:#171124;color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit}
 .story-lines{padding-inline-start:1.55rem}
@@ -281,7 +283,9 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 main:has(#room-players:not([hidden])) #screen{scroll-margin-top:158px}
 @media(max-width:420px){#room-players .player-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
-.mobile-nav button{min-height:44px;overflow-wrap:anywhere}
+.mobile-nav button{min-height:44px;white-space:nowrap;touch-action:manipulation}
+.mobile-nav #pushButton{position:relative}
+.mobile-nav #pushButton[data-needs-permission=true]::after{content:'';position:absolute;inset-block-start:5px;inset-inline-end:5px;width:6px;height:6px;border-radius:50%;background:var(--gold)}
 select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media(max-width:420px){.mobile-nav{gap:4px;padding-inline:6px}.mobile-nav button{padding-inline:5px;font-size:.82rem}.invite-item{grid-template-columns:minmax(0,1fr)}.invite-item button{width:100%}}
 @media(prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none;border-inline-end-color:currentColor}}
@@ -298,7 +302,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
   <button type="button" id="helpButton">الشرح</button>
   <button type="button" id="soundButton">الصوت</button>
-  <button type="button" id="pushButton" hidden>التنبيه</button>
+  <button type="button" id="pushButton" hidden>تنبيه</button>
 </nav>
 <dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
@@ -1503,7 +1507,7 @@ function draw(){
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
-   markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span><span class="score">'+digit(s.score)+' نقطة للفريق</span>'+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
+   markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+(isDuel(s)?'<span class="tag">مواجهة فردية</span>':'<span class="score">'+digit(s.score)+' نقطة للفريق</span>')+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
    markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
@@ -1574,10 +1578,11 @@ function draw(){
  homeLink.hidden=!joining;
  updateRoomPresence(s);
  gameButton.hidden=!s;
- document.querySelector('#pushButton').hidden=!s;
- if(s&&pushSupported&&Notification.permission==='default'&&pushPreference()!=='off'){
-   document.querySelector('#pushButton').textContent='فعّل تنبيهات الأوضة';
- }else document.querySelector('#pushButton').textContent='التنبيهات';
+ const pushButton=document.querySelector('#pushButton');
+ pushButton.hidden=!s;
+ const needsPermission=Boolean(s&&pushSupported&&Notification.permission==='default'&&pushPreference()!=='off');
+ pushButton.dataset.needsPermission=String(needsPermission);
+ pushButton.setAttribute('aria-label',needsPermission?'فعّل تنبيه الأوضة':'تنبيه الأوضة');
  chatButton.hidden=!s?.names[1];
  drawChat(s);
  renderSocial();
