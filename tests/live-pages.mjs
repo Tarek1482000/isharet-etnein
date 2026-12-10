@@ -85,7 +85,14 @@ try {
     assert.equal(await nav.evaluate(button=>button.scrollWidth<=button.clientWidth && button.offsetHeight>=44),true);
   }
   const active = await host.locator('[data-symbol]').count() ? host : guest;
-  for(const symbol of [2,1,4,0])await active.locator('[data-symbol="'+symbol+'"]').tap();
+  await active.locator('.pattern-keys').evaluate(pad=>pad.scrollIntoView({block:'center'}));
+  for(const [index,symbol] of [2,1,4,0].entries()){
+    const button=active.locator('[data-symbol="'+symbol+'"]');
+    const box=await button.boundingBox();
+    assert.ok(box.width>=44 && box.height>=44);
+    await button.tap();
+    assert.equal(await active.locator('.pattern-slots > span').nth(index).getByRole('img').count(),1);
+  }
   await active.getByRole('button',{name:'أكد الترتيب'}).tap();
   for(const player of [host,guest]){
     const feedback=player.locator('.code-feedback').first();

@@ -201,10 +201,12 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .duration-picks .pick{padding:8px;text-align:center}
 .activity-settings{margin:8px 0}
 .pattern-line{display:inline-flex;gap:8px;white-space:nowrap;line-height:1.4;font-size:1.22rem;vertical-align:middle}
-.pattern-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.pattern-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
 .pattern-slots>span{font-size:1.55rem;text-align:center;padding:10px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
-.pattern-keys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.pattern-keys button{padding:0;min-width:0;min-height:44px;font-size:1.25rem}
+.pattern-keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.pattern-keys button{padding:0;min-width:0;min-height:48px;font-size:1.25rem;touch-action:manipulation;scroll-margin-block:96px}
+.pattern-actions button{touch-action:manipulation;scroll-margin-block:96px}
+@media(max-width:360px){.pattern-keys{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pattern-actions{display:grid;grid-template-columns:auto 1fr;gap:8px;margin:9px 0}
 .memory-peek{text-align:center;padding:14px 0;border-radius:14px;background:var(--card)}
 .memory-peek .pattern-line{font-size:clamp(1.9rem,10vw,3.05rem);gap:10px}
