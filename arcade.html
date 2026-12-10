@@ -32,6 +32,32 @@ input,select{background:#191127;color:var(--ink);border:1px solid var(--line);pa
 [hidden]{display:none!important}@media(max-width:480px){header{gap:6px}.brand{font-size:1rem}.header-actions .link{font-size:.79rem;padding:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{min-height:178px;padding:11px}.tile strong{font-size:1rem}.tile small{font-size:.79rem}.tile-head{gap:4px}.tile .game-logo{width:60px;height:45px}.tile .tag{font-size:.64rem;padding:2px 6px;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.controls{gap:4px}.controls button{font-size:.78rem;min-height:48px}.game-actions button{padding:9px}.panel{padding:11px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
 .controls button,.stage canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .controls button[aria-pressed=true]{background:#f7a3bb;color:#29142c;border-color:#ffe0a2}
+:root{--bg:#08121d;--panel:#132435;--surface:#192e42;--ink:#f5fbff;--muted:#b8cbdc;--text-muted:#bed1e0;--line:#49617a;--accent:#73ead7;--gold:#ffdc96;--pink:#f397a9}
+body{background:radial-gradient(ellipse at top right,#17374c,transparent 55%),var(--bg)}
+header{margin-bottom:18px}.brand{color:var(--accent)}
+button,a.link{background:#203850}.primary,.game-actions .primary{background:var(--accent);color:#082723}
+#hub .hero{background:linear-gradient(125deg,#193a4e,#102634);border-color:#486b80}
+#hub .hero::after,.hero-steps{display:none}
+.daily-card,.player-settings,.panel,.game-setup{background:var(--panel);border-color:var(--line)}
+.tile{background:#182d40;border-color:#49617a;min-height:164px}
+.tile:hover,.tile:focus-visible{background:#243e54}
+.tile .arrow{background:#0c2030;color:#9df4e5}
+.filters button[aria-pressed=true]{background:var(--accent);color:#082723}
+#game{padding:clamp(12px,2.8vw,26px);margin-top:12px}
+.game-header{gap:8px}.game-header h2{margin-block:0;font-size:clamp(1.4rem,4vw,2.1rem)}
+.game-setup{border-radius:14px;margin:8px 0;padding:10px 12px}
+.game-setup .game-help{margin-bottom:8px}
+.game-phase{margin:7px 0 0}.game-phase:empty{display:none}
+.play-area{max-width:680px}.stage{background:#0a1520}
+canvas{object-fit:contain;max-height:clamp(140px,41svh,420px);margin:auto}
+.control-dock{position:sticky;bottom:0;z-index:2;padding:6px 8px max(8px,env(safe-area-inset-bottom));border:1px solid #49617a;background:#112537;border-radius:14px;margin-top:8px}
+.control-help{margin:1px 0 6px;text-align:start;font-size:.82rem}
+.controls{margin:0;gap:6px}
+.controls button{min-height:54px;border-radius:10px;background:#24445c;font-size:.95rem;min-width:0}
+.controls button[data-key=brake]{background:#543343;color:#fff0f3}
+.controls button[aria-pressed=true],.controls button.active{background:var(--accent);color:#082723;border-color:#9df4e5;transform:none}
+.controls button:disabled{opacity:.55}
+@media(max-width:640px){main{width:calc(100% - 16px);padding-top:8px}header{margin-bottom:8px}.game-header>div{flex:1 1 160px}#instructions{display:none}.header-actions button,.header-actions .link,#back{padding-inline:9px}.stats{margin:7px 0}.controls button{min-height:52px}.control-label{font-size:.74rem}}
 </style>
 <style>
 /* Clear game discovery and a visible start action before the play field. */
@@ -70,9 +96,11 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
   <div id="board" class="board" hidden></div>
   <div id="drive" class="play-area" hidden>
     <div class="stage"><canvas id="canvas" width="600" height="420" aria-label="ملعب اللعبة" aria-describedby="game-help"></canvas></div>
-    <p class="control-help" id="control-help">اضغط مطولًا على أزرار التحكم للحركة.</p>
+    <div class="control-dock">
+    <p class="control-help" id="control-help"></p>
     <div id="controls" class="controls" aria-label="أزرار التحكم">
       <button type="button" data-key="left" aria-label="شمال">◀</button><button type="button" data-key="up" aria-label="فوق أو تشغيل">▲</button><button type="button" data-key="brake" aria-label="فرامل أو إطلاق">فرامل</button><button type="button" data-key="down" aria-label="تحت أو رجوع">▼</button><button type="button" data-key="right" aria-label="يمين">▶</button>
+    </div>
     </div>
   </div>
   <div id="reaction" class="play-area" hidden>
@@ -175,7 +203,7 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false){
  const gameHelp={parking:'الهدف: اركن العربية جوه المربع الأخضر من غير خبطات. التحكم: الأسهم أو أزرار الشاشة.',delivery:'الهدف: وصل الطلبات بالترتيب ١، ٢، ٣. التحكم: الأسهم أو أزرار الشاشة.',race:'الهدف: اسبق العربية الزرقا واتجنب العربيات في الطريق. التحكم: الأسهم أو أزرار الشاشة.',snake:'الهدف: كل الأكل واجمع أكبر عدد نقاط من غير ما تخبط الحيط أو جسم الثعبان. التحكم: الأسهم أو السحب.',breakout:'الهدف: كسّر كل الطوب قبل ما تخلص فرصك. اتحرك يمين وشمال واضغط إطلاق أو المسطرة.',reaction:'الهدف: اضغط بسرعة لما الزر يقول «اضغط!» بعد ما يتحول للأخضر. ينفع تستخدم المسطرة.',xo:'اختار خانة فاضية. اعمل ٣ علامات ورا بعض بالعرض أو بالطول أو بالقطر قبل الكمبيوتر.',connect4:'اختار أي عمود فيه مكان فاضي. اعمل ٤ علامات متصلة قبل الكمبيوتر.'};
  $('game-help').textContent=gameHelp[id];$('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ اضغط «ابدأ اللعب» لما تكون مستعد.';$('title').focus();
  if(isBoard(id)){board={board:Array(boardSize(id)[0]*boardSize(id)[1]).fill(null),line:[],done:false,winner:null};renderBoard();return;}
- paused=true;$('pause').textContent='ابدأ اللعب';$('pause').setAttribute('aria-pressed','false');
+ paused=true;setControlAvailability(false);$('pause').textContent='ابدأ اللعب';$('pause').setAttribute('aria-pressed','false');
  if(id==='race')s=newRace(sessionDifficulty);else if(id==='snake')s=newSnake(seed);else if(id==='breakout')s=newBreakout();else if(id==='reaction')s=newReaction(seed);else s=newDrive(id,level);
  currentSeed=Number.isInteger(s.seed)?s.seed:null;
  if(id==='snake')$('instructions').textContent+=' استخدم الأسهم، أو اسحب بإصبعك على الملعب.';
@@ -184,7 +212,7 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false){
  else $('instructions').textContent+=' استخدم الأسهم أو أزرار الشاشة؛ زر قدام للتسارع.';
  renderGame();last=performance.now();frame=requestAnimationFrame(loop);
 }
-function finish(text,score){$('message').hidden=false;$('message').textContent=text+' · '+score+' نقطة';$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=false;$('share').textContent='تحدّى أصحابك';if(score>0)saveRecord(score);resetControls();$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
+function finish(text,score){$('message').hidden=false;$('message').textContent=text+' · '+score+' نقطة';$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=false;$('share').textContent='تحدّى أصحابك';if(score>0)saveRecord(score);resetControls();setControlAvailability(false);$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
 $('share').onclick=async()=>{
  const url=new URL('/arcade',location.origin);url.searchParams.set('game',mode);if(mode==='parking')url.searchParams.set('level',level);if(hasDifficulty(mode))url.searchParams.set('difficulty',sessionDifficulty);if(currentSeed!==null)url.searchParams.set('seed',String(currentSeed));
  const text='جبت '+lastScore+' نقطة في '+games[mode].title+' على لمّة لعب. تقدر تعدّيني؟';
@@ -281,7 +309,7 @@ function renderReaction(){
 function hitReaction(){if(mode!=='reaction'||paused||s.done)return;if(s.phase==='go')s.elapsed+=Math.min(.25,Math.max(0,(performance.now()-last)/1000));reactionPress(s);renderReaction();beep(s.last?.reason==='hit'?660:230);}
 $('reaction-pad').onclick=hitReaction;
 function renderGame(){if(mode==='reaction')renderReaction();else if(mode==='snake')renderSnake();else if(mode==='breakout')renderBreakout();else renderDrive();}
-function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;resetControls();$('pause').textContent=paused?'كمّل اللعب':'إيقاف مؤقت';$('game-phase').textContent=paused?'اللعبة متوقفة مؤقتًا. اضغط كمّل اللعب لما تكون جاهز.':'اللعبة شغالة — ركّز على الملعب!';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}}
+function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;resetControls();setControlAvailability(!paused);$('pause').textContent=paused?'كمّل اللعب':'إيقاف مؤقت';$('game-phase').textContent=paused?'اللعبة متوقفة مؤقتًا. اضغط كمّل اللعب لما تكون جاهز.':'اللعبة شغّالة. أزرار التحكم تحت الملعب.';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}}
 function loop(now){
  if(!mode||s.done)return;const dt=Math.min(mode==='reaction'?.25:.05,Math.max(0,(now-last)/1000));last=now;
  if(!paused&&!document.hidden){
@@ -301,6 +329,9 @@ function loop(now){
 }
 const heldButtons=new Map();
 const heldKeys=new Map();
+function setControlAvailability(enabled){
+ for(const button of $('controls').querySelectorAll('[data-key]'))button.disabled=!enabled;
+}
 let gear=null,turn=null,turnRemaining=0;
 function usesTapDriving(id){return id==='parking'||id==='delivery'||id==='race';}
 function syncGearButtons(){
@@ -423,7 +454,11 @@ $('pause').onclick=()=>togglePause();$('difficulty').onchange=()=>start(mode,lev
 $('restart').onclick=()=>start(mode,level,sessionDifficulty,currentSeed,fromChallenge);$('next').onclick=()=>start('parking',level+1);
 $('back').onclick=()=>{const previous=mode;version++;cancelAnimationFrame(frame);resetControls();mode=null;$('share').hidden=true;$('game').hidden=true;$('hub').hidden=false;showRecords();const tile=$('tiles').querySelector('[data-game="'+previous+'"]');(tile||$('hub-title')).focus();};
 const challenge=new URLSearchParams(location.search),requested=challenge.get('game');
-if(Object.hasOwn(games,requested)){const value=Number(challenge.get('level')),rawSeed=challenge.get('seed'),seed=rawSeed===null?null:Number(rawSeed);start(requested,requested==='parking'&&Number.isInteger(value)&&value>=0&&value<3?value:0,challenge.get('difficulty'),Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff?seed:null,true);}
+if(Object.hasOwn(games,requested)){
+ const value=Number(challenge.get('level')),rawSeed=challenge.get('seed'),seed=rawSeed===null?null:Number(rawSeed);
+ const validSeed=Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff;
+ start(requested,requested==='parking'&&Number.isInteger(value)&&value>=0&&value<3?value:0,challenge.get('difficulty'),validSeed?seed:null,validSeed);
+}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body></html>

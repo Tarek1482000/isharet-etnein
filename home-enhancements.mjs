@@ -90,6 +90,8 @@ function bindHomeEnhancements(root){
    const field=root.querySelector('#start #name');
    if(!field)return;
    event.preventDefault();
+   const setup=root.querySelector('#room-setup');
+   if(setup)setup.open=true;
    (field.readOnly?root.querySelector('#start [data-home-query]')??field:field).focus({preventScroll:true});
    root.querySelector('#start')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   });

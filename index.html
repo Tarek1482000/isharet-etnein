@@ -1337,11 +1337,12 @@ function draw(){
  }else if(!s){
    markup=joining?'<div class="hero"><p class="lobby-eyebrow">اللعب مع أصحابك</p><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة اللي صاحبك بعتهولك.')+'</p></div>':homeIntroMarkup(lastRoom);
    markup+=
+   (!joining?'<details id="room-setup" class="room-setup"><summary>إعداد أوضة جديدة</summary>':'')+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
    (!joining?homeModePicker('surprise','اختاروا اللعبة'):'')+
    '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
-   (!joining?gameSettings():'')+'</form>';
+   (!joining?gameSettings():'')+'</form>'+(!joining?'</details>':'');
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';

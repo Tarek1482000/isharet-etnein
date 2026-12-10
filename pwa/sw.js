@@ -1,5 +1,5 @@
 // Cache only the public, self-contained arcade. Never cache rooms, requests or accounts.
-const ARCADE_CACHE='lamma-arcade-v4';
+const ARCADE_CACHE='lamma-arcade-v5';
 const arcadePaths=['/arcade','/arcade.mjs'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   try{await (await caches.open(ARCADE_CACHE)).addAll(arcadePaths);}catch{}

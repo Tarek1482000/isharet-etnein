@@ -125,3 +125,55 @@ main:has(#screen .home-hero){width:min(100% - 28px,780px)}
 .home-mode-card:has(input:checked){border:2px solid #adf3d6;padding:13px;background:#23483f}
 @media(max-width:640px){.home-play-paths{grid-template-columns:minmax(0,1fr)}.home-path{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;min-height:94px;gap:12px;padding:12px}.home-path-icon{grid-column:1;grid-row:1}.home-path>span:nth-child(2){grid-column:2;grid-row:1}.home-path-arrow{grid-column:3;grid-row:1}.home-path-icon{width:44px;height:44px}.home-path-label{margin-bottom:2px}.home-path small,.home-path-solo small{margin-top:3px}.home-hero{padding:16px}.home-solo-icons{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:375px){.home-solo-icons{grid-template-columns:repeat(2,minmax(0,1fr))}.home-mode-grid{grid-template-columns:minmax(0,1fr)}.home-mode-card{min-height:0}.home-hero p{font-size:.95rem}.home-path strong{font-size:1rem}}
+
+/* Shared visual identity for home, rooms, and game screens. */
+:root{
+ --bg:#08121d;--card:#132435;--ink:#f5fbff;--muted:#bdcedd;
+ --line:#49617a;--pink:#73ead7;--mint:#8aebd7;--gold:#ffdc96;
+}
+body{background:radial-gradient(ellipse at top right,#19384e,transparent 55%),var(--bg)}
+main:has(#screen .home-hero){width:min(calc(100% - 28px),1050px)}
+header button,.top-home{background:#203850;color:var(--ink);border-color:var(--line)}
+header strong{color:var(--mint)}
+.card,dialog,details{background:var(--card);border-color:var(--line)}
+button:not(.primary),.button{border-color:var(--line)}
+input,textarea,select{background:#0d2030;color:var(--ink);border-color:var(--line)}
+.primary{background:var(--mint);color:#082723}
+.mobile-nav{background:#112537;border-top-color:var(--line)}
+#screen:has(.home-hero){background:none;border:0;box-shadow:none;padding:0 2px 4px}
+.home-hero{
+ min-height:clamp(152px,25vw,240px);padding:clamp(16px,4vw,36px);
+ border-radius:24px;border-color:#486b80;background:linear-gradient(122deg,#1c4156,#0d2433);
+}
+.home-hero::after,.home-kicker,.home-title-dot{display:none}
+.home-hero h1{font-size:clamp(2rem,6vw,4.1rem);line-height:1.2}
+.home-hero p{color:var(--muted);max-width:35em}
+.home-hero .brand-icon{border:0;box-shadow:0 10px 22px #071621a0}
+.home-play-paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-path{
+ margin:0;min-height:132px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+ grid-template-rows:auto;align-items:center;gap:10px;padding:13px;
+ background:#192f42;border:1px solid #4d6b83;color:var(--ink);
+}
+.home-path>*{grid-row:1}
+.home-path strong{font-size:1.05rem}
+.home-path .home-path-label{display:none}
+.home-path small,.home-path-solo small{display:block;color:var(--muted);line-height:1.4}
+.home-path-solo{background:#1d4946;border-color:#71cdbd}
+.home-path:hover,.home-path:focus-visible{background:#28475b;border-color:var(--mint);transform:none}
+.home-path-solo:hover,.home-path-solo:focus-visible{background:#265c54}
+.home-solo-preview,.room-setup{background:#132435;border:1px solid #49617a;border-radius:16px}
+.home-solo-preview{padding:14px}
+.home-solo-game,.home-mode-card{background:#192f42;border-color:#49617a}
+.home-solo-game{min-height:82px;color:var(--ink)}
+.room-setup{padding:10px 14px;scroll-margin-top:14px}
+.room-setup>summary{font-size:1.05rem;font-weight:800;color:var(--mint);padding-block:6px}
+.room-setup[open]>summary{margin-bottom:10px}
+.room-setup #start{scroll-margin-top:12px}
+@media(max-width:720px){
+ .home-play-paths{grid-template-columns:1fr;gap:8px}
+ .home-path{min-height:72px;padding:9px 12px}
+ .home-path-icon{width:42px;height:42px}
+ .home-hero{margin-bottom:12px;min-height:130px}
+ .home-hero h1{margin-top:0}
+}
