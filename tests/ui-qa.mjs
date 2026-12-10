@@ -5,6 +5,37 @@ import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
 
+test('Arcade keeps independent touches held and clears cancelled or interrupted input',()=>{
+ const html=readFileSync(new URL('../arcade.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf('const heldButtons='),html.indexOf("$('pause').onclick="));
+ function target(key){
+  const node=new EventTarget();
+  node.dataset={key};
+  node.classList=new Set();
+  node.classList.remove=node.classList.delete.bind(node.classList);
+  node.setPointerCapture=()=>{};
+  return node;
+ }
+ const up=target('up'),left=target('left'),window=target(),canvas=target(),document=target();
+ const controls={querySelectorAll:()=>[up,left]};
+ const api=vm.runInNewContext('let mode="race",s={},paused=false,keys={},pulse={};\n'+code+'\n;({keys:()=>keys})',{
+  window,canvas,document,$:()=>controls,isCanvas:()=>true
+ });
+ const fire=(node,type,pointerId)=>node.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{pointerId,button:0}));
+ fire(up,'pointerdown',1);
+ fire(left,'pointerdown',2);
+ fire(up,'pointerdown',3);
+ fire(window,'pointerup',1);
+ assert.equal(api.keys().up,true);
+ assert.equal(api.keys().left,true);
+ fire(window,'pointercancel',3);
+ assert.equal(api.keys().up,undefined);
+ assert.equal(up.classList.has('active'),false);
+ window.dispatchEvent(new Event('blur'));
+ assert.equal(api.keys().left,undefined);
+ assert.equal(left.classList.has('active'),false);
+});
+
 test('Built home and arcade scripts compile, and UI integration has no unresolved placeholders',async()=>{
  for(const path of ['/','/arcade']){
    const response=await worker.fetch(new Request('https://game.test'+path),{},undefined);
@@ -38,4 +69,30 @@ test('Every arcade game has its own illustrated vector logo',()=>{
  const ids=['parking','delivery','race','snake','breakout','reaction','xo','connect4'];
  const logos=ids.map(id=>api.gameLogo(id));assert.equal(new Set(logos).size,8);
  for(const logo of logos){assert.match(logo,/<svg\b/);assert.doesNotMatch(logo,/undefined|<script/);}
+});
+
+test('New-player entry points distinguish solo, creation, and joining',()=>{
+ const source=readFileSync(new URL('../home-enhancements.mjs',import.meta.url),'utf8');
+ const api=vm.runInNewContext(source+'\n;({homeIntroMarkup})');
+ const markup=api.homeIntroMarkup('');
+ assert.match(markup,/href="\/arcade"/);
+ assert.match(markup,/data-home-play="group"/);
+ assert.match(markup,/href="\/\?join=code"/);
+});
+
+test('User-facing error feedback preserves known messages and hides raw internal errors',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const start=html.indexOf('class GameReplyError extends Error');
+ const end=html.indexOf("document.addEventListener('input'",start);
+ assert.ok(start>=0&&end>start);
+ const navigator={onLine:true};
+ const api=vm.runInNewContext(html.slice(start,end)+'\n;({GameReplyError,userFacingError})',{navigator});
+ const known='الغرفة مش موجودة';
+ assert.equal(api.userFacingError(new api.GameReplyError(known,404)),known);
+ assert.doesNotMatch(api.userFacingError(new Error('internal database failure')),/database|internal/);
+ assert.notEqual(api.userFacingError(new api.GameReplyError('rate limit',429)),api.userFacingError(new api.GameReplyError('server failure',500)));
+ navigator.onLine=false;
+ assert.match(api.userFacingError(new Error('network failure')),/الإنترنت|الاتصال|النت/);
+ assert.match(html,/id="notice"[^>]*aria-live="polite"/);
+ assert.match(html,/aria-invalid/);
 });

@@ -30,28 +30,48 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .daily-card{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:12px 0 16px;background:linear-gradient(110deg,#664039,#48354d);border:1px solid #d3a36e;border-radius:18px}.daily-card .daily-copy{flex:1;min-width:0}.daily-card strong,.daily-card small{display:block}.daily-card small{color:var(--gold);font-size:.78rem}.daily-card button{white-space:nowrap}.daily-card .game-logo{width:64px;height:48px}@media(max-width:420px){.daily-card{flex-wrap:wrap}.daily-card button{width:100%}}
 input,select{background:#191127;color:var(--ink);border:1px solid var(--line);padding:10px;border-radius:10px;max-width:100%}#challenge-note{border:1px dashed #b18ada;background:#39224c;padding:10px 14px;border-radius:12px;color:var(--gold);margin:0 0 12px}
 [hidden]{display:none!important}@media(max-width:480px){header{gap:6px}.brand{font-size:1rem}.header-actions .link{font-size:.79rem;padding:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{min-height:178px;padding:11px}.tile strong{font-size:1rem}.tile small{font-size:.79rem}.tile-head{gap:4px}.tile .game-logo{width:60px;height:45px}.tile .tag{font-size:.64rem;padding:2px 6px;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.controls{gap:4px}.controls button{font-size:.78rem;min-height:48px}.game-actions button{padding:9px}.panel{padding:11px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+.controls button,.stage canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+</style>
+<style>
+/* Clear game discovery and a visible start action before the play field. */
+:root{--surface:#2b2140;--accent:#ffdca2;--text-muted:#dacfe8;--focus:#ffe0a2}
+main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw,36px);margin-block:24px}.hero::after{display:none}.hero p{color:#f2e9ff;line-height:1.7}.eyebrow{letter-spacing:0}.hero-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.hero-steps span{background:#19132d80;border:1px solid #e7d8ff55;padding:6px 12px;border-radius:8px;color:#fff4e6;font-size:.9rem}
+.browse-head{margin-top:30px}.browse-head h2{margin:0}.browse-head p{margin:4px 0 0}.filters button{min-height:44px;white-space:nowrap}.filters{gap:8px;margin:16px 0}.player-settings{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:20px}.player-settings summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.player-settings summary::before{content:'+';margin-inline-end:8px;color:var(--accent);font-size:1.25rem}.player-settings[open] summary::before{content:'−'}.player-settings p{margin-bottom:5px}.player input{min-height:44px;width:min(100%,260px)}.player{flex-wrap:wrap}.tile{min-height:188px}.tile .arrow{align-self:stretch;padding:8px;border-radius:8px;background:#ffffff12;text-align:center;color:#ffe0a2;font-weight:800;font-size:.9rem}.tile:active,.tile:focus-visible{background:linear-gradient(152deg,var(--tone,#413052),#34234e 75%);border-color:var(--accent)}.tile:hover{transform:none}.tile .tag{font-size:.78rem;color:#fff2c8}.tile small{color:var(--text-muted)}
+.game-header{align-items:flex-start}.game-header>div{flex:1 1 260px}.game-header p{margin-bottom:4px;color:var(--text-muted)}.game-setup{padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:16px 0}.game-setup .game-actions{margin:0}.game-setup .game-actions>*{flex:1 1 120px;min-height:44px}.game-setup select{min-height:44px;flex:1}.game-setup .choice{justify-content:center}.game-phase{font-size:.94rem;font-weight:700;color:var(--accent);margin:10px 0 0}.game-help{margin:0 0 12px;color:var(--text-muted);font-size:.92rem}.game-help:empty{display:none}.control-help{margin:12px 0 4px;color:var(--text-muted);text-align:center;font-size:.92rem}.controls button{min-height:56px;padding:8px 2px}.control-label{display:block;font-size:.78rem}.game-actions .primary{background:var(--accent);color:#2b1740}.result-note{border:2px solid var(--gold);font-size:1.12rem;padding:16px;overflow-wrap:anywhere}.result-note[data-result="loss"]{border-color:var(--pink);color:#ffdae2}.result-note[data-result="win"]{border-color:var(--green);color:#bdf6cc}.result-actions{justify-content:flex-start}.result-actions button{min-height:44px}.board-status{margin:4px 0;font-weight:700;color:var(--accent);text-align:center}.board button:focus-visible{outline-offset:-3px}.stage{scroll-margin:16px}.header-actions button{min-height:44px}.header-actions{flex-wrap:wrap}.link{white-space:nowrap}
+@media(max-width:480px){main{width:calc(100% - 24px)}.hero{padding:20px}.hero-steps{gap:6px}.hero-steps span{font-size:.82rem;padding:5px 9px}.grid{gap:10px}.tile{min-height:196px;padding:12px}.tile-head{flex-wrap:wrap}.tile .tag{max-width:none;white-space:normal}.tile small{font-size:.83rem}.tile .arrow{font-size:.82rem}.filters button{font-size:.84rem}.game-setup .game-actions>*{flex-basis:105px}.controls button{font-size:.82rem}.controls{gap:5px}.game-header #back{min-height:44px}.game-actions>*{white-space:normal}.player input{width:100%}}@media(max-width:340px){.grid{grid-template-columns:1fr}.tile{min-height:0}.controls button{font-size:.72rem}.game-actions>*{flex:1 1 100%}}
 </style>
 </head>
 <body>
 <main>
 <header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/">↩ اللعب الجماعي</a></div></header>
 <section id="hub">
-  <div class="hero"><div class="eyebrow">ARCADE · العب في أي وقت</div><h1>أركيد لمّة لعب</h1><p>٨ ألعاب فردية بتحديات مختلفة. اختبر مهارتك، اكسب الكمبيوتر، وحطّ رقم قياسي تتحدى بيه أصحابك.</p></div>
+  <div class="hero"><div class="eyebrow">صالة الألعاب الفردية</div><h1 id="hub-title" tabindex="-1">العب لوحدك في أي وقت</h1><p>٨ ألعاب سريعة تقدر تلعبها لوحدك أو ضد الكمبيوتر. مش محتاج حساب ولا تستنى أصحابك.</p><div class="hero-steps"><span>١. اختار لعبة</span><span>٢. اقرأ طريقة اللعب</span><span>٣. ابدأ وكسّر رقمك</span></div></div>
   <div class="daily-card" id="daily-card"><span id="daily-logo" aria-hidden="true"></span><span class="daily-copy"><small>🏅 تحدي اليوم · نفس قواعد اللعب لكل الناس</small><strong id="daily-title"></strong></span><button type="button" id="daily-play" class="primary">العب التحدي</button></div>
-  <div class="row"><label class="player">اسم اللاعب <input id="player" maxlength="22" placeholder="اسمك" value="لاعب"></label><small>النتائج محفوظة على جهازك · اللعب الفردي مجانًا</small></div>
-  <nav id="filters" class="filters" aria-label="فلترة الألعاب"><button type="button" data-filter="all" aria-pressed="true">كل الألعاب</button><button type="button" data-filter="drive" aria-pressed="false">🚘 قيادة</button><button type="button" data-filter="skill" aria-pressed="false">⚡ مهارة</button><button type="button" data-filter="bot" aria-pressed="false">🧠 ضد الكمبيوتر</button></nav>
+  <div class="browse-head"><h2>اختار لعبتك</h2><p id="game-count" role="status">٨ ألعاب متاحة</p></div>
+  <nav id="filters" class="filters" aria-label="فلترة الألعاب"><button type="button" data-filter="all" aria-pressed="true">كل الألعاب</button><button type="button" data-filter="drive" aria-pressed="false">قيادة</button><button type="button" data-filter="skill" aria-pressed="false">مهارة ورد فعل</button><button type="button" data-filter="bot" aria-pressed="false">ضد الكمبيوتر</button></nav>
   <div class="grid" id="tiles"></div>
-  <section class="panel"><h2>🏆 أبطال الجهاز</h2><p>أفضل خمس نتائج لكل لعبة، مستوى أو صعوبة.</p><div id="records" class="records-grid" aria-live="polite"></div></section>
+  <details class="player-settings"><summary>اسمك في قائمة الأرقام القياسية (اختياري)</summary><label class="player">اسم اللاعب <input id="player" maxlength="22" placeholder="اسمك" value="لاعب" autocomplete="nickname"></label><p>النتائج محفوظة على الجهاز ده بس، مش محتاج تسجيل دخول.</p></details>
+  <section class="panel"><h2>أفضل نتائجك على الجهاز</h2><p>أفضل خمس نتائج لكل لعبة، مستوى أو صعوبة.</p><div id="records" class="records-grid" aria-live="polite"></div></section>
 </section>
 <section id="game" hidden class="panel">
-  <div class="row"><div><h2 id="title"></h2><p id="instructions"></p></div><button id="back">كل الألعاب</button></div>
+  <div class="row game-header"><div><h2 id="title" tabindex="-1"></h2><p id="instructions"></p></div><button id="back" type="button">رجوع للألعاب</button></div>
   <p id="challenge-note" hidden></p>
+  <div class="game-setup">
+    <p id="game-help" class="game-help"></p>
+    <div class="game-actions">
+      <button id="pause" class="primary" hidden type="button">ابدأ اللعب</button><button id="restart" type="button">إعادة اللعب</button>
+      <label id="difficulty-label" class="choice" hidden>الصعوبة <select id="difficulty"></select></label>
+    </div>
+    <p id="game-phase" class="game-phase" role="status"></p>
+  </div>
   <div id="stats" class="stats"></div>
+  <p id="board-status" class="board-status" role="status" hidden></p>
   <div id="board" class="board" hidden></div>
   <div id="drive" class="play-area" hidden>
-    <div class="stage"><canvas id="canvas" width="600" height="420" aria-label="ملعب اللعبة"></canvas></div>
+    <div class="stage"><canvas id="canvas" width="600" height="420" aria-label="ملعب اللعبة" aria-describedby="game-help"></canvas></div>
+    <p class="control-help" id="control-help">اضغط مطولًا على أزرار التحكم للحركة.</p>
     <div id="controls" class="controls" aria-label="أزرار التحكم">
-      <button data-key="left" aria-label="شمال">◀</button><button data-key="up" aria-label="فوق أو تشغيل">▲</button><button data-key="brake" aria-label="فرامل أو إطلاق">فرامل</button><button data-key="down" aria-label="تحت أو رجوع">▼</button><button data-key="right" aria-label="يمين">▶</button>
+      <button type="button" data-key="left" aria-label="شمال">◀</button><button type="button" data-key="up" aria-label="فوق أو تشغيل">▲</button><button type="button" data-key="brake" aria-label="فرامل أو إطلاق">فرامل</button><button type="button" data-key="down" aria-label="تحت أو رجوع">▼</button><button type="button" data-key="right" aria-label="يمين">▶</button>
     </div>
   </div>
   <div id="reaction" class="play-area" hidden>
@@ -59,9 +79,8 @@ input,select{background:#191127;color:var(--ink);border:1px solid var(--line);pa
     <p id="reaction-hint" class="reaction-hint" role="status" aria-live="polite">جهّز نفسك واضغط ابدأ اللعب.</p>
   </div>
   <p id="message" class="result-note" role="status" hidden></p>
-  <div class="game-actions">
-    <button id="restart" class="primary">ابدأ من جديد</button><button id="pause" hidden>▶ ابدأ اللعب</button><button id="next" hidden>المستوى التالي ←</button><button id="share" hidden>📤 تحدّى أصحابك</button>
-    <label id="difficulty-label" class="choice" hidden>الصعوبة <select id="difficulty"></select></label>
+  <div class="game-actions result-actions">
+    <button id="next" class="primary" hidden type="button">المستوى التالي</button><button id="share" hidden type="button">تحدّى أصحابك</button>
   </div>
 </section>
 </main>
@@ -102,7 +121,7 @@ try{
  $('player').value=localStorage.getItem('lamma:arcade:player')||'لاعب';
  soundOn=localStorage.getItem('lamma:arcade:sound')==='true';
 }catch{}
-function soundLabel(){$('sound').textContent=soundOn?'🔊':'🔇';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'كتم صوت الأركيد':'تشغيل صوت الأركيد');}soundLabel();
+function soundLabel(){$('sound').textContent=soundOn?'الصوت: شغال':'الصوت: مقفول';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'كتم صوت الأركيد':'تشغيل صوت الأركيد');}soundLabel();
 function unlockAudio(){if(!soundOn)return;try{const Type=window.AudioContext||window.webkitAudioContext;if(Type){audio??=new Type();if(audio.state==='suspended')audio.resume().catch(()=>{});}}catch{}}
 function beep(frequency=520,duration=.1){
  if(!soundOn||!audio||audio.state!=='running')return;
@@ -130,26 +149,31 @@ function renderTiles(filter='all'){
  for(const [id,g] of Object.entries(games)){
   if(filter!=='all'&&g.category!==filter)continue;const b=document.createElement('button');b.className='tile';b.type='button';b.dataset.game=id;b.style.setProperty('--tone',g.tone);b.innerHTML='<span class="tile-head">'+gameLogo(id)+'<span class="tag">'+g.tag+'</span></span><strong>'+g.title+'</strong><small>'+g.description+'</small><span class="arrow">العب دلوقتي ←</span>';b.onclick=()=>start(id);$('tiles').append(b);
  }
+ $('game-count').textContent='عدد الألعاب المتاحة: '+$('tiles').children.length.toLocaleString('ar-EG');
 }
 for(const b of $('filters').querySelectorAll('button'))b.onclick=()=>{for(const other of $('filters').querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===b));renderTiles(b.dataset.filter);};renderTiles();showRecords();
 const daily=dailyChallenge();$('daily-logo').innerHTML=gameLogo(daily.game);$('daily-title').textContent=games[daily.game].title;
 $('daily-play').onclick=()=>{start(daily.game,daily.level,daily.difficulty,daily.seed,true);$('challenge-note').textContent='🏅 تحدّي اليوم · نفس القواعد لكل اللاعبين';};
 function configureControls(id){
  const visible=id==='snake'?['left','up','down','right']:id==='breakout'?['left','brake','right']:id==='race'?['left','up','brake','right']:['left','up','brake','down','right'];
- for(const b of $('controls').querySelectorAll('button')){b.hidden=!visible.includes(b.dataset.key);b.classList.remove('active');if(b.dataset.key==='brake')b.textContent=id==='breakout'?'🚀 إطلاق':'فرامل';}
+ const labels={left:['◀','شمال'],right:['▶','يمين'],up:['▲',id==='snake'?'فوق':'قدّام'],down:['▼',id==='snake'?'تحت':'رجوع'],brake:['',id==='breakout'?'إطلاق':'فرامل']};
+ for(const b of $('controls').querySelectorAll('button')){const [symbol,label]=labels[b.dataset.key];b.hidden=!visible.includes(b.dataset.key);b.classList.remove('active');b.setAttribute('aria-label',label);b.replaceChildren();if(symbol){const icon=document.createElement('span');icon.textContent=symbol;icon.setAttribute('aria-hidden','true');b.append(icon);}const caption=document.createElement('span');caption.className='control-label';caption.textContent=label;b.append(caption);}
  $('controls').style.setProperty('--control-count',visible.length);
+ $('control-help').textContent=id==='snake'?'استخدم الأسهم أو اسحب بإصبعك على الملعب لتغيير الاتجاه.':id==='breakout'?'اسحب على الملعب أو استخدم يمين وشمال لتحريك المضرب. اضغط إطلاق عشان تبدأ.':'خليك دايس على قدّام بإصبع، واضغط يمين أو شمال بإصبع تاني عشان تلف.';
 }
 function configureDifficulty(id,difficulty){
  $('difficulty-label').hidden=!hasDifficulty(id);if(!hasDifficulty(id))return;
- const choices=id==='race'?['easy','normal','hard']:['easy','hard'];sessionDifficulty=choices.includes(difficulty)?difficulty:id==='race'?'normal':'hard';
+ const choices=id==='race'?['easy','normal','hard']:['easy','hard'];sessionDifficulty=choices.includes(difficulty)?difficulty:'easy';
  $('difficulty').replaceChildren();for(const value of choices){const opt=document.createElement('option');opt.value=value;opt.textContent=difficultyNames[value];$('difficulty').append(opt);}$('difficulty').value=sessionDifficulty;
 }
 function start(id,newLevel=0,difficulty=null,seed=null,challenge=false){
- if(!Object.hasOwn(games,id))return;unlockAudio();cancelAnimationFrame(frame);version++;keys={};pulse={};paused=false;thinking=false;mode=id;level=newLevel;currentSeed=null;fromChallenge=challenge;
+ if(!Object.hasOwn(games,id))return;unlockAudio();cancelAnimationFrame(frame);version++;resetControls();paused=false;thinking=false;mode=id;level=newLevel;currentSeed=null;fromChallenge=challenge;
  $('hub').hidden=true;$('game').hidden=false;$('title').innerHTML=gameLogo(id)+'<span>'+games[id].title+'</span>';$('instructions').textContent=games[id].description;$('message').hidden=true;$('next').hidden=true;$('share').hidden=true;$('challenge-note').hidden=!challenge;$('challenge-note').textContent='🏅 تحدّي من صاحبك · نفس قواعد اللعبة';
- const canvasMode=isCanvas(id);$('drive').hidden=!canvasMode;$('board').hidden=!isBoard(id);$('reaction').hidden=id!=='reaction';$('pause').hidden=!isTimed(id);configureDifficulty(id,difficulty);configureControls(id);
+ const canvasMode=isCanvas(id);$('drive').hidden=!canvasMode;$('board').hidden=!isBoard(id);$('board-status').hidden=!isBoard(id);$('reaction').hidden=id!=='reaction';$('pause').hidden=!isTimed(id);configureDifficulty(id,difficulty);configureControls(id);
+ const gameHelp={parking:'الهدف: اركن العربية جوه المربع الأخضر من غير خبطات. التحكم: الأسهم أو أزرار الشاشة.',delivery:'الهدف: وصل الطلبات بالترتيب ١، ٢، ٣. التحكم: الأسهم أو أزرار الشاشة.',race:'الهدف: اسبق العربية الزرقا واتجنب العربيات في الطريق. التحكم: الأسهم أو أزرار الشاشة.',snake:'الهدف: كل الأكل واجمع أكبر عدد نقاط من غير ما تخبط الحيط أو جسم الثعبان. التحكم: الأسهم أو السحب.',breakout:'الهدف: كسّر كل الطوب قبل ما تخلص فرصك. اتحرك يمين وشمال واضغط إطلاق أو المسطرة.',reaction:'الهدف: اضغط بسرعة لما الزر يقول «اضغط!» بعد ما يتحول للأخضر. ينفع تستخدم المسطرة.',xo:'اختار خانة فاضية. اعمل ٣ علامات ورا بعض بالعرض أو بالطول أو بالقطر قبل الكمبيوتر.',connect4:'اختار أي عمود فيه مكان فاضي. اعمل ٤ علامات متصلة قبل الكمبيوتر.'};
+ $('game-help').textContent=gameHelp[id];$('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ اضغط «ابدأ اللعب» لما تكون مستعد.';$('title').focus();
  if(isBoard(id)){board={board:Array(boardSize(id)[0]*boardSize(id)[1]).fill(null),line:[],done:false,winner:null};renderBoard();return;}
- paused=true;$('pause').textContent='▶ ابدأ اللعب';
+ paused=true;$('pause').textContent='ابدأ اللعب';$('pause').setAttribute('aria-pressed','false');
  if(id==='race')s=newRace(sessionDifficulty);else if(id==='snake')s=newSnake(seed);else if(id==='breakout')s=newBreakout();else if(id==='reaction')s=newReaction(seed);else s=newDrive(id,level);
  currentSeed=Number.isInteger(s.seed)?s.seed:null;
  if(id==='snake')$('instructions').textContent+=' استخدم الأسهم، أو اسحب بإصبعك على الملعب.';
@@ -158,17 +182,36 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false){
  else $('instructions').textContent+=' استخدم الأسهم أو أزرار الشاشة؛ زر قدام للتسارع.';
  renderGame();last=performance.now();frame=requestAnimationFrame(loop);
 }
-function finish(text,score){$('message').hidden=false;$('message').textContent=text+' · '+score+' نقطة';lastScore=score;$('share').hidden=false;$('share').textContent='📤 تحدّى أصحابك';if(score>0)saveRecord(score);keys={};pulse={};$('pause').hidden=true;beep(score>0?840:220,.24);}
+function finish(text,score){$('message').hidden=false;$('message').textContent=text+' · '+score+' نقطة';$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=false;$('share').textContent='تحدّى أصحابك';if(score>0)saveRecord(score);resetControls();$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
 $('share').onclick=async()=>{
  const url=new URL('/arcade',location.origin);url.searchParams.set('game',mode);if(mode==='parking')url.searchParams.set('level',level);if(hasDifficulty(mode))url.searchParams.set('difficulty',sessionDifficulty);if(currentSeed!==null)url.searchParams.set('seed',String(currentSeed));
  const text='جبت '+lastScore+' نقطة في '+games[mode].title+' على لمّة لعب. تقدر تعدّيني؟';
  try{if(navigator.share)await navigator.share({text,url:url.href});else{await navigator.clipboard.writeText(text+' '+url.href);$('share').textContent='اتنسخ التحدي ✓';}}catch(error){if(error.name==='AbortError')return;$('message').textContent=text+' '+url.href;}
 };
-function stats(entries){const markup=entries.map(([label,value])=>'<div class="stat">'+label+'<b>'+value+'</b></div>').join('');if($('stats').innerHTML!==markup)$('stats').innerHTML=markup;}
+let statLabels=[];
+function stats(entries){
+ const container=$('stats');
+ if(entries.length!==statLabels.length||entries.some(([label],i)=>label!==statLabels[i])){
+  statLabels=entries.map(([label])=>label);
+  container.replaceChildren(...statLabels.map(label=>{
+   const cell=document.createElement('div');
+   cell.className='stat';
+   cell.append(label,document.createElement('b'));
+   return cell;
+  }));
+ }
+ entries.forEach(([,value],i)=>{
+  const node=container.children[i].lastElementChild;
+  const text=String(value);
+  if(node.textContent!==text)node.textContent=text;
+ });
+}
 function renderBoard(){
  const [rows,cols]=boardSize(mode),marks=mode==='xo'?['❌','⭕']:['🔴','🟡'];$('board').style.setProperty('--cols',cols);$('board').replaceChildren();stats([['أنت',marks[0]],['الكمبيوتر',marks[1]],['الدور',board.done?'انتهى':thinking?'الكمبيوتر':'دورك']]);
+ $('board-status').textContent=board.done?'انتهى الماتش.':thinking?'الكمبيوتر بيلعب، استنى لحظة.':'دورك — اختار '+(mode==='xo'?'خانة فاضية.':'عمود فيه مكان.');
+ if(!board.done)$('game-phase').textContent=$('board-status').textContent;
  const legal=boardMoves(mode,board.board);
- for(let i=0;i<board.board.length;i++){const cell=mode==='xo'?i:i%cols,b=document.createElement('button');b.type='button';b.textContent=board.board[i]===null?'·':marks[board.board[i]];b.disabled=thinking||board.done||!legal.includes(cell);b.setAttribute('aria-label',(mode==='xo'?'خانة ':'عمود ')+(cell+1));if(board.line.includes(i))b.classList.add('win');b.onclick=()=>playBoard(cell);$('board').append(b);}
+ for(let i=0;i<board.board.length;i++){const cell=mode==='xo'?i:i%cols,b=document.createElement('button');b.type='button';b.textContent=board.board[i]===null?'·':marks[board.board[i]];b.disabled=thinking||board.done||!legal.includes(cell);const occupant=board.board[i]===null?'فاضية':board.board[i]===0?'علامتك':'علامة الكمبيوتر';b.setAttribute('aria-label',(mode==='xo'?'خانة '+(i+1):'عمود '+(cell+1)+'، صف '+(Math.floor(i/cols)+1))+'، '+occupant);if(board.line.includes(i))b.classList.add('win');b.onclick=()=>playBoard(cell);$('board').append(b);}
 }
 function boardResult(){if(!board.done)return false;finish(board.winner===0?'برافو، كسبت!':board.winner===1?'الكمبيوتر كسب، جرّب تاني!':'تعادل!',board.winner===0?100:board.winner===1?0:40);return true;}
 function playBoard(cell){if(thinking||board.done)return;unlockAudio();const next=boardPlay(mode,board.board,cell,0);if(!next)return;board=next;beep(440);if(boardResult()){renderBoard();return;}thinking=true;renderBoard();const stamp=version;setTimeout(()=>{if(stamp!==version)return;board=boardPlay(mode,board.board,botMove(mode,board.board,sessionDifficulty==='hard'),1);thinking=false;beep(330);boardResult();renderBoard();},350);}
@@ -236,7 +279,7 @@ function renderReaction(){
 function hitReaction(){if(mode!=='reaction'||paused||s.done)return;if(s.phase==='go')s.elapsed+=Math.min(.25,Math.max(0,(performance.now()-last)/1000));reactionPress(s);renderReaction();beep(s.last?.reason==='hit'?660:230);}
 $('reaction-pad').onclick=hitReaction;
 function renderGame(){if(mode==='reaction')renderReaction();else if(mode==='snake')renderSnake();else if(mode==='breakout')renderBreakout();else renderDrive();}
-function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;keys={};pulse={};$('pause').textContent=paused?'▶ كمّل اللعب':'⏸ إيقاف مؤقت';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}}
+function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;resetControls();$('pause').textContent=paused?'كمّل اللعب':'إيقاف مؤقت';$('game-phase').textContent=paused?'اللعبة متوقفة مؤقتًا. اضغط كمّل اللعب لما تكون جاهز.':'اللعبة شغالة — ركّز على الملعب!';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}}
 function loop(now){
  if(!mode||s.done)return;const dt=Math.min(mode==='reaction'?.25:.05,Math.max(0,(now-last)/1000));last=now;
  if(!paused&&!document.hidden){
@@ -254,29 +297,92 @@ function loop(now){
  }
  frame=requestAnimationFrame(loop);
 }
+const heldButtons=new Map();
+const heldKeys=new Map();
+function syncControl(key){
+ const held=[...heldButtons.values()].some(button=>button.dataset.key===key)||[...heldKeys.values()].includes(key);
+ if(held)keys[key]=true;else delete keys[key];
+}
+function resetControls(){
+ for(const button of heldButtons.values())button.classList.remove('active');
+ heldButtons.clear();
+ heldKeys.clear();
+ keys={};
+ pulse={};
+ gesture=null;
+}
+function releasePointer(e){
+ const button=heldButtons.get(e.pointerId);
+ if(button){
+  heldButtons.delete(e.pointerId);
+  if(![...heldButtons.values()].includes(button))button.classList.remove('active');
+  syncControl(button.dataset.key);
+ }
+ if(gesture?.id===e.pointerId){gesture=null;delete keys.pointer;}
+}
 const keyMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',a:'left',s:'down',d:'right',' ':'brake'};
 function onKey(e,down){
+ if(!down&&heldKeys.has(e.code||e.key)){
+  const key=heldKeys.get(e.code||e.key);
+  heldKeys.delete(e.code||e.key);
+  syncControl(key);
+  return;
+ }
  if(!mode||e.target.matches('input,select,textarea'))return;
  if(e.key==='Escape'&&down&&!e.repeat&&isTimed(mode)){e.preventDefault();togglePause();return;}
  if(mode==='reaction'&&e.key===' '&&!e.target.matches('button:not(#reaction-pad)')){e.preventDefault();if(down&&!e.repeat)hitReaction();return;}
- const key=keyMap[e.key];if(!isCanvas(mode)||!key)return;
- if(e.key===' '&&e.target.matches('button:not([data-key])'))return;e.preventDefault();if(down){keys[key]=true;if(!e.repeat)pulse[key]=true;}else delete keys[key];
+ const key=keyMap[e.key.toLowerCase()]||keyMap[e.key];if(!isCanvas(mode)||!key)return;
+ if(e.key===' '&&e.target.matches('button:not([data-key])'))return;e.preventDefault();if(down){
+  if(paused||s?.done||e.repeat)return;
+  heldKeys.set(e.code||e.key,key);
+  pulse[key]=true;
+ }else heldKeys.delete(e.code||e.key);
+ syncControl(key);
 }
 window.addEventListener('keydown',e=>onKey(e,true));window.addEventListener('keyup',e=>onKey(e,false));
-window.addEventListener('blur',()=>{keys={};pulse={};});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&isTimed(mode)&&!paused&&!s?.done)togglePause(true);});
-for(const b of $('controls').querySelectorAll('[data-key]')){
- const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();b.setPointerCapture(e.pointerId);keys[k]=true;pulse[k]=true;b.classList.add('active');});
- for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>{delete keys[k];b.classList.remove('active');});
+window.addEventListener('blur',resetControls);
+window.addEventListener('pagehide',resetControls);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return;
+ resetControls();
+ if(isTimed(mode)&&!paused&&!s?.done)togglePause(true);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,releasePointer,true);
+for(const button of $('controls').querySelectorAll('[data-key]')){
+ const key=button.dataset.key;
+ button.addEventListener('contextmenu',e=>e.preventDefault());
+ button.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!isCanvas(mode)||paused||s?.done)return;
+  e.preventDefault();
+  heldButtons.set(e.pointerId,button);
+  try{button.setPointerCapture(e.pointerId);}catch{}
+  syncControl(key);
+  pulse[key]=true;
+  button.classList.add('active');
+ });
+ button.addEventListener('click',e=>{if(e.detail===0&&!paused&&!s?.done)pulse[key]=true;});
 }
-let gesture=null;const pointerX=e=>{const r=canvas.getBoundingClientRect();return Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width));};
-canvas.addEventListener('pointerdown',e=>{if(mode!=='snake'&&mode!=='breakout')return;canvas.setPointerCapture(e.pointerId);gesture={x:e.clientX,y:e.clientY};if(mode==='breakout'){keys.pointer=pointerX(e);if(s?.waiting&&!paused)pulse.brake=true;}});
-canvas.addEventListener('pointermove',e=>{if(!gesture)return;if(mode==='breakout'){keys.pointer=pointerX(e);return;}
- if(mode==='snake'){const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;if(Math.max(Math.abs(dx),Math.abs(dy))>=22){const k=Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down';pulse[k]=true;gesture={x:e.clientX,y:e.clientY};}}});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{gesture=null;delete keys.pointer;});
+let gesture=null;
+const pointerX=e=>{const r=canvas.getBoundingClientRect();return Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width));};
+canvas.addEventListener('contextmenu',e=>{if(mode==='snake'||mode==='breakout')e.preventDefault();});
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button!==0||gesture||paused||s?.done||(mode!=='snake'&&mode!=='breakout'))return;
+ try{canvas.setPointerCapture(e.pointerId);}catch{}
+ gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(mode==='breakout'){keys.pointer=pointerX(e);if(s.waiting)pulse.brake=true;}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(gesture?.id!==e.pointerId)return;
+ if(mode==='breakout'){keys.pointer=pointerX(e);return;}
+ const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+ pulse[Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down')]=true;
+ gesture.x=e.clientX;
+ gesture.y=e.clientY;
+});
 $('pause').onclick=()=>togglePause();$('difficulty').onchange=()=>start(mode,level,$('difficulty').value,currentSeed,fromChallenge);
 $('restart').onclick=()=>start(mode,level,sessionDifficulty,currentSeed,fromChallenge);$('next').onclick=()=>start('parking',level+1);
-$('back').onclick=()=>{version++;cancelAnimationFrame(frame);keys={};pulse={};mode=null;$('share').hidden=true;$('game').hidden=true;$('hub').hidden=false;showRecords();};
+$('back').onclick=()=>{const previous=mode;version++;cancelAnimationFrame(frame);resetControls();mode=null;$('share').hidden=true;$('game').hidden=true;$('hub').hidden=false;showRecords();const tile=$('tiles').querySelector('[data-game="'+previous+'"]');(tile||$('hub-title')).focus();};
 const challenge=new URLSearchParams(location.search),requested=challenge.get('game');
 if(Object.hasOwn(games,requested)){const value=Number(challenge.get('level')),rawSeed=challenge.get('seed'),seed=rawSeed===null?null:Number(rawSeed);start(requested,requested==='parking'&&Number.isInteger(value)&&value>=0&&value<3?value:0,challenge.get('difficulty'),Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff?seed:null,true);}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});

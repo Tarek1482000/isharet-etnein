@@ -238,13 +238,39 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .duel-board button{padding:0;min-width:0;min-height:32px;aspect-ratio:1;font-size:clamp(1rem,5vw,2rem);border-radius:9px}
 .duel-board button:disabled{opacity:1}.duel-board .winning{outline:2px solid var(--gold)}
 __HOME_CSS__
+/* Shared application feedback and room flow. Keep status near the active task. */
+main{scroll-padding-block:90px 100px}
+#notice{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:3;margin:0 0 12px;box-shadow:0 8px 24px #100a1e80}
+.feedback-box:not(:empty){padding:12px 14px;border:1px solid #de8499;border-inline-start:4px solid #ffb0bf;border-radius:13px;background:#472533;color:#ffe4e9;font-size:.95rem;font-weight:700;line-height:1.55;overflow-wrap:anywhere}
+.feedback-box[data-kind=success]:not(:empty){background:#173c37;border-color:#84d9b6;color:#d9ffed}
+.feedback-box[data-kind=info]:not(:empty){background:#263746;border-color:#8db9d7;color:#e0f4ff}
+.feedback-box:empty{display:none}
+.field-hint{color:var(--muted);font-size:.88rem;margin:0 0 4px;line-height:1.5}
+form label{line-height:1.5}form input,form select,form textarea{font-size:1rem}
+input[aria-invalid=true],textarea[aria-invalid=true],select[aria-invalid=true]{border-color:#ffb0bf;box-shadow:0 0 0 1px #ffb0bf}
+button[aria-busy=true]{cursor:progress;opacity:.8}
+button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:12px;margin-inline-start:8px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:pending-spin .75s linear infinite}
+@keyframes pending-spin{to{transform:rotate(360deg)}}
+.lobby-eyebrow{font-size:.85rem;font-weight:800;color:var(--mint);margin:0 0 4px}
+.lobby-steps{list-style:none;padding:0;margin:12px 0 16px;display:grid;gap:8px}
+.lobby-steps li{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;color:var(--muted);line-height:1.45;font-size:.9rem}
+.lobby-steps li[aria-current=step]{border-color:var(--gold);color:var(--ink);font-weight:700}
+.lobby-steps li.is-complete{border-color:#659c87;color:var(--mint)}
+.step-marker{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#433451;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
+.player-list li{padding:8px 11px}
+.round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
+.mobile-nav button{min-height:44px;overflow-wrap:anywhere}
+select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:420px){.mobile-nav{gap:4px;padding-inline:6px}.mobile-nav button{padding-inline:5px;font-size:.82rem}.invite-item{grid-template-columns:minmax(0,1fr)}.invite-item button{width:100%}}
+@media(prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none;border-inline-end-color:currentColor}}
 </style>
 </head>
 <body><main>
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
+<p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
 <section id="screen" class="card"></section>
-<p class="error" id="notice" role="status"></p>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
   <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
@@ -256,21 +282,23 @@ __HOME_CSS__
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
   <form id="account-form">
     <label for="account-username">اسم المستخدم</label>
-    <input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" required>
+    <input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" aria-describedby="username-help account-notice" required>
+    <p class="field-hint" id="username-help">من ٣ لـ ٢٢ حرف. استخدم نفس الاسم كل مرة تدخل فيها.</p>
     <label for="account-password">كلمة السر</label>
-    <input id="account-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+    <input id="account-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" aria-describedby="password-help account-notice" required>
+    <p class="field-hint" id="password-help">كلمة السر ١٢ حرف على الأقل.</p>
     <div id="account-gender-field" hidden>
       <label for="account-gender">اختار وصفك</label>
       <select id="account-gender" name="gender" disabled><option value="">اختار…</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
     </div>
     <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
   </form>
+  <p class="feedback-box" id="account-notice" role="status" aria-atomic="true"></p>
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
     <button type="button" id="account-logout">سجّل خروج</button>
   </div>
-  <p class="error" id="account-notice" role="status"></p>
 </div></dialog>
 <dialog id="friends-panel" aria-labelledby="friends-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="friends-title">الأصحاب والدعوات</h2><button type="button" data-close>رجوع</button></div>
@@ -325,7 +353,7 @@ __HOME_CSS__
     </div>
     <div class="sticker-grid" id="emoji-shelf" hidden></div>
   </div>
-  <p class="error" id="chat-status" role="status"></p>
+  <p class="feedback-box" id="chat-status" role="status" aria-atomic="true"></p>
 </div></dialog>
 
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
@@ -444,7 +472,7 @@ async function postAttachment(){
    failures=0;reconnecting();draw();clearAttachment();showError();
    localTransition('sticker',state);
  }catch(error){
-   showError(error.httpStatus?error.message:'الاتصال اتأخر. اضغط ابعت الملف عشان تحاول تاني.');
+   showError(userFacingError(error,'اضغط ابعت الملف عشان تحاول تاني.'));
  }finally{
    busy=false;sendMediaButton.disabled=false;document.querySelector('#cancel-media').disabled=false;
    sendMediaButton.textContent='ابعت الملف';
@@ -580,7 +608,7 @@ async function addPhoto(file){
    setStickerPanel(true);
    showStickerTab('photos');
    renderShelf();
-   showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.');
+   showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.',saved?'success':'info');
  }catch(error){showError(error.message||'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.');}
 }
 function setStickerPanel(open){
@@ -728,7 +756,7 @@ async function accountRequest(body){
  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
  const result=await response.json();
- if(!response.ok)throw new Error(result.error);
+ if(!response.ok)throw new GameReplyError(result.error,response.status);
  if(pagesApiOrigin&&body)pagesSession=result.sessionToken??null;
  return result.profile;
 }
@@ -736,6 +764,8 @@ async function changeAccount(payload){
  if(accountBusy)return;
  accountBusy=true;
  accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=true;
+ const activeButton=payload.action==='logout'?accountLogout:accountSubmit;
+ activeButton.setAttribute('aria-busy','true');
  accountNotice.textContent='';
  try{
    profile=await accountRequest(payload);
@@ -744,9 +774,11 @@ async function changeAccount(payload){
    renderAccount();
    dismissSheet();
  }catch(error){
-   accountNotice.textContent=error.name==='Error'?error.message:'الاتصال اتأخر. جرّب تاني.';
+   accountNotice.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');
+   accountNotice.scrollIntoView({block:'nearest'});
  }finally{
    accountBusy=false;
+   activeButton.removeAttribute('aria-busy');
    accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=false;
  }
 }
@@ -1039,9 +1071,14 @@ document.querySelector('#sound-preview').onclick=async()=>{
 };
 updateAudioControls();
 
-function showError(message=''){
- notice.textContent=message;
- document.querySelector('#chat-status').textContent=openDialog===chatbox?message:'';
+function showError(message='',kind='error',field=null){
+ for(const node of [notice,document.querySelector('#chat-status')]){
+   node.dataset.kind=kind;
+   const content=node===notice||openDialog===chatbox?message:'';
+   if(node.textContent!==content)node.textContent=content;
+ }
+ if(field){field.setAttribute('aria-invalid','true');field.focus({preventScroll:true});}
+ if(!message)for(const field of screen.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
 }
 class GameReplyError extends Error {
  constructor(message,httpStatus){
@@ -1049,6 +1086,30 @@ class GameReplyError extends Error {
    this.httpStatus=httpStatus;
  }
 }
+function userFacingError(error,next='جرّب تاني من نفس الشاشة.'){
+ if(error instanceof GameReplyError&&typeof error.message==='string'&&/[\u0600-\u06ff]/.test(error.message))return error.message;
+ if(navigator.onLine===false)return 'مفيش اتصال بالنت دلوقتي. ارجع اتصل وحاول تاني.';
+ if(error?.httpStatus===429)return 'طلبات كتير في وقت قصير. استنى شوية وحاول تاني.';
+ if(error?.httpStatus>=500)return 'في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.';
+ return 'الطلب ما كملش. '+next;
+}
+document.addEventListener('input',event=>{
+ const field=event.target;
+ if(field.matches?.('[aria-invalid=true]')){
+   field.removeAttribute('aria-invalid');
+   if(field.closest('#account-form'))accountNotice.textContent='';
+   else showError();
+ }
+});
+document.addEventListener('invalid',event=>{
+ const field=event.target;
+ if(!field.closest?.('#screen,#account-form,#chat'))return;
+ field.setAttribute('aria-invalid','true');
+ const label=field.labels?.[0]?.textContent?.trim()||'الخانة دي';
+ const message=field.validity.valueMissing?'كمّل خانة «'+label+'» الأول.':field.validity.tooShort?'«'+label+'» لازم يكون '+digit(field.minLength)+' حرف على الأقل.':'راجع «'+label+'» وحاول تاني.';
+ if(field.closest('#account-form'))accountNotice.textContent=message;
+ else showError(message);
+},true);
 async function apiRequest(action,extra={},cancelSignal,read=response=>response){
  const controller=new AbortController();
  const cancel=()=>controller.abort();
@@ -1073,7 +1134,7 @@ async function api(action,extra,cancelSignal){
      if(typeof data?.error==='string'&&/[\u0600-\u06ff]/.test(data.error)){
        throw new GameReplyError(data.error,response.status);
      }
-     throw new Error('Invalid API response');
+     throw new GameReplyError('',response.status);
    }
    return data;
  });
@@ -1274,7 +1335,7 @@ function draw(){
  if(!s&&key){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
-   markup=joining?'<div class="hero"><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة.')+'</p></div>':homeIntroMarkup(lastRoom);
+   markup=joining?'<div class="hero"><p class="lobby-eyebrow">اللعب مع أصحابك</p><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة اللي صاحبك بعتهولك.')+'</p></div>':homeIntroMarkup(lastRoom);
    markup+=
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
    (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
@@ -1284,7 +1345,7 @@ function draw(){
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
-   markup='<h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2><div class="row"><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+' لاعب</span><span class="tag">'+digit(s.total)+' جولات</span></div>'+playerList(s)+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
+   markup='<p class="lobby-eyebrow">أوضة اللعب · مستنيين البداية</p><h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2><ol class="lobby-steps" aria-label="خطوات بداية اللعب"><li class="is-complete"><span class="step-marker" aria-hidden="true">✓</span>دخلت الأوضة</li><li '+(s.names.length<2?'aria-current="step"':'class="is-complete"')+'><span class="step-marker" aria-hidden="true">٢</span>اتجمعوا مع أصحابكم</li><li '+(s.names.length>=2?'aria-current="step"':'')+'><span class="step-marker" aria-hidden="true">٣</span>صاحب الأوضة يبدأ اللعبة</li></ol><div class="lobby-player-count"><span>اللاعبين الموجودين</span><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+'</span></div>'+playerList(s)+'<p class="tag">'+digit(s.total)+' جولات</p>'+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<section class="round-guide" role="status"><strong>إنت جوه الأوضة</strong><p>خليك هنا. أول جولة هتفتح تلقائي لما '+safe(s.names[0])+' يضغط «ابدأ اللعب».</p></section>')+
    (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
    (s.i===0&&s.canInviteFriends&&profile?'<button type="button" class="spaced" data-action="invite-friends">ادعُ أصحابك</button>':'')+
@@ -1455,6 +1516,11 @@ function options(s){
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
+ showError();
+ const active=document.activeElement;
+ const pending=active?.closest('#screen,#chatbox')?(active.closest('button')??active.closest('form')?.querySelector('button[type=submit],button:not([type])')):null;
+ const pendingWasDisabled=pending?.disabled;
+ if(pending){pending.disabled=true;pending.setAttribute('aria-busy','true');}
  if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send','story-add','predict-submit','bluff-write','bluff-vote'].includes(action))localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
@@ -1474,9 +1540,9 @@ async function run(action,extra={}){
    failures=0;reconnecting();draw();
    showError();return true;
  }catch(error){
-   showError(error.httpStatus?error.message:'الاتصال اتأخر. لو الخطوة ما كملتش، جرّب تاني.');
+   showError(userFacingError(error,'راجع اتصالك بالنت وحاول تاني.'));
    return false;
- }finally{busy=false;scheduleSync(0);}
+ }finally{if(pending?.isConnected){pending.disabled=pendingWasDisabled;pending.removeAttribute('aria-busy');}busy=false;scheduleSync(0);}
 }
 document.querySelector('#helpButton').onclick=()=>openSheet(help);
 document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
@@ -1493,7 +1559,7 @@ messages.addEventListener('click',async event=>{
  if(!button)return;
  if(button.dataset.video){showChatVideo(button);return;}
  if(button.dataset.delete!==undefined){
-   if(await run('delete-message',{messageId:Number(button.dataset.delete)}))showError('اتحذفت للجميع.');
+   if(await run('delete-message',{messageId:Number(button.dataset.delete)}))showError('اتحذفت للجميع.','success');
  }
 });
 document.querySelector('#add-sticker').onclick=()=>photoInput.click();
@@ -1540,7 +1606,7 @@ screen.addEventListener('submit',e=>{
    const normalize=value=>value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي');
    const words=normalize(line).match(/\p{L}+/gu)??[];
    const keyword=normalize(state.keyword);
-   if(words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)){showError('كمّل بجملة فيها كلمة «'+state.keyword+'».');return;}
+   if(words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)){showError('كمّل بجملة فيها كلمة «'+state.keyword+'».','error',e.target.elements.line);return;}
    run('story-add',{round:state.round,step:state.step,line});
    return;
  }
@@ -1550,7 +1616,7 @@ screen.addEventListener('submit',e=>{
  }
  if(e.target.id==='word-form'){
    const word=String(fields.get('word')).trim().normalize('NFKC');
-   if(!/^(?:\p{L}|\p{M}|\p{Nd}){1,24}$/u.test(word)||!/[\p{L}\p{Nd}]/u.test(word)){showError('اكتب كلمة واحدة من غير مسافات أو علامات.');return;}
+   if(!/^(?:\p{L}|\p{M}|\p{Nd}){1,24}$/u.test(word)||!/[\p{L}\p{Nd}]/u.test(word)){showError('اكتب كلمة واحدة من غير مسافات أو علامات.','error',e.target.elements.word);return;}
    run('word-send',{round:state.round,word});
    return;
  }
@@ -1565,7 +1631,7 @@ screen.addEventListener('submit',e=>{
  if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
  if(e.target.id==='estimate'){
    const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
-   if(!/^\d+$/.test(input)||Number(input)>100000){showError('اكتب رقم صحيح من صفر لـ ١٠٠٬٠٠٠.');return;}
+   if(!/^\d+$/.test(input)||Number(input)>100000){showError('اكتب رقم صحيح من صفر لـ ١٠٠٬٠٠٠.','error',e.target.elements.guess);return;}
    run('choose',{round:state.round,choice:Number(input)});
    return;
  }
@@ -1578,7 +1644,7 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.duelCell!==undefined&&isDuel(state)){run('duel-move',{round:state.round,step:state.moves,cell:Number(b.dataset.duelCell)});return;}
  if(b.dataset.action==='copy-story'){
    const text=[state.opening,...state.lines.filter(entry=>entry.line).map(entry=>entry.line)].join('\n');
-   try{await navigator.clipboard.writeText(text);showError('الحكاية اتنسخت.');}
+   try{await navigator.clipboard.writeText(text);showError('الحكاية اتنسخت.','success');}
    catch{const field=screen.querySelector('#story-copy');if(field){field.value=text;field.hidden=false;field.select();}}
    return;
  }
@@ -1597,13 +1663,13 @@ screen.addEventListener('click',async e=>{
        return;
      }
      await navigator.clipboard.writeText(text+'\n'+link.value);
-     showError('رابط الدعوة اتنسخ. ابعته للي عايز تعزمه.');
+     showError('رابط الدعوة اتنسخ. ابعته للي عايز تعزمه.','success');
    }catch(error){if(error.name!=='AbortError')showError('افتح «نسخ الرابط أو كود الدعوة» وانسخ الرابط.');}
  }else if(b.dataset.copy){
    const field=document.getElementById(b.dataset.copy);
    const label=field.getAttribute('aria-label');
-   try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.');}
-   catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.');}
+   try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.','success');}
+   catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.','info');}
  }else if(b.dataset.order!==undefined){
    ordering.push(Number(b.dataset.order));localCue('order',{...state,step:ordering.length});draw();
    screen.querySelector(ordering.length===4?'[data-action="confirm-order"]':'[data-order]:not([disabled])')?.focus();
