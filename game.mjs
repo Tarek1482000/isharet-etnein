@@ -351,6 +351,10 @@ const view = (r,i) => {
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
  const result = {replyMinutes:replyMinutes(r.replyMinutes),names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  const now=Date.now();
+ result.playerLastSeenMs=names.map((_,seat)=>{
+   const seen=r.lastSeen?.[seat];
+   return Number.isFinite(seen)?Math.max(0,now-seen):null;
+ });
  result.playerPresence=names.map((_,seat)=>{
    const seen=r.lastSeen?.[seat];
    return Number.isFinite(seen)?(now-seen<roomOnlineWindow?'online':'offline'):'unknown';
@@ -379,7 +383,7 @@ const view = (r,i) => {
  if(kind==='sketch')return sketchView(r,i,result);
  if(kind==='story')return storyView(r,i,result,id);
  if(kind==='predict')return predictionView(r,i,result,id);
- if(kind==='word')return wordView(r,i,result,id);
+ if(kind==='word'||kind==='oddword')return wordView(r,i,result,id,kind);
  if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
  if(topic)result.topic=topic;
  if (kind!=='puzzle') {
@@ -565,7 +569,7 @@ function update(r,i,b,now,web) {
  if(kind==='sketch')return updateSketch(r,i,b,now);
  if(kind==='story')return updateStory(r,i,b,now,id);
  if(kind==='predict')return updatePrediction(r,i,b);
- if(kind==='word')return updateWords(r,i,b,id);
+ if(kind==='word'||kind==='oddword')return updateWords(r,i,b,id,kind);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
  if(b.action==='close'&&i===0){
    finishRound(r,kind==='puzzle'?0:tally(r,kind,id));

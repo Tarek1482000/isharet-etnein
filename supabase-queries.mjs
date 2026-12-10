@@ -5,11 +5,15 @@ const saveRoom='UPDATE rooms SET data=?, version=version+1 WHERE id=? AND versio
 // t = text, n = safe integer, a = array of integers. The optional final entry is PostgreSQL SQL.
 const supabaseQueries=[
  ['profile','SELECT a.username,a.gender FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?','tn'],
+ ['profile_edit','UPDATE accounts SET gender=? WHERE username_key=(SELECT username_key FROM account_sessions WHERE token_hash=? AND expires>?) RETURNING username,gender','ttn'],
+ ['profile_edit_credentials','SELECT a.username,a.username_key,a.salt,a.password_hash FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?','tn'],
+ ['profile_edit_password','UPDATE accounts SET gender=?,salt=?,password_hash=? WHERE username_key=? AND password_hash=? AND EXISTS (SELECT 1 FROM account_sessions WHERE username_key=? AND token_hash=? AND expires>?)','tttttttn'],
+ ['profile_edit_sessions','DELETE FROM account_sessions WHERE username_key=? AND token_hash<>? AND EXISTS (SELECT 1 FROM accounts WHERE username_key=? AND password_hash=?)','tttt'],
  ['logout','DELETE FROM account_sessions WHERE token_hash=?','t'],
  ['attempt','INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts','tn','INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=account_limits.attempts+1 WHERE account_limits.attempts<15 RETURNING attempts'],
  ['register','INSERT INTO accounts (username_key,username,gender,salt,password_hash) VALUES (?,?,?,?,?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender','ttttt'],
  ['login','SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?','t'],
- ['session','INSERT INTO account_sessions (token_hash,username_key,expires) VALUES (?,?,?)','ttn'],
+ ['session','INSERT INTO account_sessions (token_hash,username_key,expires) SELECT ?,username_key,? FROM accounts WHERE username_key=? AND password_hash=?','tntt'],
  ['room','SELECT data,version FROM rooms WHERE id=? AND expires>=?','tn'],
  ['media','SELECT mime,bytes FROM room_media WHERE id=? AND room_id=?','tt'],
  ['media_chunk','SELECT data FROM room_media_chunks WHERE media_id=? AND idx=?','tn'],

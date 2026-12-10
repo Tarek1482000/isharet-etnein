@@ -7,7 +7,32 @@ const wordScenes=[
  'هتبدّلوا شغلكم ليوم واحد','طالعين رحلة والشنطة ضاعت','البيت كله صحي على صوت غريب','مفيش غير تذكرة واحدة'
 ];
 const wordAngles=['أول حاجة تدور عليها إيه؟','إيه الحاجة اللي ممكن تنقذ الموقف؟','أول حاجة تتوقع تحصل إيه؟','تحتاج إيه فورًا؟'];
-const roomModes=['classic','surprise','story','word','predict','bluff','sketch',...patternModes,...duelModes];
+const roomModes=['classic','surprise','story','word','oddword','predict','bluff','sketch',...patternModes,...duelModes];
+const oddWordPrompts=[
+ 'اسم مناسب لروبوت نزل يبيع كشري.',
+ 'حاجة ممكن تنقذك لو الأسانسير علق في كوكب تاني.',
+ 'اسم حيوان لو كان مدير المدرسة.',
+ 'مكوّن مستحيل تحطه على بيتزا إلا في حلم.',
+ 'حاجة مضحكة تلاقيها في جيب بطل خارق.',
+ 'كلمة تخليها باسورد لقلعة معمولة من جبنة.',
+ 'هدية ممكن تفرّح تنين صغير.',
+ 'اسم محل ساندوتشات تحت البحر.',
+ 'حاجة ممكن تتحوّل لمركبة فضائية في كرتون.',
+ 'حاجة غريبة ينفع تحطها في متحف المستقبل.',
+ 'اسم فرقة موسيقى بتتمرّن فوق السطوح.',
+ 'حاجة مبتخطرش على بالك تاخدها على القمر.',
+ 'اسم كتكوت شايف نفسه محقق.',
+ 'حاجة تسمع صوتها وتفتكر إن البيت بيتكلم.',
+ 'حاجة تفتح بيها باب سري غير المفتاح.',
+ 'اسم تطبيق بيرتّب الأحلام.',
+ 'حاجة لو اختفت من الدنيا الناس هتلاحظها متأخر.',
+ 'حاجة بسيطة ممكن تصبح رياضة أولمبية.'
+];
+function oddWordDeck(rounds,seen=[]){
+ const ids=oddWordPrompts.map((_,i)=>i);
+ const picked=shuffled(ids.filter(id=>!seen.includes(id))).concat(shuffled(ids.filter(id=>seen.includes(id)))).slice(0,rounds);
+ return {order:picked.map(id=>['oddword',id]),oddWordSeen:picked};
+}
 function wordDeck(rounds,seen=[]){
  const all=wordScenes.flatMap((_,scene)=>wordAngles.map((_,angle)=>scene*wordAngles.length+angle));
  const selected=shuffled(all.filter(id=>!seen.includes(id))).concat(shuffled(all.filter(id=>seen.includes(id)))).slice(0,rounds);
@@ -19,29 +44,37 @@ function wordPrompt(id){
 function wordKey(value){
  return value.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي');
 }
-function updateWords(r,i,b,id){
- if(b.action==='close'&&i===0){finishRound(r,wordPoints(r));return true;}
+function updateWords(r,i,b,id,kind='word'){
+ if(b.action==='close'&&i===0){finishRound(r,wordPoints(r,kind));return true;}
  if(b.action!=='word-send'||typeof b.word!=='string'||r.answers[i]!==null)return false;
  const word=b.word.trim().normalize('NFKC');
  if(!/^(?:\p{L}|\p{M}|\p{Nd}){1,24}$/u.test(word)||!/[\p{L}\p{Nd}]/u.test(word))return false;
  r.answers[i]=word;
- if(r.answers.every(Boolean))finishRound(r,wordPoints(r));
+ if(r.answers.every(Boolean))finishRound(r,wordPoints(r,kind));
  return true;
 }
-function wordPoints(r){
+function uniqueWordSeats(answers){
+ const words=answers.map(word=>word?wordKey(word):null);
+ return words.map(word=>word!==null&&words.filter(other=>other===word).length===1);
+}
+function wordPoints(r,kind){
+ if(kind==='oddword'){
+  const unique=uniqueWordSeats(r.answers).filter(Boolean).length;
+  return unique===r.names.length?2:unique>0?1:0;
+ }
  const words=r.answers.filter(Boolean).map(wordKey);
  const largest=Math.max(0,...words.map(word=>words.filter(other=>other===word).length));
  return largest===r.names.length?2:largest>=2?1:0;
 }
-function wordView(r,i,result,id){
+function wordView(r,i,result,id,kind='word'){
  const reveal=r.phase==='reveal';
- return {...result,kind:'word',prompt:wordPrompt(id),count:r.answers.filter(Boolean).length,selected:r.answers[i],
-   ...(reveal?{earned:r.earned,words:r.answers}:{})};
+ return {...result,kind,prompt:kind==='oddword'?oddWordPrompts[id]:wordPrompt(id),count:r.answers.filter(Boolean).length,selected:r.answers[i],
+   ...(reveal?{earned:r.earned,words:r.answers,...(kind==='oddword'?{unique:uniqueWordSeats(r.answers)}:{})}:{})};
 }
 const defaultActivities=['sketch','word','code','memory','story','wild'];
 const classicActivities=['puzzle','match','quiz','estimate','vote','order'];
 function mixActivities(value){
- const choices=Array.isArray(value)?[...new Set(value.filter(kind=>kind==='predict'||kind==='bluff'||duelModes.includes(kind)||defaultActivities.includes(kind)||classicActivities.includes(kind)))]:[];
+ const choices=Array.isArray(value)?[...new Set(value.filter(kind=>['predict','bluff','oddword'].includes(kind)||duelModes.includes(kind)||defaultActivities.includes(kind)||classicActivities.includes(kind)))]:[];
  return choices.length?choices:defaultActivities;
 }
 function surpriseDeck(rounds,r){
@@ -84,6 +117,7 @@ function matchDeck(mode,rounds,r,web){
  if(mode==='bluff')return bluffDeck(rounds,r.bluffSeen);
  if(mode==='story')return storyDeck(rounds,r.storySeen);
  if(mode==='word')return wordDeck(rounds,r.wordSeen);
+ if(mode==='oddword')return oddWordDeck(rounds,r.oddWordSeen);
  if(mode==='classic')return sequence(r.recent??[],rounds,r.topics,web);
  return surpriseDeck(rounds,r);
 }

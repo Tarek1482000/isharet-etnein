@@ -26,7 +26,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,45);
+ assert.equal(supabaseQueries.length,49);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -69,4 +69,25 @@ test('Pages login uses an in-memory bearer session and leaves legacy cookie logi
  assert.equal((await req({action:'logout'},result.sessionToken)).status,200);
  assert.equal((await(await req(null,result.sessionToken)).json()).profile,null);
  assert.equal((await req({action:'login',username,password:'aB123'})).status,200);
+});
+test('Account edits authorize the current profile and password changes revoke the other session',async()=>{
+ const username='edit-'+crypto.randomUUID().slice(0,8);
+ const req=(body,token)=>fetch(api+'/account',{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const make=await req({action:'register',username,password:'first5',gender:'unsure'});
+ assert.equal(make.status,200);
+ const session=(await make.json()).sessionToken;
+ const second=(await(await req({action:'login',username,password:'first5'})).json()).sessionToken;
+ assert.match(second,/^[a-f0-9]{64}$/);
+ const edit={action:'profile-edit',gender:'female'};
+ assert.equal((await req(edit)).status,401);
+ assert.equal((await req({...edit,username:'some-other-user'},session)).status,400);
+ const updated=await req(edit,session);
+ assert.equal(updated.status,200);
+ assert.deepEqual((await updated.json()).profile,{username,gender:'female'});
+ assert.equal((await req({...edit,currentPassword:'wrong5',newPassword:'newer5'},session)).status,403);
+ assert.equal((await req({...edit,currentPassword:'first5',newPassword:'newer5'},session)).status,200);
+ assert.equal((await(await req(null,second)).json()).profile,null);
+ assert.equal((await(await req(null,session)).json()).profile.username,username);
+ assert.equal((await req({action:'login',username,password:'first5'})).status,401);
+ assert.equal((await req({action:'login',username,password:'newer5'})).status,200);
 });

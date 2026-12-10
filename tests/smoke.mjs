@@ -72,6 +72,24 @@ test('XO rotates competitors, rejects invalid and stale moves, and detects wins'
  ]);
 });
 
+test('Original-word rounds keep answers private and score only unique normalized words',async()=>{
+ const room=await createRoom('oddword',3),two=await room.join('Guest two'),three=await room.join('Guest three');
+ let state=await room.act('start');
+ assert.equal(state.kind,'oddword');
+ assert.ok(state.prompt);
+ await room.act('word-send',{round:0,word:'أَسَد'});
+ state=await room.action(two.token,'state');
+ assert.equal(state.selected,null);
+ assert.equal(state.words,undefined);
+ assert.equal(state.unique,undefined);
+ assert.equal(state.playerLastSeenMs.length,3);
+ await room.action(two.token,'word-send',{round:0,word:'اسد'});
+ state=await room.action(three.token,'word-send',{round:0,word:'قمر'});
+ assert.equal(state.phase,'reveal');
+ assert.deepEqual(state.unique,[false,false,true]);
+ assert.equal(state.earned,1);
+});
+
 test('Connect four uses gravity and determines a horizontal winner',async()=>{
  const room=await createRoom('connect4',3),guest=await room.join('QA guest');
  let s=await room.act('start');

@@ -1,6 +1,41 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels,dailyChallenge} from '../arcade.mjs';
+import {newTableGame,moveTableGame} from '../arcade.mjs';
+test('Panel puzzles are seeded and can be solved by undoing the generated presses',()=>{
+ const seed=32,game=newTableGame('panels',1,seed);
+ assert.deepEqual(game.board,newTableGame('panels',1,seed).board);
+ assert.ok(game.board.some(Boolean));
+ assert.equal(moveTableGame(game,16),false);
+ let state=seed;
+ for(let i=0;i<5&&!game.done;i++){
+   state=(Math.imul(state,1664525)+1013904223)>>>0;
+   moveTableGame(game,state>>>28);
+ }
+ assert.equal(game.done,true);
+});
+test('Pairs gives a matched pair to the current player and passes a miss to the next of six',()=>{
+ const g=newTableGame('pairs',6,21);
+ assert.equal(new Set(g.cards).size,8);
+ assert.equal(moveTableGame(g,0),true);
+ assert.equal(moveTableGame(g,0),false);
+ const match=g.cards.findIndex((value,i)=>i>0&&value===g.cards[0]);
+ moveTableGame(g,match);
+ assert.equal(g.scores[0],1);assert.equal(g.turn,0);
+ const first=g.matched.findIndex(value=>!value);
+ const miss=g.cards.findIndex((value,i)=>!g.matched[i]&&value!==g.cards[first]);
+ moveTableGame(g,first);moveTableGame(g,miss);
+ assert.equal(moveTableGame(g,match),false);
+ assert.equal(moveTableGame(g,'next'),true);
+ assert.equal(g.turn,1);
+});
+test('Stars rotates all four players and awards only exact landing tiles',()=>{
+ const g=newTableGame('stars',4);
+ for(let i=0;i<7;i++)assert.ok(moveTableGame(g,3));
+ assert.deepEqual(g.scores,[0,0,1,0]);
+ assert.equal(g.done,true);
+ assert.equal(moveTableGame(g,1),false);
+});
 test('Daily arcade challenge is stable, rotates and always produces a valid seed/level',()=>{
  const choices=Array.from({length:6},(_,i)=>dailyChallenge(20000+i));assert.equal(new Set(choices.map(x=>x.game)).size,6);
  assert.deepEqual(dailyChallenge(20000),dailyChallenge(20000));

@@ -263,10 +263,18 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .step-marker{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#433451;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
 .player-list li{padding:8px 11px}
-.player-list li span[data-player-presence]{display:block;margin-top:2px;color:var(--muted);font-size:.76rem}
-.player-list li span[data-status=online]{color:var(--mint);font-weight:800}
-#room-players{margin:0 0 12px}
-#room-players .player-list{margin-bottom:0}
+.player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
+.friend-identity{display:grid!important;min-width:0;overflow-wrap:anywhere}
+.presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
+[data-status=online] .presence-dot{background:#71e9a7}
+[data-status=offline] .presence-dot{background:#f997a6}
+#room-players{position:sticky;top:0;z-index:1;margin:0 0 12px;padding:7px 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
+#room-players h2{font-size:.9rem;margin:0 0 6px}
+#room-players [data-room-roster]{max-height:120px;overflow:auto;scrollbar-width:thin}
+#room-players .player-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+#room-players .player-list li{padding:4px 6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
+main:has(#room-players:not([hidden])) #screen{scroll-margin-top:158px}
+@media(max-width:420px){#room-players .player-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
 .mobile-nav button{min-height:44px;overflow-wrap:anywhere}
 select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
@@ -278,7 +286,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
-<details id="room-players" class="round-tools" hidden><summary>اللاعبين في الأوضة</summary><div data-room-roster></div></details>
+<section id="room-players" aria-labelledby="room-players-title" hidden><h2 id="room-players-title">اللاعبين في الأوضة</h2><div data-room-roster></div></section>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -315,6 +323,20 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
+    <details id="account-edit">
+      <summary>عدّل بياناتي</summary>
+      <form id="account-edit-form">
+        <p class="field-hint">التعديل بيتحفظ في حسابك الحالي. اسم المستخدم ثابت.</p>
+        <label for="profile-gender">الوصف</label>
+        <select id="profile-gender" name="gender" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+        <p class="field-hint" id="profile-password-help">لو عايز تغيّر كلمة السر، اكتب الحالية والجديدة. الجديدة من ٥ لـ١٢٨ خانة.</p>
+        <label for="profile-current-password">كلمة السر الحالية</label>
+        <input id="profile-current-password" name="currentPassword" type="password" minlength="5" maxlength="128" autocomplete="current-password" aria-describedby="profile-password-help">
+        <label for="profile-new-password">كلمة السر الجديدة</label>
+        <input id="profile-new-password" name="newPassword" type="password" minlength="5" maxlength="128" autocomplete="new-password" aria-describedby="profile-password-help">
+        <button id="account-edit-submit" class="primary" type="submit">احفظ التعديل</button>
+      </form>
+    </details>
     <button type="button" id="account-logout">سجّل خروج</button>
   </div>
 </div></dialog>
@@ -752,6 +774,9 @@ const accountPassword=accountForm.elements.password;
 const accountPasswordToggle=document.querySelector('#account-password-toggle');
 const accountNotice=document.querySelector('#account-notice');
 const accountLogout=document.querySelector('#account-logout');
+const accountEdit=document.querySelector('#account-edit');
+const accountEditForm=document.querySelector('#account-edit-form');
+const accountEditSubmit=document.querySelector('#account-edit-submit');
 let registering=false;
 let accountBusy=false;
 function showAccountPassword(visible){
@@ -768,6 +793,8 @@ function renderAccount(){
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
  document.querySelector('#account-identity').textContent=profile?profile.username+' · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]):'';
+ if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
+ if(!profile){accountEditForm.reset();accountEdit.open=false;}
  document.querySelector('#account-gender-field').hidden=!registering;
  accountGender.disabled=!registering;
  accountGender.required=registering;
@@ -793,7 +820,7 @@ async function accountRequest(body){
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
  const result=await response.json();
  if(!response.ok)throw new GameReplyError(result.error,response.status);
- if(pagesApiOrigin&&body)pagesSession=result.sessionToken??null;
+ if(pagesApiOrigin&&body&&body.action!=='profile-edit')pagesSession=result.sessionToken??null;
  return result.profile;
 }
 async function changeAccount(payload){
@@ -832,6 +859,32 @@ accountForm.onsubmit=event=>{
  changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
 };
 accountLogout.onclick=()=>changeAccount({action:'logout'});
+accountEditForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(accountBusy||!profile)return;
+ const {gender,currentPassword,newPassword}=Object.fromEntries(new FormData(accountEditForm));
+ if(Boolean(currentPassword)!==Boolean(newPassword)){
+   accountNotice.textContent='لو هتغيّر كلمة السر، اكتب الحالية والجديدة.';
+   return;
+ }
+ accountBusy=true;
+ accountEditSubmit.disabled=accountLogout.disabled=true;
+ accountEditSubmit.setAttribute('aria-busy','true');
+ accountNotice.textContent='';
+ try{
+   profile=await accountRequest({action:'profile-edit',gender,currentPassword,newPassword});
+   accountEditForm.reset();
+   accountEdit.open=false;
+   renderAccount();
+   accountNotice.dataset.kind='success';
+   accountNotice.textContent='اتحفظ تعديل بياناتك.';
+ }catch(error){accountNotice.dataset.kind='error';accountNotice.textContent=userFacingError(error);}
+ finally{
+   accountBusy=false;
+   accountEditSubmit.disabled=accountLogout.disabled=false;
+   accountEditSubmit.removeAttribute('aria-busy');
+ }
+};
 window.addEventListener('pageshow',async()=>{
  if(accountBusy)return;
  try{
@@ -1257,6 +1310,7 @@ const modeCards=[
  ['predict','خمّن اختيار صاحبك','اختار إجابتك وخمّن صاحبك هيختار إيه'],
  ['bluff','مين بيكدب؟','اكتب إجابة مقنعة وخمّن الإجابة الصح'],
  ['word','نفس الكلمة','اكتبوا كلمة لنفس السؤال وشوفوا هتتفقوا ولا لأ'],
+ ['oddword','كلمة محدش قالها','اكتب إجابة جديدة محدش من أصحابك فكر فيها'],
  ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
  ['code','فكّ الشفرة','خمّن الأرقام من التلميحات'],
  ['memory','احفظ الرموز','بصّ على الرموز واحفظ ترتيبها قبل ما تختفي'],
@@ -1336,14 +1390,16 @@ function predictionMarkup(s){
    predictionChoices('guess','٢. '+s.names[s.targetPlayer]+' هيختار إيه؟',s.options)+'<button class="primary">ثبّت اختياراتك</button></form>';
 }
 function wordMarkup(s){
- let markup='<h2 class="mode-label">'+modeTitles.word+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ const original=s.kind==='oddword';
+ let markup='<h2 class="mode-label">'+modeTitles[s.kind]+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
  if(s.phase==='reveal'){
+   if(original)return markup+'<p class="clue">الإجابات اللي محدش كرّرها بتتحسب مميّزة.</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+(word?(s.unique[i]?' · مميّزة':' · اتكرّرت'):'')+'</span></li>').join('')+'</ul>';
    const result=s.earned===2?'كلكم فكّرتوا في نفس الكلمة!':s.earned===1?'فيه لاعبين كتبوا نفس الكلمة.':'كل واحد فكّر في حاجة مختلفة.';
    return markup+'<p class="clue">'+result+'</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+'</span></li>').join('')+'</ul>';
  }
  markup+='<p id="response-count" class="tag" role="status"></p>';
  if(s.selected!==null)return markup;
- return markup+'<form id="word-form"><label for="word-answer">اكتب أول كلمة جت في بالك</label><input id="word-answer" name="word" maxlength="24" autocomplete="off" required><button class="primary">ثبّت كلمتك</button></form>';
+ return markup+'<form id="word-form"><label for="word-answer">'+(original?'اكتب كلمة واحدة محدش متوقعها':'اكتب أول كلمة جت في بالك')+'</label><input id="word-answer" name="word" maxlength="24" autocomplete="off" required><button class="primary">ثبّت كلمتك</button></form>';
 }
 __ROUND_GUIDE__
 function currentHint(s){
@@ -1449,7 +1505,7 @@ function draw(){
    if(s.kind==='story')markup+=storyMarkup(s);
    else if(s.kind==='bluff')markup+=bluffMarkup(s);
    else if(s.kind==='predict')markup+=predictionMarkup(s);
-   else if(s.kind==='word')markup+=wordMarkup(s);
+   else if(s.kind==='word'||s.kind==='oddword')markup+=wordMarkup(s);
    else if(s.kind==='sketch')markup+=sketchMarkup(s);
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
    else if(isDuel(s))markup+=duelMarkup(s);
@@ -1528,7 +1584,14 @@ function draw(){
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
    '<li'+(i===s.i?' class="mine"':'')+'><bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
-   '<span data-player-presence="'+i+'"></span></li>').join('')+'</ul>';
+   '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span></li>').join('')+'</ul>';
+}
+function lastSeenLabel(age){
+ if(!Number.isFinite(age))return 'آخر نشاط مش معروف';
+ if(age<60000)return 'آخر نشاط: من أقل من دقيقة';
+ const minutes=Math.floor(age/60000);
+ if(minutes<60)return 'آخر نشاط: من '+digit(minutes)+' د';
+ return 'آخر نشاط: من '+digit(Math.floor(minutes/60))+' س';
 }
 function updateRoomPresence(s,unknown=false){
  const panel=document.querySelector('#room-players');
@@ -1543,15 +1606,21 @@ function updateRoomPresence(s,unknown=false){
      roster.dataset.members=members;
    }
    const online=presence.filter(status=>status==='online').length;
-   const summary=panel.querySelector('summary');
+   const summary=panel.querySelector('#room-players-title');
    const headline=presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
    if(summary.textContent!==headline)summary.textContent=headline;
  }
  for(const root of panel.hidden?[screen]:[panel]){
    for(const label of root.querySelectorAll('[data-player-presence]')){
-     const status=presence[Number(label.dataset.playerPresence)]??'unknown';
-     const text=status==='online'?'متصل في الأوضة':status==='offline'?'مش متصل في الأوضة':'الاتصال مش معروف';
-     if(label.textContent!==text)label.textContent=text;
+     const seat=Number(label.dataset.playerPresence);
+     const status=presence[seat]??'unknown';
+     const title=status==='online'?'متصل في الأوضة':status==='offline'?'مش متصل في الأوضة':'الاتصال مش معروف';
+     const dot=label.querySelector('.presence-dot');
+     dot.title=title;
+     dot.setAttribute('aria-label',title);
+     const last=label.querySelector('[data-last-seen]');
+     const text=lastSeenLabel(unknown?null:s.playerLastSeenMs?.[seat]);
+     if(last.textContent!==text)last.textContent=text;
      label.dataset.status=status;
    }
  }

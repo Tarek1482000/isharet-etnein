@@ -34,7 +34,25 @@ async function socialRoute(request,db,b,now){
          AND json_extract(r.data,'$.phase')='wait' AND json_array_length(r.data,'$.names')<12
        ORDER BY i.expires DESC LIMIT 24`).bind(me,now,now).all()
    ]);
-   return json({contacts:contacts.results,invites:invitations.results});
+   const localPresence=new Map();
+   if(typeof b.id==='string'&&/^[a-f0-9]{16}$/.test(b.id)&&typeof b.token==='string'){
+     const row=await db.prepare('SELECT data,version FROM rooms WHERE id=? AND expires>=?').bind(b.id,now).first();
+     const room=row?JSON.parse(row.data):null;
+     const seat=room?.keys?.indexOf(b.token)??-1;
+     if(seat>=0&&room.accounts?.[seat]===me){
+       for(const [i,account] of room.accounts.entries()){
+         const seen=room.lastSeen?.[i];
+         if(account&&Number.isFinite(seen)){
+           const age=Math.max(0,now-seen);
+           localPresence.set(account,Math.min(age,localPresence.get(account)??Infinity));
+         }
+       }
+     }
+   }
+   return json({contacts:contacts.results.map(contact=>{
+     const age=contact.state==='accepted'?localPresence.get(socialAccountKey(contact.username)):undefined;
+     return age===undefined?contact:{...contact,lastSeenMs:age,presence:age<roomOnlineWindow?'online':'offline'};
+   }),invites:invitations.results});
  }
  if(b.action==='room-decline'){
    if(typeof b.id!=='string'||!/^[a-f0-9]{16}$/.test(b.id))return json({error:'الدعوة غير صالحة.'},400);

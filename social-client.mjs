@@ -30,7 +30,12 @@ function renderSocial(){
    }else if(row.outgoing)buttons='<small>مستني الموافقة</small>';
    else buttons='<button type="button" data-social="friend-accept" data-user="'+username+'">اقبل الإضافة</button>'+
      '<button type="button" data-social="friend-decline" data-user="'+username+'">ارفض</button>';
-   return '<li><strong dir="auto">'+username+'</strong><div>'+buttons+'</div></li>';
+   const status=row.presence==='online'?'online':row.presence==='offline'?'offline':'unknown';
+   const title=status==='online'?'متصل في الأوضة':status==='offline'?'مش متصل في الأوضة':'الحالة برّه الأوضة مش معروفة';
+   const presence=row.state==='accepted'
+     ?'<span data-player-presence data-status="'+status+'"><span class="presence-dot" role="img" aria-label="'+title+'" title="'+title+'"></span><small>'+lastSeenLabel(row.lastSeenMs)+'</small></span>'
+     :'';
+   return '<li><div class="friend-identity"><strong dir="auto">'+username+'</strong>'+presence+'</div><div>'+buttons+'</div></li>';
  }).join('');
  const invites=socialData.invites.map(row=>'<li><strong dir="auto">'+safe(row.username)+'</strong><div>'+
    '<button type="button" class="primary" data-social="room-accept" data-room="'+safe(row.room)+'">اقبل وادخل</button>'+

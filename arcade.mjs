@@ -1,5 +1,69 @@
 // Pure game rules shared by the arcade UI and automated tests.
 export const W=600,H=420;
+export const tableStars=[7,14,21];
+function flipPanel(board,index){
+ const x=index%4,y=Math.floor(index/4);
+ for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
+  if(x+dx>=0&&x+dx<4&&y+dy>=0&&y+dy<4){
+   const target=(y+dy)*4+x+dx;
+   board[target]=!board[target];
+  }
+ }
+}
+export function newTableGame(mode,players=1,seed){
+ const size=Number.isInteger(players)?Math.min(6,Math.max(1,players)):1;
+ const rng=initialSeed(seed);
+ const game={mode,seed:rng,rng,turn:0,moves:0,done:false,scores:Array(size).fill(0)};
+ if(mode==='panels'){
+  game.board=Array(16).fill(false);
+  for(let i=0;i<5;i++)flipPanel(game.board,Math.floor(random(game)*16));
+  if(!game.board.some(Boolean))flipPanel(game.board,5);
+ }else if(mode==='pairs'){
+  game.cards=Array.from({length:16},(_,i)=>i%8);
+  for(let i=15;i>0;i--){
+   const j=Math.floor(random(game)*(i+1));
+   [game.cards[i],game.cards[j]]=[game.cards[j],game.cards[i]];
+  }
+  game.open=[];game.matched=Array(16).fill(false);
+ }else if(mode==='stars'){
+  game.position=0;
+ }else throw new RangeError('Unknown table game');
+ return game;
+}
+export function moveTableGame(game,move){
+ if(game.done)return false;
+ if(game.mode==='panels'){
+  if(!Number.isInteger(move)||move<0||move>=16)return false;
+  flipPanel(game.board,move);game.moves++;
+  game.done=!game.board.some(Boolean);
+  return true;
+ }
+ if(game.mode==='stars'){
+  if(![1,2,3].includes(move)||game.position+move>21)return false;
+  game.position+=move;game.moves++;
+  if(tableStars.includes(game.position))game.scores[game.turn]++;
+  game.done=game.position===21;
+  if(!game.done)game.turn=(game.turn+1)%game.scores.length;
+  return true;
+ }
+ if(move==='next'&&game.open.length===2){
+  game.open=[];game.turn=(game.turn+1)%game.scores.length;
+  return true;
+ }
+ if(!Number.isInteger(move)||move<0||move>=16||game.matched[move]||game.open.includes(move)||game.open.length===2)return false;
+ game.open.push(move);
+ if(game.open.length===2){
+  game.moves++;
+  const [a,b]=game.open;
+  if(game.cards[a]===game.cards[b]){
+   game.matched[a]=game.matched[b]=true;
+   game.scores[game.turn]++;
+   game.open=[];
+   game.done=game.matched.every(Boolean);
+  }
+ }
+ return true;
+}
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export const levels=[
  {start:[75,345,-Math.PI/2],target:[475,85,0],walls:[[120,100,75,165],[355,35,65,105],[355,180,65,115],[475,135,85,45]]},
