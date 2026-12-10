@@ -47,6 +47,12 @@ button,a.link{background:#203850}.primary,.game-actions .primary{background:var(
 .game-header{gap:8px}.game-header h2{margin-block:0;font-size:clamp(1.4rem,4vw,2.1rem)}
 .game-setup{border-radius:14px;margin:8px 0;padding:10px 12px}
 .game-setup .game-help{margin-bottom:8px}
+.arcade-guide{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.arcade-guide strong{color:var(--ink)}
+.arcade-guide ol{margin:4px 0 0;padding-inline-start:1.45rem;line-height:1.55}
+.arcade-guide li+li{margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.arcade-guide li{animation:arcade-guide-in .2s ease-out}}
+@keyframes arcade-guide-in{from{opacity:.55}to{opacity:1}}
 .game-phase{margin:7px 0 0}.game-phase:empty{display:none}
 .play-area{max-width:680px}.stage{background:#0a1520}
 canvas{object-fit:contain;max-height:clamp(140px,41svh,420px);margin:auto}
@@ -84,7 +90,10 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
   <div class="row game-header"><div><h2 id="title" tabindex="-1"></h2><p id="instructions"></p></div><button id="back" type="button">رجوع للألعاب</button></div>
   <p id="challenge-note" hidden></p>
   <div class="game-setup">
-    <p id="game-help" class="game-help"></p>
+    <div id="game-help" class="game-help arcade-guide">
+      <strong>بتتلعب إزاي؟</strong>
+      <ol id="game-steps"></ol>
+    </div>
     <div class="game-actions">
       <button id="pause" class="primary" hidden type="button">ابدأ اللعب</button><button id="restart" type="button">إعادة اللعب</button>
       <label id="difficulty-label" class="choice" hidden>الصعوبة <select id="difficulty"></select></label>
@@ -118,14 +127,38 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
 import {W,H,newDrive,driveStep,driveScore,newRace,raceStep,boardSize,boardPlay,boardMoves,botMove,newSnake,snakeStep,SNAKE_COLS,SNAKE_ROWS,newBreakout,breakoutStep,BREAKOUT_PADDLE_Y,BREAKOUT_PADDLE_W,BREAKOUT_BALL_R,newReaction,reactionStep,reactionPress,REACTION_ROUNDS,dailyChallenge} from '/arcade.mjs';
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
 const games={
- parking:{icon:'🅿️',title:'اركنها صح',description:'٣ مستويات للركن من غير خبطات.',category:'drive',tag:'٣ مستويات',tone:'#31525d'},
- delivery:{icon:'📦',title:'مندوب التوصيل',description:'وصّل ٣ طلبات بأسرع وقت وأقل خبطات.',category:'drive',tag:'ضد الوقت',tone:'#6f463e'},
- race:{icon:'🏁',title:'سباق الشارع',description:'غيّر الحارة، تفادى العربيات، واسبق الكمبيوتر.',category:'drive',tag:'خصم مباشر',tone:'#583860'},
- snake:{icon:'🐍',title:'الثعبان الجائع',description:'كُل التفاح، وكبّر الثعبان من غير ما تخبط.',category:'skill',tag:'كسر الرقم',tone:'#28544b'},
- breakout:{icon:'🧱',title:'كسّر الحيطة',description:'حرّك المضرب، ارمِ الكرة وكسّر كل الطوب.',category:'skill',tag:'٣ فرص',tone:'#59406d'},
- reaction:{icon:'⚡',title:'أسرع واحد',description:'اضغط أول ما اللون يبقى أخضر في ٥ جولات.',category:'skill',tag:'سرعة رد الفعل',tone:'#65502f'},
- xo:{icon:'❌',title:'X O ضد الكمبيوتر',description:'اختبر ذكاءك ضد خصم سهل أو صعب.',category:'bot',tag:'ذكاء',tone:'#603b53'},
- connect4:{icon:'🔴',title:'وصّل أربعة',description:'كوّن أربعة على خط واحد قبل الكمبيوتر.',category:'bot',tag:'تكتيك',tone:'#3f416f'}
+ parking:{icon:'🅿️',title:'ركن عربيات',description:'اركن العربية في المكان الأخضر.',category:'drive',tag:'٣ مستويات',tone:'#31525d',steps:[
+  'دوس «قدّام» أو «رجوع» عشان تمشّي العربية، و«يمين» أو «شمال» عشان تلفّ.',
+  'دخّل العربية كلها في المكان الأخضر، وبعدها دوس «فرامل» عشان تثبّتها.'
+ ]},
+ delivery:{icon:'📦',title:'وصّل الطلبات',description:'وصّل ٣ طلبات من غير خبطات.',category:'drive',tag:'ضد الوقت',tone:'#6f463e',steps:[
+  'امشِ بالعربية ولفّ يمين وشمال عشان توصل للأماكن المرقّمة.',
+  'هدّي عند كل مكان عشان تسلّم الطلب: ١ وبعدها ٢ وبعدها ٣.'
+ ]},
+ race:{icon:'🏁',title:'سباق عربيات',description:'اسبق العربية الزرقا عند خط النهاية.',category:'drive',tag:'ضد الكمبيوتر',tone:'#583860',steps:[
+  'العربية بتمشي لوحدها. دوس «قدّام» عشان تسرّع، أو «فرامل» عشان تهدّي.',
+  'حرّك يمين أو شمال عشان تعدّي العربيات وتوصل قبل المنافس.'
+ ]},
+ snake:{icon:'🐍',title:'الثعبان',description:'كُل التفاح من غير ما تخبط.',category:'skill',tag:'كسر الرقم',tone:'#28544b',steps:[
+  'اسحب بإصبعك أو دوس على سهم عشان تغيّر اتجاه الثعبان.',
+  'كُل التفاح عشان الثعبان يكبر. لو خبط في الحيطة أو في جسمه، الجولة تخلص.'
+ ]},
+ breakout:{icon:'🧱',title:'كسّر الطوب',description:'خلّي الكورة تخبط في الطوب لحد ما يتكسر كله.',category:'skill',tag:'٣ فرص',tone:'#59406d',steps:[
+  'دوس «إطلاق» أو المسطرة عشان الكورة تطلع.',
+  'حرّك المضرب يمين وشمال عشان ترجع الكورة قبل ما تقع. كسّر كل الطوب عشان تكسب.'
+ ]},
+ reaction:{icon:'⚡',title:'دوس بسرعة',description:'اختبر سرعة رد فعلك في ٥ جولات.',category:'skill',tag:'سرعة رد الفعل',tone:'#65502f',steps:[
+  'بعد ما تبدأ، استنى لحد ما الزر يقول «دوس دلوقتي!» ويبقى أخضر.',
+  'دوس على الزر أو المسطرة بأسرع ما تقدر. لو دوست بدري المحاولة بتتحسب غلط.'
+ ]},
+ xo:{icon:'❌',title:'إكس أو (X O)',description:'وصّل ٣ علامات على خط واحد.',category:'bot',tag:'كمبيوتر أو صاحبك',tone:'#603b53',steps:[
+  'اختار خانة فاضية في دورك. كل لاعب ليه علامة مختلفة.',
+  'اعمل ٣ من نفس العلامة بالطول أو العرض أو بالميل عشان تكسب.'
+ ]},
+ connect4:{icon:'🔴',title:'وصّل أربعة',description:'وصّل ٤ قطع من نفس اللون.',category:'bot',tag:'كمبيوتر أو صاحبك',tone:'#3f416f',steps:[
+  'اختار عمود في دورك، والقطعة هتنزل لأقرب مكان فاضي تحت.',
+  'وصّل ٤ قطع من لونك بالطول أو العرض أو بالميل عشان تكسب.'
+ ]}
 };
 // Game emblems are original inline vector artwork: no downloads, image
 // dependencies or external font required (also works while offline).
@@ -202,8 +235,9 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
  if(!Object.hasOwn(games,id))return;unlockAudio();cancelAnimationFrame(frame);version++;resetControls();paused=false;thinking=false;mode=id;level=newLevel;currentSeed=null;fromChallenge=challenge;
  $('hub').hidden=true;$('game').hidden=false;$('title').innerHTML=gameLogo(id)+'<span>'+games[id].title+'</span>';$('instructions').textContent=games[id].description;$('message').hidden=true;$('next').hidden=true;$('share').hidden=true;$('challenge-note').hidden=!challenge;$('challenge-note').textContent='🏅 تحدّي من صاحبك · نفس قواعد اللعبة';
  const canvasMode=isCanvas(id);$('drive').hidden=!canvasMode;$('board').hidden=!isBoard(id);$('board-status').hidden=!isBoard(id);$('reaction').hidden=id!=='reaction';$('pause').hidden=!isTimed(id);configureDifficulty(id,difficulty);configureControls(id);
- const gameHelp={parking:'الهدف: اركن العربية جوه المربع الأخضر من غير خبطات. التحكم: الأسهم أو أزرار الشاشة.',delivery:'الهدف: وصل الطلبات بالترتيب ١، ٢، ٣. التحكم: الأسهم أو أزرار الشاشة.',race:'الهدف: اسبق العربية الزرقا واتجنب العربيات في الطريق. التحكم: الأسهم أو أزرار الشاشة.',snake:'الهدف: كل الأكل واجمع أكبر عدد نقاط من غير ما تخبط الحيط أو جسم الثعبان. التحكم: الأسهم أو السحب.',breakout:'الهدف: كسّر كل الطوب قبل ما تخلص فرصك. اتحرك يمين وشمال واضغط إطلاق أو المسطرة.',reaction:'الهدف: اضغط بسرعة لما الزر يقول «اضغط!» بعد ما يتحول للأخضر. ينفع تستخدم المسطرة.',xo:'اختار خانة فاضية. اعمل ٣ علامات ورا بعض بالعرض أو بالطول أو بالقطر قبل الكمبيوتر.',connect4:'اختار أي عمود فيه مكان فاضي. اعمل ٤ علامات متصلة قبل الكمبيوتر.'};
- $('game-help').textContent=gameHelp[id];$('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ اضغط «ابدأ اللعب» لما تكون مستعد.';$('title').focus();
+ const steps=games[id].steps.map(step=>{const line=document.createElement('li');line.textContent=step;return line;});
+ $('game-steps').replaceChildren(...steps);
+ $('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ دوس «ابدأ اللعب».';$('title').focus();
  $('opponent-label').hidden=!isBoard(id);
  if(isBoard(id)){
   boardOpponent=opponent==='local'?'local':'computer';
@@ -215,7 +249,7 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
   if(boardOpponent==='local'){
    $('title').lastElementChild.textContent=id==='xo'?'X O مع صاحبك':'وصّل أربعة مع صاحبك';
    $('instructions').textContent='لاعبين على نفس الجهاز.';
-   $('game-help').textContent=(id==='xo'?'وصل ٣ علامات قبل صاحبك.':'وصل ٤ قطع قبل صاحبك.')+' سلّم الجهاز لصاحب الدور بعد كل حركة.';
+   const pass=document.createElement('li');pass.textContent='بعد حركتك سلّم الجهاز لصاحبك عشان يلعب دوره.';$('game-steps').append(pass);
   }
   renderBoard();
   return;
@@ -223,10 +257,6 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
  paused=true;setControlAvailability(false);$('pause').textContent='ابدأ اللعب';$('pause').setAttribute('aria-pressed','false');
  if(id==='race')s=newRace(sessionDifficulty);else if(id==='snake')s=newSnake(seed);else if(id==='breakout')s=newBreakout();else if(id==='reaction')s=newReaction(seed);else s=newDrive(id,level);
  currentSeed=Number.isInteger(s.seed)?s.seed:null;
- if(id==='snake')$('instructions').textContent+=' استخدم الأسهم، أو اسحب بإصبعك على الملعب.';
- else if(id==='breakout')$('instructions').textContent+=' اتجه يمين وشمال أو اسحب المضرب. اضغط إطلاق / ↑.';
- else if(id==='reaction')$('instructions').textContent+=' اضغط الزر وقت ما يبقى أخضر، أو استخدم المسطرة.';
- else $('instructions').textContent+=' استخدم الأسهم أو أزرار الشاشة؛ زر قدام للتسارع.';
  renderGame();last=performance.now();frame=requestAnimationFrame(loop);
 }
 function finish(text,score){$('message').hidden=false;$('message').textContent=text+(isBoard(mode)&&boardOpponent==='local'?'':' · '+score+' نقطة');$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=isBoard(mode)&&boardOpponent==='local';$('share').textContent='تحدّى أصحابك';if(score>0&&!(isBoard(mode)&&boardOpponent==='local'))saveRecord(score);resetControls();setControlAvailability(false);$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
@@ -342,9 +372,9 @@ function renderReaction(){
  const phase=paused?'paused':s.phase;const state=phase+':'+(s.last?.reason||'')+':'+(s.last?.ms??'')+':'+s.round;
  if(state===reactionDisplay)return;reactionDisplay=state;
  pad.className='reaction-pad '+(phase==='go'?'go':phase==='result'||phase==='finished'?'result':'waiting');pad.disabled=phase==='paused'||phase==='result'||phase==='finished';
- if(phase==='paused'){pad.textContent='⏸ جاهز؟';$('reaction-hint').textContent='اضغط ابدأ اللعب علشان تبدأ الجولة.';}
- else if(phase==='wait'){pad.textContent='🔴 استنى!';$('reaction-hint').textContent='متضغطش غير لما اللون يبقى أخضر.';}
- else if(phase==='go'){pad.textContent='🟢 اضغط!';$('reaction-hint').textContent='اضغط دلوقتي بأسرع ما تقدر!';beep(880,.06);}
+ if(phase==='paused'){pad.textContent='جاهز؟';$('reaction-hint').textContent='دوس «ابدأ اللعب» عشان تبدأ الجولة.';}
+ else if(phase==='wait'){pad.textContent='استنى!';$('reaction-hint').textContent='استنى لحد ما الزر يقول «دوس دلوقتي!». ';}
+ else if(phase==='go'){pad.textContent='دوس دلوقتي!';$('reaction-hint').textContent='دوس بأسرع ما تقدر!';beep(880,.06);}
  else if(phase==='result'){pad.textContent=s.last.reason==='hit'?s.last.ms+' ms':s.last.reason==='early'?'بدري أوي!':'انتهى الوقت!';$('reaction-hint').textContent='الجولة اللي جاية بتبدأ حالًا.';}
  else{pad.textContent='🏁 خلصت!';$('reaction-hint').textContent='شوف نتيجتك تحت.';}
 }

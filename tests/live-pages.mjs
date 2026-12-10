@@ -40,6 +40,7 @@ try {
   await page.getByRole('button', {name: 'اعمل حساب جديد', exact: true}).tap();
   const signup = page.getByRole('dialog', {name: 'إنشاء حساب جديد'});
   await signup.getByText(/اسم جديد مش مستخدم/).waitFor();
+  await signup.getByText(/حروف إنجليزي، أرقام 0–9/).waitFor();
   await signup.getByText(/٥ لـ١٢٨ خانة.*مفيش شرط كابتل/).waitFor();
   const password = signup.getByLabel('كلمة السر', {exact: true});
   assert.equal(await password.getAttribute('minlength'), '5');
@@ -53,6 +54,11 @@ try {
   await signup.getByRole('button', {name: 'رجوع', exact: true}).tap();
   await signup.waitFor({state: 'hidden'});
 
+  await page.getByRole('link', {name: /اعمل أوضة جديدة/}).tap();
+  const wordCard = page.locator('[data-home-mode="word"]');
+  await wordCard.tap();
+  await wordCard.getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
+
   const join = page.getByRole('link', {name: /ادخل بكود الدعوة/});
   await join.tap();
   await page.getByRole('textbox', {name: 'كود الدعوة'}).waitFor();
@@ -60,6 +66,7 @@ try {
 
   await page.getByRole('link', {name: /نفس الجهاز/}).tap();
   await page.getByRole('heading', {name: 'X O مع صاحبك'}).waitFor();
+  await page.locator('#game-help').getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
   for (const cell of [1, 4, 2, 5, 3]) {
     await page.getByRole('button', {name: 'خانة ' + cell + '، فاضية', exact: true}).tap();
   }

@@ -25,7 +25,7 @@ function renderSocial(){
    const username=safe(row.username);
    let buttons='';
    if(row.state==='accepted'){
-     buttons=(canInvite?'<button type="button" data-social="room-invite" data-user="'+username+'">'+(state?'ابعث دعوة':'العب معاه')+'</button>':'')+
+     buttons=(canInvite?'<button type="button" data-social="room-invite" data-user="'+username+'">'+(state?'ابعت دعوة':'العب معاه')+'</button>':'')+
        '<button type="button" data-social="friend-remove" data-user="'+username+'" aria-label="احذف '+username+' من الأصحاب">حذف</button>';
    }else if(row.outgoing)buttons='<small>مستني الموافقة</small>';
    else buttons='<button type="button" data-social="friend-accept" data-user="'+username+'">اقبل الإضافة</button>'+

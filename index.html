@@ -263,6 +263,10 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .step-marker{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#433451;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
 .player-list li{padding:8px 11px}
+.player-list li span[data-player-presence]{display:block;margin-top:2px;color:var(--muted);font-size:.76rem}
+.player-list li span[data-status=online]{color:var(--mint);font-weight:800}
+#room-players{margin:0 0 12px}
+#room-players .player-list{margin-bottom:0}
 .round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
 .mobile-nav button{min-height:44px;overflow-wrap:anywhere}
 select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
@@ -274,6 +278,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+<details id="room-players" class="round-tools" hidden><summary>اللاعبين في الأوضة</summary><div data-room-roster></div></details>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -318,7 +323,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <form id="friends-add">
     <label for="friend-username">اسم المستخدم بتاع صاحبك</label>
     <input id="friend-username" name="username" minlength="3" maxlength="22" dir="auto" autocomplete="off" autocapitalize="none" required>
-    <button type="submit">ابعث طلب إضافة</button>
+    <button type="submit">ابعت طلب إضافة</button>
   </form>
   <p id="friends-notice" role="status"></p><div id="friends-list"></div>
 </div></dialog>
@@ -474,7 +479,7 @@ async function postAttachment(){
  busy=true;
  sendMediaButton.disabled=true;
  document.querySelector('#cancel-media').disabled=true;
- sendMediaButton.textContent='جاري الإرسال…';
+ sendMediaButton.textContent='بنبعت…';
  pollController?.abort();
  if(polling)await polling;
  try{
@@ -769,7 +774,7 @@ function renderAccount(){
  document.querySelector('#account-title').textContent=profile?'حسابك':registering?'إنشاء حساب جديد':'تسجيل الدخول';
  document.querySelector('#account-register-note').hidden=!registering;
  document.querySelector('#username-help').textContent=registering
-   ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف عربي أو إنجليزي، أرقام، أو _ و -، من غير مسافات. الكابتل والسمول بيتحسبوا نفس الاسم.'
+   ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف إنجليزي، أرقام 0–9، أو _ و -، من غير مسافات. الكابتل والسمول نفس الاسم. مثال: Tarek_7'
    :'اكتب اسم المستخدم اللي سجلت بيه.';
  document.querySelector('#password-help').textContent=registering
    ?'من ٥ لـ١٢٨ خانة. ينفع عربي أو إنجليزي، وأرقام أو رموز لو حبيت. مفيش شرط كابتل أو سمول، لكن وقت الدخول لازم تكتبها بنفس الحروف بالضبط.'
@@ -923,8 +928,12 @@ const pushSwitch=document.querySelector('#push-switch');
 const pushStatus=document.querySelector('#push-status');
 const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 let pushManager=null, serverPushKey=null, pushKnown=false, pushBusy=false;
+let pushAutoAttempt='', registeredPushRoom='';
+function pushPreference(room=invite){
+ try{return localStorage.getItem('eshara:push:'+room);}catch{return null;}
+}
 function pushEnabled(){
- try{return localStorage.getItem('eshara:push:'+invite)==='on';}catch{return false;}
+ return Boolean(invite&&registeredPushRoom===invite&&pushPreference()!=='off');
 }
 
 let devicePushEndpoint='', presenceAt=0, presenceRoom='', presenceStamp=0;
@@ -956,24 +965,26 @@ function updatePushUi(){
  }else if(!serverPushKey){
    pushStatus.textContent='التنبيهات مش متاحة حاليًا.';
  }else{
-   pushStatus.textContent=turnedOn?'التنبيهات شغالة للأوضة دي على الجهاز ده.':'التنبيهات مقفولة للأوضة دي.';
+   pushStatus.textContent=turnedOn?'هننبّهك لو حصل جديد وإنت برّه الأوضة.':pushPreference()==='off'?'إنت قفلت التنبيهات للأوضة دي.':'اسمح بالتنبيهات مرة واحدة عشان توصلك جولات ونتايج الأوضة وإنت برّه.';
  }
 }
 function decodePushKey(value){
  const binary=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));
  return Uint8Array.from(binary,char=>char.charCodeAt(0));
 }
-pushSwitch.onclick=async()=>{
- if(pushBusy||pushSwitch.disabled)return;
+async function setRoomPush(turnedOn){
+ if(pushBusy||!pushManager||!serverPushKey||!state||!invite||!key)return;
+ const room=invite,player=key;
  pushBusy=true;
- const turnedOn=pushEnabled();
  try{
-   // Starting subscribe directly from this tap allows Safari to show permission.
    const subscription=turnedOn?await pushManager.getSubscription():await pushManager.subscribe({
      userVisibleOnly:true,applicationServerKey:decodePushKey(serverPushKey)
    });
+   if(invite!==room||key!==player)return;
    if(subscription)await api(turnedOn?'push-off':'push-on',{subscription:subscription.toJSON()});
-   localStorage.setItem('eshara:push:'+invite,turnedOn?'off':'on');
+   if(invite!==room||key!==player)return;
+   try{localStorage.setItem('eshara:push:'+room,turnedOn?'off':'on');}catch{}
+   registeredPushRoom=turnedOn?'':room;
    devicePushEndpoint=subscription?.endpoint??'';
    if(!turnedOn)publishPresence(!document.hidden,true);
    updatePushUi();
@@ -981,7 +992,15 @@ pushSwitch.onclick=async()=>{
    updatePushUi();
    if(Notification.permission!=='denied')pushStatus.textContent=error.httpStatus?error.message:'التنبيهات ما اتفعّلتش. جرّب من إعدادات المتصفح.';
  }finally{pushBusy=false;pushSwitch.disabled=!pushManager||!serverPushKey||!state;}
-};
+}
+pushSwitch.onclick=()=>setRoomPush(pushEnabled());
+function autoRoomPush(){
+ if(!pushSupported||Notification.permission!=='granted'||document.hidden||
+    pushBusy||!pushManager||!serverPushKey||!state||!invite||!key||
+    pushEnabled()||pushPreference()==='off'||pushAutoAttempt===invite)return;
+ pushAutoAttempt=invite;
+ void setRoomPush(false);
+}
 async function registerNotifications(){
  if(!('serviceWorker' in navigator))return;
  try{
@@ -994,7 +1013,7 @@ async function registerNotifications(){
      const response=await apiFetch('/push-key');
      serverPushKey=(await response.json()).key;
    }
- }catch{}finally{pushKnown=true;updatePushUi();}
+ }catch{}finally{pushKnown=true;updatePushUi();autoRoomPush();}
 }
 
 
@@ -1233,16 +1252,16 @@ __SKETCH_CLIENT__
 __PATTERN_CLIENT__
 __MULTIPLAYER_EXTRA_CLIENT__
 const modeCards=[
- ['surprise','سهرة مفاجآت','اختاروا خليط التحديات'],
- ['story','حكاية بتتشقلب','كمّلوا قصة بكلمات مفاجأة'],
- ['predict','توقّع صاحبك','مين عارف اختيارات التاني؟'],
- ['bluff','🎭 كذبة ولا حقيقة؟','اختلق إجابة مقنعة وكشف الحقيقة'],
- ['word','على نفس الكلمة','اكتبوا وشوفوا هتتفقوا ولا لأ'],
+ ['surprise','ألعاب منوّعة','كل جولة هتلعبوا تحدّي مختلف'],
+ ['story','كمّل الحكاية','كل واحد يكتب سطر ويكمّل على اللي قبله'],
+ ['predict','خمّن اختيار صاحبك','اختار إجابتك وخمّن صاحبك هيختار إيه'],
+ ['bluff','مين بيكدب؟','اكتب إجابة مقنعة وخمّن الإجابة الصح'],
+ ['word','نفس الكلمة','اكتبوا كلمة لنفس السؤال وشوفوا هتتفقوا ولا لأ'],
  ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
- ['code','كود الفريق','فكّوا شفرة سوا'],
- ['memory','اللقطة اختفت','احفظوا الرموز قبل ما تختفي'],
- ['xo','❌ لعبة X O','ثلاث علامات على خط واحد'],
- ['connect4','🔴 وصّل أربعة','تحدي ذكي بين لاعبين، والباقي يتفرجوا'],
+ ['code','فكّ الشفرة','خمّن الأرقام من التلميحات'],
+ ['memory','احفظ الرموز','بصّ على الرموز واحفظ ترتيبها قبل ما تختفي'],
+ ['xo','إكس أو (X O)','وصّل ٣ من علامتك على خط واحد'],
+ ['connect4','وصّل أربعة','وصّل ٤ من لونك على خط واحد'],
  ['classic','فوازير وأسئلة','اختاروا مواضيع اللعب']
 ];
 const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
@@ -1492,18 +1511,50 @@ function draw(){
    if(count.textContent!==label) count.textContent=label;
  }
  homeLink.hidden=!joining;
+ updateRoomPresence(s);
  gameButton.hidden=!s;
  document.querySelector('#pushButton').hidden=!s;
+ if(s&&pushSupported&&Notification.permission==='default'&&pushPreference()!=='off'){
+   document.querySelector('#pushButton').textContent='فعّل تنبيهات الأوضة';
+ }else document.querySelector('#pushButton').textContent='التنبيهات';
  chatButton.hidden=!s?.names[1];
  drawChat(s);
  renderSocial();
  soundFor(s);
  updateRoundClock(s);
  if(!document.hidden)publishPresence(true);
+ autoRoomPush();
 }
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
-   '<li'+(i===s.i?' class="mine"':'')+'>'+safe(name)+(i===s.i?' · إنت':'')+'</li>').join('')+'</ul>';
+   '<li'+(i===s.i?' class="mine"':'')+'><bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
+   '<span data-player-presence="'+i+'"></span></li>').join('')+'</ul>';
+}
+function updateRoomPresence(s,unknown=false){
+ const panel=document.querySelector('#room-players');
+ panel.hidden=!s||s.phase==='wait';
+ if(!s)return;
+ const presence=unknown?[]:s.playerPresence??[];
+ if(!panel.hidden){
+   const roster=panel.querySelector('[data-room-roster]');
+   const members=JSON.stringify([s.names,s.i]);
+   if(roster.dataset.members!==members){
+     roster.innerHTML=playerList(s);
+     roster.dataset.members=members;
+   }
+   const online=presence.filter(status=>status==='online').length;
+   const summary=panel.querySelector('summary');
+   const headline=presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
+   if(summary.textContent!==headline)summary.textContent=headline;
+ }
+ for(const root of panel.hidden?[screen]:[panel]){
+   for(const label of root.querySelectorAll('[data-player-presence]')){
+     const status=presence[Number(label.dataset.playerPresence)]??'unknown';
+     const text=status==='online'?'متصل في الأوضة':status==='offline'?'مش متصل في الأوضة':'الاتصال مش معروف';
+     if(label.textContent!==text)label.textContent=text;
+     label.dataset.status=status;
+   }
+ }
 }
 function answerLabel(s,value){
  if(s.kind==='estimate')return digit(value);
@@ -1756,6 +1807,7 @@ registerNotifications();
 draw();
 function reconnecting(message=''){
  connectionNotice.textContent=message;
+ if(message)updateRoomPresence(state,true);
 }
 async function refresh(signal){
  try{
@@ -1806,7 +1858,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
    clearTimeout(pollTimer);
    pollController?.abort();
- }else resumeUpdates();
+ }else{autoRoomPush();resumeUpdates();}
 });
 window.addEventListener('online',resumeUpdates);
 window.addEventListener('offline',()=>{

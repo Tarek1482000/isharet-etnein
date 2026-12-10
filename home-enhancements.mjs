@@ -15,6 +15,66 @@ const homeModeMeta={
  xo:['❌','duel','مواجهة لاعبين','xo tic tac toe اكس او تيك تاك تو'],
  connect4:['🔴','duel','مواجهة تكتيكية','connect four connect 4 اربعة وصل'],
 };
+const homeGameGuides={
+ surprise:['ألعاب منوّعة','لعبة مختلفة كل جولة.',[
+  'اعمل أوضة وابعت الكود لأصحابك.',
+  'كل جولة هتقول لك تلعب إيه. ممكن ترسم أو تخمّن أو تحل لغز.',
+  'شوفوا النتيجة واضغطوا «كمّل للجولة الجاية».'
+ ]],
+ story:['كمّل الحكاية','كل واحد يضيف جملة للحكاية.',[
+  'لما ييجي دورك، اقرأ آخر جملة والكلمة المطلوبة.',
+  'اكتب جملة تكمّل اللي حصل وفيها الكلمة دي.',
+  'في الآخر هتشوفوا الحكاية كاملة.'
+ ]],
+ predict:['خمّن اختيار صاحبك','جاوب عن نفسك وخمّن إجابة صاحبك.',[
+  'اقرأ السؤال واختار الإجابة اللي تناسبك.',
+  'خمّن إجابة صاحبك اللي اسمه ظاهر وثبّت الاختيارين.',
+  'بعد ما الكل يجاوب هتعرف مين خمّن صح.'
+ ]],
+ bluff:['مين بيكدب؟','ألّف إجابة غلط وحاول تعرف الصح.',[
+  'اقرأ السؤال واكتب إجابة غلط بس تبان معقولة.',
+  'اختار الإجابة اللي شايفها صح من اللي ظهر قدامك.',
+  'بتكسب نقط لما تختار الصح أو حد يصدق إجابتك.'
+ ]],
+ word:['نفس الكلمة','اكتب كلمة وشوف مين فكر زيّك.',[
+  'اقرأ الموقف واكتب أول كلمة تيجي في بالك.',
+  'ثبّت كلمتك من غير ما تقولها لحد.',
+  'لما الكل يخلص، شوفوا مين كتب نفس الكلمة.'
+ ]],
+ sketch:['ارسم وخمّن','واحد يرسم والباقي يخمّن.',[
+  'لو دورك ترسم، هتشوف عبارة. ارسمها وابعت الرسمة.',
+  'لو دورك تخمّن، بصّ على الرسمة وابعت تخمينك.',
+  'الرسّام يختار التخمين الصح.'
+ ]],
+ code:['فكّ الشفرة','جرّب ترتيب ٤ رموز مع أصحابك.',[
+  'في دورك اختار ٤ رموز بالترتيب وأكّد المحاولة.',
+  'شوف كام رمز صح وكام واحد في مكان غلط.',
+  'اللاعب اللي بعدك يستخدم النتيجة ويجرّب ترتيب تاني.'
+ ]],
+ memory:['احفظ الرموز','بصّ على الرموز ورجّع نفس ترتيبها.',[
+  'احفظ الـ٤ رموز من الشمال لليمين.',
+  'لما يختفوا، دوس على الرموز بنفس الترتيب.',
+  'أكّد ترتيبك وشوف كام رمز جبت صح.'
+ ]],
+ classic:['فوازير وأسئلة','أسئلة وألغاز وتصويت في المواضيع اللي تختاروها.',[
+  'اختاروا المواضيع قبل ما تبدأوا الماتش.',
+  'كل جولة هتقول لك المطلوب: اختار إجابة، خمّن رقم أو رتّب كروت.',
+  'شوفوا النتيجة وكمّلوا للجولة الجاية.'
+ ]],
+ xo:['إكس أو (X O)','لاعبين بيحاولوا يعملوا خط من ٣ علامات.',[
+  'كل لاعب يختار خانة فاضية في دوره.',
+  'وصّل ٣ علامات زي بعض بالطول أو العرض أو بالميل عشان تكسب.',
+  'لو فيه لاعبين زيادة، بيتفرّجوا لحد ما ييجي دورهم في جولة تانية.'
+ ]],
+ connect4:['وصّل أربعة','لاعبين بيحاولوا يوصلوا ٤ قطع من نفس اللون.',[
+  'اختار عمود في دورك والقطعة هتنزل لأول مكان فاضي.',
+  'وصّل ٤ قطع من لونك بالطول أو العرض أو بالميل.',
+  'لو فيه لاعبين زيادة، بيتفرّجوا لحد ما ييجي دورهم في جولة تانية.'
+ ]]
+};
+function homeGameTitle(id,fallback){
+ return homeGameGuides[id]?.[0]??fallback.replace(/^[❌🔴🎭]\s*/u,'');
+}
 // All artwork is static, self-contained vector geometry. No external images or shared SVG IDs.
 const homeGameLogos={
  surprise:['#352347','#e9a4f8','#ffd16b','<path d="M21 33h22v20H21z" fill="#9d5ac3"/><path d="M17 27h30v9H17z" fill="#e9a4f8"/><path d="M30 27h5v26h-5z" fill="#ffd16b"/><path d="M32 28c-14-1-17-13-9-15 5-1 8 5 9 12 1-7 5-13 10-12 8 2 4 14-10 15z" fill="none" stroke="#ffd16b" stroke-width="3"/><path d="M12 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM51 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f9dafa"/>'],
@@ -70,17 +130,21 @@ function homeModePicker(current,label,cards=modeCards){
  const filters=homeCategories.map(([id,text])=>'<button type="button" class="home-filter" data-home-category="'+id+'" aria-pressed="'+(id==='all')+'">'+text+'</button>').join('');
  const choices=cards.map(([id,title,description])=>{
   const [,category,badge,aliases]=homeModeMeta[id]??['🎮','party','تحدّي جديد',''];
-  const displayTitle=title.replace(/^[❌🔴🎭]\s*/u,'');
-  const search=homeSearchText([id,title,description,badge,aliases].join(' '));
+  const guide=homeGameGuides[id];
+  const displayTitle=homeGameTitle(id,title);
+  const shortCopy=guide?.[1]??description;
+  const search=homeSearchText([id,title,displayTitle,shortCopy,description,badge,aliases].join(' '));
+  const guideMarkup=guide?'<span class="home-mode-guide"><span class="home-mode-guide-heading">بتتلعب إزاي؟</span>'+
+   guide[2].map((step,index)=>'<span class="home-mode-step"><span aria-hidden="true">'+(index+1).toLocaleString('ar-EG')+'</span><span>'+homeEscape(step)+'</span></span>').join('')+'</span>':'';
   return '<label class="home-mode-card" data-home-mode="'+homeEscape(id)+'" data-home-mode-category="'+category+'" data-home-search="'+homeEscape(search)+'" data-home-title="'+homeEscape(displayTitle)+'">'+
-   '<input type="radio" name="mode" value="'+homeEscape(id)+'" '+(id===selected[0]?'checked':'')+'><span class="home-mode-top"><span class="home-mode-icon" aria-hidden="true">'+gameLogo(id)+'</span><span class="home-mode-check" aria-hidden="true">✓</span></span><strong>'+homeEscape(displayTitle)+'</strong><small>'+homeEscape(description)+'</small><span class="home-mode-badge">'+homeEscape(badge)+'</span></label>';
+   '<input type="radio" name="mode" aria-label="'+homeEscape(displayTitle)+'" value="'+homeEscape(id)+'" '+(id===selected[0]?'checked':'')+'><span class="home-mode-top"><span class="home-mode-icon" aria-hidden="true">'+gameLogo(id)+'</span><span class="home-mode-check" aria-hidden="true">✓</span></span><strong>'+homeEscape(displayTitle)+'</strong><small>'+homeEscape(shortCopy)+'</small><span class="home-mode-badge">'+homeEscape(badge)+'</span>'+guideMarkup+'</label>';
  }).join('');
  return '<fieldset class="home-mode-picker round-pick" data-home-picker><legend>'+homeEscape(label)+'</legend>'+
- '<p class="home-picker-caption">اختار لعبة واحدة. لو محتار، خليك مع المفاجآت وهتجرب كذا تحدّي مختلف.</p><div class="home-search-row"><label class="home-search-wrap"><span aria-hidden="true">⌕</span><input type="search" data-home-query aria-label="ابحث عن لعبة" placeholder="ابحث عن لعبة…" autocomplete="off"></label><button type="button" class="home-reset" data-home-reset aria-label="امسح البحث والفلاتر">مسح</button></div>'+
+ '<p class="home-picker-caption">دوس على أي لعبة عشان تختارها وتشوف شرحها قبل ما تبدأ.</p><div class="home-search-row"><label class="home-search-wrap"><span aria-hidden="true">⌕</span><input type="search" data-home-query aria-label="دوّر على لعبة" placeholder="دوّر على لعبة…" autocomplete="off"></label><button type="button" class="home-reset" data-home-reset aria-label="امسح البحث والفلاتر">مسح</button></div>'+
  '<div class="home-filters" role="group" aria-label="تصنيف الألعاب">'+filters+'</div>'+
  '<p class="home-count" data-home-count aria-live="polite">'+cards.length.toLocaleString('ar-EG')+' ألعاب</p><div class="home-mode-grid">'+choices+'</div>'+
  '<div class="home-empty" data-home-empty hidden><span aria-hidden="true">🔎</span><strong>مفيش لعبة مطابقة للبحث</strong><small>جرّب كلمة تانية أو امسح الفلاتر.</small><button type="button" data-home-reset>اعرض كل الألعاب</button></div>'+
- '<div class="home-selected" aria-live="polite"><span class="home-selected-check" aria-hidden="true">✓</span> <span>اللعبة المختارة: <strong data-home-selected>'+homeEscape(selected[1].replace(/^[❌🔴🎭]\s*/u,''))+'</strong></span></div></fieldset>';
+ '<div class="home-selected" aria-live="polite"><span class="home-selected-check" aria-hidden="true">✓</span> <span>اللعبة المختارة: <strong data-home-selected>'+homeEscape(homeGameTitle(selected[0],selected[1]))+'</strong></span></div></fieldset>';
 }
 function bindHomeEnhancements(root){
  const landingLink=root.querySelector('[data-home-play="group"]');

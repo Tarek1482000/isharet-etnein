@@ -5,6 +5,31 @@ import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
 
+test('Room notifications auto-start only after granted permission and respect opt-out',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf('function autoRoomPush(){'),html.indexOf('async function registerNotifications(){'));
+ const calls=[];
+ const environment={
+  Notification:{permission:'default'},document:{hidden:false},pushSupported:true,
+  pushBusy:false,pushManager:{},serverPushKey:'public-key',state:{},invite:'room-a',key:'seat',
+  pushAutoAttempt:'',pushEnabled:()=>false,pushPreference:()=>null,
+  setRoomPush:turnOff=>calls.push(turnOff)
+ };
+ const auto=vm.runInNewContext(code+'\nautoRoomPush',environment);
+ auto();
+ environment.Notification.permission='granted';
+ environment.pushPreference=()=> 'off';
+ auto();
+ assert.deepEqual(calls,[]);
+ environment.pushPreference=()=>null;
+ auto();
+ auto();
+ assert.deepEqual(calls,[false]);
+ environment.invite='room-b';
+ auto();
+ assert.deepEqual(calls,[false,false]);
+});
+
 test('Arcade keeps independent touches held and clears cancelled or interrupted input',()=>{
  const html=readFileSync(new URL('../arcade.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('const heldButtons='),html.indexOf("$('pause').onclick="));

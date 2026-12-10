@@ -53,6 +53,15 @@ const capacity = 12;
 const stickers = new Set(['spark','laugh','heart','think','clap','rocket','eyes','fire']);
 const duration = 86400000;
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+const roomHeartbeatInterval=30000;
+const roomOnlineWindow=75000;
+function markRoomSeen(room,seat,now){
+ const seen=room.lastSeen?.[seat];
+ if(Number.isFinite(seen)&&now-seen<roomHeartbeatInterval)return false;
+ room.lastSeen??=[];
+ room.lastSeen[seat]=now;
+ return true;
+}
 
 const freshPuzzles = [
  ['مطبخ الشقة','حاجة بتشرب كتير، وكل ما تشرب لازم تعصرها قبل ما تكمل.',['إسفنجة','طبق','خلاط','مصفاة'],0],
@@ -341,6 +350,11 @@ const view = (r,i) => {
  const {names,round,phase,score,guesses,chat,ready} = r;
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
  const result = {replyMinutes:replyMinutes(r.replyMinutes),names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
+ const now=Date.now();
+ result.playerPresence=names.map((_,seat)=>{
+   const seen=r.lastSeen?.[seat];
+   return Number.isFinite(seen)?(now-seen<roomOnlineWindow?'online':'offline'):'unknown';
+ });
  if(i===0){
    result.canInviteFriends=Boolean(r.accounts?.[0]);
    result.activities=r.activities??defaultActivities;
@@ -650,7 +664,7 @@ const worker={
      const webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
      const activities=mixActivities(b.activities);
      const deck=matchDeck(mode,rounds,{topics,activities,recent:sanitizeRecent(b.recent)},web);
-     const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],accounts:[accountKey],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
+     const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],accounts:[accountKey],lastSeen:[now],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
      return json({id,token,state:view(r,0)});
    }
@@ -692,6 +706,7 @@ const worker={
        r.accounts??=r.names.map(()=>null);
        r.accounts[seat]=accountKey;
        r.names.push(name);r.keys.push(token);r.answers.push(null);r.ready.push(false);
+       markRoomSeen(r,seat,now);
        const updateRoom='UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?';
        const args=[JSON.stringify(r),b.id,row.version];
        const saved=await (direct?
@@ -725,7 +740,16 @@ const worker={
      const previousBluffStage=r.bluff?.stage;
      const action=b.action==='photo'?{...b,imageId:savedImageId}:b;
      if(b.action==='state'){
-       if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,row.version,r,now));
+       let version=row.version;
+       if(markRoomSeen(r,i,now)){
+         // A heartbeat must never retry over a concurrent game move or block a state read.
+         try{
+           const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?')
+             .bind(JSON.stringify(r),b.id,version).run();
+           if(saved.meta.changes)version++;
+         }catch(error){console.warn('room-presence-write-failed',error.name);}
+       }
+       if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,version,r,now));
        return json({state:view(r,i)});
      }
      const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,i===0&&Array.isArray(b.topics)?b.topics:r.topics):undefined;
@@ -739,6 +763,7 @@ const worker={
        }
        return json({state:view(r,i)});
      }
+     markRoomSeen(r,i,now);
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});

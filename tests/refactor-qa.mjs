@@ -57,6 +57,9 @@ test('Pages login uses an in-memory bearer session and leaves legacy cookie logi
  const username='pages-'+crypto.randomUUID().slice(0,8);
  const req=(body,token)=>fetch(api+'/account',{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const payload={action:'register',username,gender:'unsure'};
+ const arabic=await req({...payload,username:'طارق',password:'aB123'});
+ assert.equal(arabic.status,400);
+ assert.match((await arabic.json()).error,/حروف إنجليزي/);
  assert.equal((await req({...payload,password:'aB12'})).status,400);
  const registered=await req({...payload,password:'aB123'});
  assert.equal(registered.status,200);assert.equal(registered.headers.get('set-cookie'),null);

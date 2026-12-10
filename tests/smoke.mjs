@@ -27,6 +27,23 @@ async function createRoom(mode,rounds=6,settings={}){
  return {join,action,act,host};
 }
 
+test('Room presence expires and returns when an authenticated player checks in again', {
+ skip:process.env.TEST_SOCIAL!=='1'
+},async()=>{
+ const originalNow=Date.now;
+ const room=await createRoom('classic');
+ const guest=await room.join('QA guest');
+ assert.deepEqual(guest.state.playerPresence,['online','online']);
+ try{
+   Date.now=()=>originalNow()+80000;
+   const hostState=await room.act('state');
+   assert.deepEqual(hostState.playerPresence,['online','offline']);
+   const returned=await room.action(guest.token,'state');
+   assert.deepEqual(returned.playerPresence,['online','online']);
+   assert.deepEqual((await room.act('state')).playerPresence,['online','online']);
+ }finally{Date.now=originalNow;}
+});
+
 test('XO rotates competitors, rejects invalid and stale moves, and detects wins',async()=>{
  const room=await createRoom('xo',3), guest=await room.join('QA guest'), watcher=await room.join('QA watcher');
  let s=await room.act('start');

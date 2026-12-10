@@ -48,6 +48,7 @@ async function accountRoute(request,db,pepper){
  if(!registering&&body.action!=='login')return json({error:'الطلب غير صالح.'},400);
  const username=typeof body.username==='string'?body.username.trim().normalize('NFKC'):'';
  const password=body.password;
+ if(registering&&!/^[A-Za-z0-9_-]{3,22}$/.test(username))return json({error:'اسم المستخدم الجديد لازم يكون من ٣ لـ٢٢ خانة: حروف إنجليزي أو أرقام 0–9، وممكن تستخدم _ أو - من غير مسافات.'},400);
  if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
  if(typeof password!=='string'||password.length<5||password.length>128)return json({error:'كلمة السر من ٥ لـ١٢٨ خانة.'},400);
  if(registering&&!['male','female','unsure'].includes(body.gender))return json({error:'اختار ذكر أو أنثى أو مش متأكد.'},400);
