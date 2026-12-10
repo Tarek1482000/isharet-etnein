@@ -49,7 +49,7 @@ async function accountRoute(request,db,pepper){
  const username=typeof body.username==='string'?body.username.trim().normalize('NFKC'):'';
  const password=body.password;
  if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
- if(typeof password!=='string'||password.length<12||password.length>128)return json({error:'كلمة السر من ١٢ لـ١٢٨ حرف.'},400);
+ if(typeof password!=='string'||password.length<5||password.length>128)return json({error:'كلمة السر من ٥ لـ١٢٨ خانة.'},400);
  if(registering&&!['male','female','unsure'].includes(body.gender))return json({error:'اختار ذكر أو أنثى أو مش متأكد.'},400);
  if(!pepper)return json({error:'تسجيل الدخول غير متاح مؤقتًا. تقدر تلعب كضيف.'},503);
  const macKey=await accountMacKey(pepper);

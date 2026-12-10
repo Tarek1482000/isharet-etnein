@@ -56,11 +56,14 @@ test('Pages CORS preflight allows the configured origin only, not cross-origin c
 test('Pages login uses an in-memory bearer session and leaves legacy cookie login unchanged',async()=>{
  const username='pages-'+crypto.randomUUID().slice(0,8);
  const req=(body,token)=>fetch(api+'/account',{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
- const registered=await req({action:'register',username,password:'qa-password-long-123',gender:'unsure'});
+ const payload={action:'register',username,gender:'unsure'};
+ assert.equal((await req({...payload,password:'aB12'})).status,400);
+ const registered=await req({...payload,password:'aB123'});
  assert.equal(registered.status,200);assert.equal(registered.headers.get('set-cookie'),null);
  const result=await registered.json();assert.match(result.sessionToken,/^[a-f0-9]{64}$/);assert.equal(result.profile.username,username);
  assert.equal((await(await req(null,result.sessionToken)).json()).profile.username,username);
  assert.equal((await(await req()).json()).profile,null);
  assert.equal((await req({action:'logout'},result.sessionToken)).status,200);
  assert.equal((await(await req(null,result.sessionToken)).json()).profile,null);
+ assert.equal((await req({action:'login',username,password:'aB123'})).status,200);
 });

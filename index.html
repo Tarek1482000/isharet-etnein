@@ -295,7 +295,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
       <label for="account-password">كلمة السر</label>
       <p class="field-hint" id="password-help">اكتب كلمة السر بالضبط زي ما عملتها.</p>
       <div class="account-password-row">
-        <input id="account-password" name="password" dir="auto" type="password" autocomplete="current-password" minlength="12" maxlength="128" spellcheck="false" autocapitalize="none" aria-describedby="password-help account-notice" required>
+        <input id="account-password" name="password" dir="auto" type="password" autocomplete="current-password" minlength="5" maxlength="128" spellcheck="false" autocapitalize="none" aria-describedby="password-help account-notice" required>
         <button id="account-password-toggle" type="button" aria-controls="account-password">إظهار</button>
       </div>
     </div>
@@ -772,7 +772,7 @@ function renderAccount(){
    ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف عربي أو إنجليزي، أرقام، أو _ و -، من غير مسافات. الكابتل والسمول بيتحسبوا نفس الاسم.'
    :'اكتب اسم المستخدم اللي سجلت بيه.';
  document.querySelector('#password-help').textContent=registering
-   ?'من ١٢ لـ١٢٨ خانة. ينفع عربي أو إنجليزي، وأرقام أو رموز لو حبيت. مفيش شرط كابتل أو سمول، لكن وقت الدخول لازم تكتبها بنفس الحروف بالضبط.'
+   ?'من ٥ لـ١٢٨ خانة. ينفع عربي أو إنجليزي، وأرقام أو رموز لو حبيت. مفيش شرط كابتل أو سمول، لكن وقت الدخول لازم تكتبها بنفس الحروف بالضبط.'
    :'اكتب كلمة السر بالضبط زي ما عملتها.';
  accountPassword.autocomplete=registering?'new-password':'current-password';
  accountSubmit.textContent=registering?'اعمل الحساب':'سجّل دخول';

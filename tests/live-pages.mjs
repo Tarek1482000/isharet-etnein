@@ -40,9 +40,9 @@ try {
   await page.getByRole('button', {name: 'اعمل حساب جديد', exact: true}).tap();
   const signup = page.getByRole('dialog', {name: 'إنشاء حساب جديد'});
   await signup.getByText(/اسم جديد مش مستخدم/).waitFor();
-  await signup.getByText(/١٢٨ خانة.*مفيش شرط كابتل/).waitFor();
+  await signup.getByText(/٥ لـ١٢٨ خانة.*مفيش شرط كابتل/).waitFor();
   const password = signup.getByLabel('كلمة السر', {exact: true});
-  assert.equal(await password.getAttribute('minlength'), '12');
+  assert.equal(await password.getAttribute('minlength'), '5');
   assert.equal(await password.getAttribute('maxlength'), '128');
   const gender = signup.getByLabel('الوصف (مطلوب)', {exact: true});
   assert.equal(await gender.evaluate(field => field.required), true);
