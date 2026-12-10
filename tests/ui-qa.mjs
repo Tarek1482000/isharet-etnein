@@ -5,6 +5,21 @@ import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
 import worker from '../dist/server/index.js';
 
+test('Code feedback counts each symbol once and matches the reported three attempts',()=>{
+ const source=readFileSync(new URL('../patterns.mjs',import.meta.url),'utf8');
+ const score=vm.runInNewContext(source+'\n;scoreCodeGuess');
+ for(const [guess,exact,misplaced] of [['2140',1,2],['1235',0,3],['2145',1,3],['2451',4,0]]){
+   const result=score('2451',guess);
+   assert.equal(result.exact,exact);
+   assert.equal(result.misplaced,misplaced);
+ }
+ const duplicate=score('0123','1011');
+ assert.equal(duplicate.exact,0);
+ assert.equal(duplicate.misplaced,2);
+ const disjoint=score('0123','4455');
+ assert.equal(disjoint.exact+disjoint.misplaced,0);
+});
+
 test('Room notifications auto-start only after granted permission and respect opt-out',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const code=html.slice(html.indexOf('function autoRoomPush(){'),html.indexOf('async function registerNotifications(){'));

@@ -75,7 +75,9 @@ try {
   await page.getByRole('button', {name: 'خانة 1، فاضية', exact: true}).waitFor();
   await page.goto(new URL('arcade/?game=stars', base).href, {waitUntil:'domcontentloaded'});
   await page.getByRole('heading', {name:'خطف النجوم', exact:true}).waitFor();
-  await page.getByLabel('عدد اللاعبين', {exact:true}).selectOption('4');
+  const count = page.locator('#table-count');
+  assert.equal(await count.getAttribute('aria-label'), 'عدد اللاعبين');
+  await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
   console.log('Live checks passed: Pages, Worker CORS, signup guidance, invite form, mobile-size local match, win, replay.');

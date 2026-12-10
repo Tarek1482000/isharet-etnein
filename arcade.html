@@ -107,7 +107,7 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
       <button id="pause" class="primary" hidden type="button">ابدأ اللعب</button><button id="restart" type="button">إعادة اللعب</button>
       <label id="difficulty-label" class="choice" hidden>الصعوبة <select id="difficulty"></select></label>
       <label id="opponent-label" class="choice" hidden>هتلعب مع مين؟ <select id="opponent"><option value="computer">الكمبيوتر</option><option value="local">صاحبك على نفس الجهاز</option></select></label>
-      <label id="table-count-label" class="choice" hidden>عدد اللاعبين <select id="table-count"></select></label>
+      <label id="table-count-label" class="choice" hidden>عدد اللاعبين <select id="table-count" aria-label="عدد اللاعبين"></select></label>
     </div>
     <p id="game-phase" class="game-phase" role="status"></p>
   </div>

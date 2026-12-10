@@ -7,8 +7,13 @@ const peekKey=s=>invite+':'+s.round+':'+s.peekUntil;
 function patternIcon(index){
  return '<span role="img" aria-label="'+patternNames[index]+'">'+patternIcons[index]+'</span>';
 }
-function patternLine(pattern){
- return '<span class="pattern-line" dir="ltr">'+[...pattern].map(patternIcon).join(' ')+'</span>';
+function patternSlot(symbol,index){
+ return '<small class="pattern-position" aria-label="خانة '+(index+1)+'">'+(index+1)+'</small>'+
+   (symbol===undefined?'<span aria-label="فاضية">·</span>':patternIcon(symbol));
+}
+function patternLine(pattern,numbered=false){
+ return '<span class="pattern-line" dir="ltr">'+[...pattern].map((symbol,index)=>numbered?
+   '<span class="pattern-entry">'+patternSlot(symbol,index)+'</span>':patternIcon(symbol)).join(' ')+'</span>';
 }
 function patternPad(){
  return '<div class="pattern-slots" dir="ltr" aria-label="اختياراتك">'+Array.from({length:4},()=>'<span>·</span>').join('')+'</div>'+
@@ -21,9 +26,13 @@ function patternsMarkup(s){
  const code=s.kind==='code';
  if(code){
    const used=s.guesses.length;
-   const history=s.guesses.map(guess=>'<li><div>'+patternLine(guess.pattern)+'<small>'+safe(s.names[guess.i])+'</small></div><span>'+digit(guess.exact)+' في مكانه · '+digit(guess.misplaced)+' في مكان تاني</span></li>').join('');
-   return title+(reveal?'<p class="clue">'+(s.earned?'فكّيتوا الكود!':'الكود كان')+' '+patternLine(s.pattern)+'</p>':
-     '<p class="tag">محاولة '+digit(used+1)+' من ٦</p>'+(used<5?'<p>الدور اللي بعده على '+safe(s.names[s.nextTurn])+'.</p>':'')+
+   const history=s.guesses.map((guess,index)=>'<li><div><small>محاولة '+digit(index+1)+' · '+safe(s.names[guess.i])+'</small>'+
+     patternLine(guess.pattern,true)+'</div><div class="code-feedback">'+
+     '<span><b>'+digit(guess.exact)+'</b> صح في مكانه</span>'+
+     '<span><b>'+digit(guess.misplaced)+'</b> صح بس مكانه غلط</span>'+
+     '<span><b>'+digit(4-guess.exact-guess.misplaced)+'</b> مش موجود</span></div></li>').join('');
+   return title+(reveal?'<p class="clue">'+(s.earned?'الشفرة اتفكّت!':'الشفرة كانت')+' '+patternLine(s.pattern,true)+'</p>':
+     '<p class="tag">محاولة '+digit(used+1)+' من ٦</p><p class="field-hint">اقرأ الخانات بترتيب أرقامها. أول خانة على الشمال.</p>'+(used<5?'<p>الدور اللي بعده على '+safe(s.names[s.nextTurn])+'.</p>':'')+
      (s.turn===s.i?patternPad():''))+
      (history?'<ul class="answers pattern-history">'+history+'</ul>':'');
  }
@@ -50,7 +59,7 @@ function refreshPatternPad(s){
  if(patternDraftKey!==key){patternDraftKey=key;patternDraft=[];}
  slots.forEach((slot,i)=>{
    const symbol=patternDraft[i];
-   slot.innerHTML=symbol===undefined?'·':patternIcon(symbol);
+   slot.innerHTML=s.kind==='code'?patternSlot(symbol,i):symbol===undefined?'·':patternIcon(symbol);
  });
  screen.querySelectorAll('[data-symbol]').forEach(button=>{
    button.disabled=patternDraft.length===4||patternDraft.includes(Number(button.dataset.symbol));

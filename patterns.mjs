@@ -25,15 +25,29 @@ function patternWaiting(r,kind){
  if(kind==='code')return [codeTurn(r)];
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
 }
+function scoreCodeGuess(answer,guess){
+ const remaining=Array(patternSymbols.length).fill(0);
+ const outOfPlace=[];
+ let exact=0,misplaced=0;
+ for(let i=0;i<answer.length;i++){
+   if(answer[i]===guess[i])exact++;
+   else{
+     remaining[Number(answer[i])]++;
+     outOfPlace.push(Number(guess[i]));
+   }
+ }
+ for(const symbol of outOfPlace){
+   if(remaining[symbol]>0){remaining[symbol]--;misplaced++;}
+ }
+ return {exact,misplaced};
+}
 function updatePattern(r,i,b,now,kind,answer){
  if(b.action==='close'&&i===0){finishRound(r,0);return true;}
  const pass=kind==='memory'&&b.action==='memory-pass';
  if(!pass&&(b.action!=='pattern-submit'||typeof b.pattern!=='string'||!/^[0-5]{4}$/.test(b.pattern)||new Set(b.pattern).size!==4))return false;
  if(kind==='code'){
    if(i!==codeTurn(r)||r.guesses.some(item=>item.pattern===b.pattern))return false;
-   const digits=[...b.pattern];
-   const exact=digits.filter((digit,index)=>answer[index]===digit).length;
-   const misplaced=digits.filter((digit,index)=>answer[index]!==digit&&answer.includes(digit)).length;
+   const {exact,misplaced}=scoreCodeGuess(answer,b.pattern);
    r.guesses.push({pattern:b.pattern,exact,misplaced,i});
    if(exact===4||r.guesses.length===6)finishRound(r,exact===4?2:0);
    else {r.dueAt=now+answerWindow(r);r.reminded=false;}
