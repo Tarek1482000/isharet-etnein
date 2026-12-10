@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
+import {chromium} from 'playwright';
+
+const base = new URL(process.env.LIVE_URL ?? 'https://tarek1482000.github.io/isharet-etnein/');
+if (!base.pathname.endsWith('/')) base.pathname += '/';
+const revision = process.env.EXPECTED_SHA;
+
+async function waitForRevision(expected) {
+  for (let attempt = 0; attempt < 18; attempt++) {
+    try {
+      const marker = new URL('release.txt', base);
+      marker.searchParams.set('revision', expected);
+      const response = await fetch(marker, {cache: 'no-store', signal: AbortSignal.timeout(5000)});
+      if (response.ok && (await response.text()).trim() === expected) return;
+    } catch (error) {
+      console.warn('Release marker unavailable:', error.message);
+    }
+    if (attempt < 17) await delay(5000);
+  }
+  assert.fail('The expected revision did not reach GitHub Pages: ' + expected);
+}
+
+if (revision) await waitForRevision(revision);
+
+const worker = new URL('https://isharet-etnein.tarekahmed0128.workers.dev/account');
+const account = await fetch(worker, {headers: {Origin: base.origin}, signal: AbortSignal.timeout(10000)});
+assert.equal(account.status, 200, 'Public account endpoint should respond');
+assert.equal(account.headers.get('access-control-allow-origin'), base.origin, 'Pages must be allowed to reach the Worker');
+assert.equal((await account.json()).profile, null, 'Anonymous calls must not reveal a player profile');
+
+const browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || undefined});
+try {
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  const home = await page.goto(base.href, {waitUntil: 'domcontentloaded'});
+  assert.equal(home?.status(), 200);
+  await page.getByRole('heading', {name: 'لمّة لعب', exact: true}).waitFor();
+
+  const join = page.getByRole('link', {name: /ادخل بكود الدعوة/});
+  await join.tap();
+  await page.getByRole('textbox', {name: 'كود الدعوة'}).waitFor();
+  await page.goBack({waitUntil: 'domcontentloaded'});
+
+  await page.getByRole('link', {name: /نفس الجهاز/}).tap();
+  await page.getByRole('heading', {name: 'X O مع صاحبك'}).waitFor();
+  for (const cell of [1, 4, 2, 5, 3]) {
+    await page.getByRole('button', {name: 'خانة ' + cell + '، فاضية', exact: true}).tap();
+  }
+  await page.getByText('الفائز: اللاعب الأول', {exact: true}).waitFor();
+  await page.getByRole('button', {name: 'إعادة اللعب', exact: true}).tap();
+  await page.getByRole('button', {name: 'خانة 1، فاضية', exact: true}).waitFor();
+  console.log('Live checks passed: Pages, Worker CORS, invite form, mobile-size local match, win, replay.');
+} finally {
+  await browser.close();
+}
