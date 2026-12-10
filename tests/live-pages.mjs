@@ -36,6 +36,23 @@ try {
   assert.equal(home?.status(), 200);
   await page.getByRole('heading', {name: 'لمّة لعب', exact: true}).waitFor();
 
+  await page.getByRole('button', {name: 'دخول', exact: true}).tap();
+  await page.getByRole('button', {name: 'اعمل حساب جديد', exact: true}).tap();
+  const signup = page.getByRole('dialog', {name: 'إنشاء حساب جديد'});
+  await signup.getByText(/اسم جديد مش مستخدم/).waitFor();
+  await signup.getByText(/١٢٨ خانة.*مفيش شرط كابتل/).waitFor();
+  const password = signup.getByLabel('كلمة السر', {exact: true});
+  assert.equal(await password.getAttribute('minlength'), '12');
+  assert.equal(await password.getAttribute('maxlength'), '128');
+  const gender = signup.getByLabel('الوصف (مطلوب)', {exact: true});
+  assert.equal(await gender.evaluate(field => field.required), true);
+  await signup.getByRole('button', {name: 'إظهار كلمة السر'}).tap();
+  assert.equal(await password.getAttribute('type'), 'text');
+  await signup.getByRole('button', {name: 'إخفاء كلمة السر'}).tap();
+  assert.equal(await password.getAttribute('type'), 'password');
+  await signup.getByRole('button', {name: 'رجوع', exact: true}).tap();
+  await signup.waitFor({state: 'hidden'});
+
   const join = page.getByRole('link', {name: /ادخل بكود الدعوة/});
   await join.tap();
   await page.getByRole('textbox', {name: 'كود الدعوة'}).waitFor();
@@ -49,7 +66,7 @@ try {
   await page.getByText('الفائز: اللاعب الأول', {exact: true}).waitFor();
   await page.getByRole('button', {name: 'إعادة اللعب', exact: true}).tap();
   await page.getByRole('button', {name: 'خانة 1، فاضية', exact: true}).waitFor();
-  console.log('Live checks passed: Pages, Worker CORS, invite form, mobile-size local match, win, replay.');
+  console.log('Live checks passed: Pages, Worker CORS, signup guidance, invite form, mobile-size local match, win, replay.');
 } finally {
   await browser.close();
 }

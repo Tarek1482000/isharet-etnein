@@ -39,6 +39,10 @@ header{min-height:48px}
 dialog{padding:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0;position:fixed;inset:auto 0 0;width:min(100%,620px);max-width:100%;max-height:min(88dvh,720px);margin:0 auto}
 dialog::backdrop{background:#100921b8}
 .sheet-inner{display:grid;gap:10px;padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain}
+.account-field{display:grid;gap:5px}
+.account-field p{margin:0 0 4px}
+.account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.account-password-row button{white-space:nowrap}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sheet-head h2{margin:0;font-size:1.25rem}
 #help-items{margin:0;padding-inline-start:24px}
@@ -281,15 +285,24 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
   <form id="account-form">
-    <label for="account-username">اسم المستخدم</label>
-    <input id="account-username" name="username" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" aria-describedby="username-help account-notice" required>
-    <p class="field-hint" id="username-help">من ٣ لـ ٢٢ حرف. استخدم نفس الاسم كل مرة تدخل فيها.</p>
-    <label for="account-password">كلمة السر</label>
-    <input id="account-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" aria-describedby="password-help account-notice" required>
-    <p class="field-hint" id="password-help">كلمة السر ١٢ حرف على الأقل.</p>
-    <div id="account-gender-field" hidden>
-      <label for="account-gender">اختار وصفك</label>
-      <select id="account-gender" name="gender" disabled><option value="">اختار…</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+    <p class="field-hint" id="account-register-note" hidden>كل الخانات مطلوبة. التسجيل من غير إيميل أو رقم موبايل.</p>
+    <div class="account-field">
+      <label for="account-username">اسم المستخدم</label>
+      <p class="field-hint" id="username-help">اكتب اسم المستخدم اللي سجلت بيه.</p>
+      <input id="account-username" name="username" dir="auto" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" aria-describedby="username-help account-notice" required>
+    </div>
+    <div class="account-field">
+      <label for="account-password">كلمة السر</label>
+      <p class="field-hint" id="password-help">اكتب كلمة السر بالضبط زي ما عملتها.</p>
+      <div class="account-password-row">
+        <input id="account-password" name="password" dir="auto" type="password" autocomplete="current-password" minlength="12" maxlength="128" spellcheck="false" autocapitalize="none" aria-describedby="password-help account-notice" required>
+        <button id="account-password-toggle" type="button" aria-controls="account-password">إظهار</button>
+      </div>
+    </div>
+    <div class="account-field" id="account-gender-field" hidden>
+      <label for="account-gender">الوصف (مطلوب)</label>
+      <p class="field-hint" id="account-gender-help">لو مش حابب تحدد، اختار «مش متأكد».</p>
+      <select id="account-gender" name="gender" aria-describedby="account-gender-help account-notice" disabled><option value="">اختار…</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
     </div>
     <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
   </form>
@@ -730,10 +743,20 @@ const accountButton=document.querySelector('#account-button');
 const accountMode=document.querySelector('#account-mode');
 const accountSubmit=document.querySelector('#account-submit');
 const accountGender=accountForm.elements.gender;
+const accountPassword=accountForm.elements.password;
+const accountPasswordToggle=document.querySelector('#account-password-toggle');
 const accountNotice=document.querySelector('#account-notice');
 const accountLogout=document.querySelector('#account-logout');
 let registering=false;
 let accountBusy=false;
+function showAccountPassword(visible){
+ accountPassword.type=visible?'text':'password';
+ accountPasswordToggle.textContent=visible?'إخفاء':'إظهار';
+ accountPasswordToggle.setAttribute('aria-label',visible?'إخفاء كلمة السر':'إظهار كلمة السر');
+}
+accountPasswordToggle.onclick=()=>showAccountPassword(accountPassword.type==='password');
+accountPanel.addEventListener('close',()=>showAccountPassword(false));
+showAccountPassword(false);
 function renderAccount(){
  resetSocial();
  accountButton.textContent=profile?'حسابي':'دخول';
@@ -743,7 +766,15 @@ function renderAccount(){
  document.querySelector('#account-gender-field').hidden=!registering;
  accountGender.disabled=!registering;
  accountGender.required=registering;
- accountForm.elements.password.autocomplete=registering?'new-password':'current-password';
+ document.querySelector('#account-title').textContent=profile?'حسابك':registering?'إنشاء حساب جديد':'تسجيل الدخول';
+ document.querySelector('#account-register-note').hidden=!registering;
+ document.querySelector('#username-help').textContent=registering
+   ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف عربي أو إنجليزي، أرقام، أو _ و -، من غير مسافات. الكابتل والسمول بيتحسبوا نفس الاسم.'
+   :'اكتب اسم المستخدم اللي سجلت بيه.';
+ document.querySelector('#password-help').textContent=registering
+   ?'من ١٢ لـ١٢٨ خانة. ينفع عربي أو إنجليزي، وأرقام أو رموز لو حبيت. مفيش شرط كابتل أو سمول، لكن وقت الدخول لازم تكتبها بنفس الحروف بالضبط.'
+   :'اكتب كلمة السر بالضبط زي ما عملتها.';
+ accountPassword.autocomplete=registering?'new-password':'current-password';
  accountSubmit.textContent=registering?'اعمل الحساب':'سجّل دخول';
  accountMode.textContent=registering?'عندي حساب':'اعمل حساب جديد';
  const playerName=screen.querySelector('#name');
@@ -783,7 +814,14 @@ async function changeAccount(payload){
  }
 }
 accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel);};
-accountMode.onclick=()=>{registering=!registering;accountNotice.textContent='';renderAccount();};
+accountMode.onclick=()=>{
+ registering=!registering;
+ accountNotice.textContent='';
+ for(const field of accountForm.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
+ showAccountPassword(false);
+ renderAccount();
+ accountForm.elements.username.focus();
+};
 accountForm.onsubmit=event=>{
  event.preventDefault();
  changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
@@ -1107,7 +1145,9 @@ document.addEventListener('invalid',event=>{
  field.setAttribute('aria-invalid','true');
  const label=field.labels?.[0]?.textContent?.trim()||'الخانة دي';
  const message=field.validity.valueMissing?'كمّل خانة «'+label+'» الأول.':field.validity.tooShort?'«'+label+'» لازم يكون '+digit(field.minLength)+' حرف على الأقل.':'راجع «'+label+'» وحاول تاني.';
- if(field.closest('#account-form'))accountNotice.textContent=message;
+ if(field.closest('#account-form')){
+   accountNotice.textContent=field===accountGender?'اختار ذكر أو أنثى أو «مش متأكد» عشان تكمل.':message;
+ }
  else showError(message);
 },true);
 async function apiRequest(action,extra={},cancelSignal,read=response=>response){
