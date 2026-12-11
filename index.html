@@ -292,7 +292,9 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
 [data-status=online] .presence-dot{background:#71e9a7}
 [data-status=offline] .presence-dot{background:#f997a6}
-#room-players{margin:0 0 8px;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
+#room-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
+#round-chat{min-height:46px;padding:5px 10px;touch-action:manipulation}
+#room-players{min-width:0;margin:0;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
 #room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
 #room-players[open] [data-room-roster]{margin:0 0 9px}
 #room-players [data-room-roster]{max-height:120px;overflow:auto;scrollbar-width:thin}
@@ -322,7 +324,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
-<details id="room-players" hidden><summary id="room-players-title">اللاعبين في الأوضة</summary><div data-room-roster></div></details>
+<div id="room-bar" hidden><details id="room-players"><summary id="room-players-title">اللاعبين في الأوضة</summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -1800,10 +1802,11 @@ function lastSeenLabel(age){
 }
 function updateRoomPresence(s,unknown=false){
  const panel=document.querySelector('#room-players');
- panel.hidden=!s||s.phase==='wait';
+ const bar=panel.parentElement;
+ bar.hidden=!s||s.phase==='wait';
  if(!s)return;
  const presence=unknown?[]:s.playerPresence??[];
- if(!panel.hidden){
+ if(!bar.hidden){
    const roster=panel.querySelector('[data-room-roster]');
    const members=JSON.stringify([s.names,s.i,s.playerAvatars]);
    if(roster.dataset.members!==members){
@@ -1815,7 +1818,7 @@ function updateRoomPresence(s,unknown=false){
    const headline=presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
    if(summary.textContent!==headline)summary.textContent=headline;
  }
- for(const root of panel.hidden?[screen]:[panel]){
+ for(const root of bar.hidden?[screen]:[panel]){
    for(const label of root.querySelectorAll('[data-player-presence]')){
      const seat=Number(label.dataset.playerPresence);
      const status=presence[seat]??'unknown';
@@ -1963,6 +1966,7 @@ document.querySelector('#helpButton').onclick=event=>openSheet(help,event.curren
 document.querySelector('#soundButton').onclick=event=>openSheet(soundDialog,event.currentTarget);
 document.querySelector('#pushButton').onclick=event=>{updatePushUi();openSheet(pushDialog,event.currentTarget);};
 chatButton.onclick=()=>openSheet(chatbox,chatButton);
+document.querySelector('#round-chat').onclick=event=>openSheet(chatbox,event.currentTarget);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
 stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
 document.querySelector('#chat-attach').onclick=()=>{setStickerPanel(false);mediaInput.click();};

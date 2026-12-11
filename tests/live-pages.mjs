@@ -282,7 +282,7 @@ try {
 
   await orderPlayer.close();
   const chatPlayer=await roomPage(orderRoom.host);
-  const chatTrigger=chatPlayer.locator('#chatButton');
+  const chatTrigger=chatPlayer.locator('#round-chat');
   await chatTrigger.waitFor();
   await chatTrigger.tap();
   const composer=chatPlayer.locator('#chat');
