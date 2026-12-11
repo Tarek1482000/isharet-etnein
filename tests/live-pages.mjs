@@ -148,7 +148,14 @@ try {
     await button.tap();
     assert.equal(await active.locator('.pattern-slots > span').nth(index).getByRole('img').count(),1);
   }
-  await active.getByRole('button',{name:'أكد الترتيب'}).tap();
+  const codeConfirm=active.getByRole('button',{name:'أكد الترتيب'});
+  const confirmBox=await codeConfirm.boundingBox(), navBox=await active.locator('.mobile-nav').boundingBox();
+  assert.ok(confirmBox.y>=0 && confirmBox.y+confirmBox.height<=navBox.y,'Confirm is visible above the navigation');
+  assert.equal(await codeConfirm.evaluate(button=>{
+    const rect=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+  }),true,'Confirm receives the tap at its center');
+  await active.touchscreen.tap(confirmBox.x+confirmBox.width/2,confirmBox.y+confirmBox.height/2);
   for(const player of [host,guest]){
     const feedback=player.locator('.code-feedback').first();
     await feedback.waitFor();

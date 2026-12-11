@@ -75,7 +75,8 @@ function refreshPatternPad(s){
  screen.querySelector('[data-action="pattern-submit"]').disabled=patternDraft.length!==4;
 }
 function handlePatternClick(button){
- if(button.dataset.symbol!==undefined){
+ const selecting=button.dataset.symbol!==undefined;
+ if(selecting){
    const symbol=Number(button.dataset.symbol);
    if(patternDraft.length<4&&!patternDraft.includes(symbol))patternDraft.push(symbol);
  }else if(button.dataset.action==='pattern-undo')patternDraft.pop();
@@ -87,5 +88,11 @@ function handlePatternClick(button){
    }
  }else return false;
  refreshPatternPad(state);
+ if(selecting&&patternDraft.length===4){
+   const confirm=screen.querySelector('[data-action="pattern-submit"]');
+   const bottom=document.querySelector('.mobile-nav').getBoundingClientRect().top;
+   const rect=confirm.getBoundingClientRect();
+   if(rect.top<0||rect.bottom>bottom-8)confirm.scrollIntoView({block:'center'});
+ }
  return true;
 }
