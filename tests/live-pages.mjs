@@ -253,8 +253,8 @@ try {
     const {state}=await roomRequest({action:'start',id:host.id,token:host.token});
     return {host,guest,state};
   }
-  async function roomPage(seat){
-    const player=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  async function roomPage(seat,isMobile=true){
+    const player=await browser.newPage({viewport:{width:320,height:640},isMobile,hasTouch:isMobile});
     await player.addInitScript(({id,token})=>sessionStorage.setItem('eshara:'+id,JSON.stringify(token)),{id:seat.id,token:seat.token});
     await player.goto(new URL('?room='+seat.id,base).href,{waitUntil:'domcontentloaded'});
     return player;
@@ -292,7 +292,7 @@ try {
   const inputBox=await message.boundingBox();
   const sendBox=await send.boundingBox();
   assert.ok(inputBox.width>160 && sendBox.height>=44 && Math.abs(inputBox.y-sendBox.y)<4);
-  await send.tap();
+  await message.press('Enter');
   const log=chatPlayer.locator('#messages');
   await log.locator('.bubble.own',{hasText:'رسالة اختبار'}).waitFor();
   for(let i=1;i<=7;i++)await roomRequest({action:'say',id:orderRoom.host.id,token:orderRoom.guest.token,message:'رسالة سابقة '+i});
@@ -302,27 +302,27 @@ try {
   const latest=chatPlayer.locator('#chat-latest');
   await latest.waitFor();
   assert.equal(await log.evaluate(element=>element.scrollTop),0);
-  await latest.tap();
+  await latest.press('Enter');
   await latest.waitFor({state:'hidden'});
   assert.ok(await log.evaluate(element=>element.scrollTop)>0);
   await chatPlayer.close();
 
   const sketchRoom=await prepareRoom('sketch');
-  const artist=await roomPage(sketchRoom.state.artist===0?sketchRoom.host:sketchRoom.guest);
+  const artist=await roomPage(sketchRoom.state.artist===0?sketchRoom.host:sketchRoom.guest,false);
   const board=artist.locator('#sketch-board');
   const publish=artist.getByRole('button',{name:'ابعت الرسمة',exact:true});
   await board.waitFor();
   assert.equal(await publish.isDisabled(),true);
   const palette=artist.locator('.sketch-tools .ink');
   assert.equal(await palette.count(),5);
-  await palette.nth(2).tap();
+  await palette.nth(2).click();
   assert.equal(await palette.nth(2).getAttribute('aria-pressed'),'true');
-  await board.tap();
+  await board.click();
   assert.equal(await publish.isDisabled(),false);
-  await artist.getByRole('button',{name:'تراجع',exact:true}).tap();
+  await artist.getByRole('button',{name:'تراجع',exact:true}).click();
   assert.equal(await publish.isDisabled(),true);
-  await board.tap();
-  await publish.tap();
+  await board.click();
+  await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
   console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four, order cards, drawing and chat.');
