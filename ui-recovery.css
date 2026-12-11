@@ -1,0 +1,4 @@
+.runtime-feedback{position:relative;margin:8px 0 12px;padding:12px;border:1px solid #e49aac;border-inline-start:4px solid #ffb0bf;border-radius:12px;background:#482a37;color:#fff0f4;overflow-wrap:anywhere}
+.runtime-feedback p{margin:0 0 8px;color:inherit;font-weight:700}
+.runtime-feedback div{display:flex;flex-wrap:wrap;gap:8px}
+.runtime-feedback button{min-height:44px;font:inherit;padding:6px 12px}

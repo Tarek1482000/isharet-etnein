@@ -54,7 +54,7 @@ async function refreshSocial(showErrorMessage=false){
    socialData=data;
    renderSocial();
  }catch(error){
-   if(showErrorMessage&&socialAccount===active)friendsNotice.textContent=error.httpStatus?error.message:'الاتصال اتأخر. جرّب تاني.';
+   if(showErrorMessage&&socialAccount===active)setFeedback(friendsNotice,userFacingError(error,'اقفل قائمة الأصحاب وافتحها تاني.'));
  }finally{socialLoading=false;}
 }
 function scheduleSocial(delay=6500){
@@ -62,10 +62,10 @@ function scheduleSocial(delay=6500){
  if(!socialAccount||document.hidden)return;
  socialTimer=setTimeout(async()=>{await refreshSocial();scheduleSocial();},delay);
 }
-function showFriends(){
- if(!profile){openSheet(accountPanel);accountNotice.textContent='سجّل دخول عشان تضيف أصحاب وتقبل دعواتهم.';return;}
+function showFriends(opener){
+ if(!profile){openSheet(accountPanel,opener);accountNotice.textContent='سجّل دخول عشان تضيف أصحاب وتقبل دعواتهم.';return;}
  friendsNotice.textContent='';
- openSheet(friendsPanel);
+ openSheet(friendsPanel,opener);
  renderSocial();
  refreshSocial(true);
 }
@@ -75,32 +75,32 @@ async function socialCommand(action,extra={}){
  friendsNotice.textContent='';
  try{
    if(action==='room-accept'){
-     if(!await run('join',{id:extra.id,direct:true})){friendsNotice.textContent=notice.textContent;return false;}
-     dismissSheet();
+     if(!await run('join',{id:extra.id,direct:true}))return false;
+     if(openDialog===friendsPanel)dismissSheet();
    }else{
      if(action==='room-invite'&&!state){
        const fields=new FormData(screen.querySelector('#start'));
        const settings=readGameSettings(fields);
-       if(!settings||!await run('create',{...settings,recent})){friendsNotice.textContent=notice.textContent;return false;}
+       if(!settings||!await run('create',{...settings,recent}))return false;
      }
      await api(action,action==='room-invite'?{...extra,id:invite}:extra);
-     friendsNotice.textContent=({
+     setFeedback(friendsNotice,({
        'friend-request':'طلب الإضافة اتبعت. هيظهر عند صاحبك في «الأصحاب».',
        'friend-accept':'بقيتوا أصحاب. تقدروا تدعوا بعض للعب.',
        'friend-decline':'طلب الإضافة اترفض.',
        'friend-remove':'الحساب اتشال من أصحابك.',
        'room-invite':'الدعوة اتبعتت. صاحبك يقدر يقبلها من «الأصحاب».',
        'room-decline':'دعوة اللعب اترفضت.'
-     })[action]??'';
+     })[action]??'','success');
    }
    await refreshSocial();
    return true;
  }catch(error){
-   friendsNotice.textContent=error.httpStatus?error.message:'الاتصال اتأخر. جرّب تاني.';
+   setFeedback(friendsNotice,userFacingError(error));
    return false;
  }finally{socialBusy=false;}
 }
-friendsButton.onclick=showFriends;
+friendsButton.onclick=()=>showFriends(friendsButton);
 document.querySelector('#friends-add').addEventListener('submit',async event=>{
  event.preventDefault();
  const form=event.currentTarget;

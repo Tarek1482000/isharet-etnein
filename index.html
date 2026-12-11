@@ -44,7 +44,13 @@ dialog::backdrop{background:#100921b8}
 .account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .account-password-row button{white-space:nowrap}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(min-width:700px) and (min-height:560px){dialog{inset:0;margin:auto;height:fit-content;max-width:calc(100vw - 48px);border-radius:24px}}
+.sheet-inner{scroll-padding-block:76px 16px}
+.sheet-head{position:sticky;inset-block-start:0;z-index:1;background:var(--card)}
 .sheet-head h2{margin:0;font-size:1.25rem}
+[data-sheet-connection]:not(:empty){font-size:.88rem;margin:0;padding:8px 10px;border-inline-start:3px solid var(--gold);color:var(--ink);background:#293449;border-radius:8px}
+[data-sheet-connection]:empty{display:none}
+.sheet-head button[data-close]{min-width:44px;min-height:44px}
 #help-items{margin:0;padding-inline-start:24px}
 #help-items li+li{margin-top:8px}
 #chatbox .messages{max-height:clamp(100px,37dvh,285px);min-height:100px;padding:4px;overscroll-behavior:contain}
@@ -335,7 +341,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     </div>
     <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
   </form>
-  <p class="feedback-box" id="account-notice" role="status" aria-atomic="true"></p>
+  <p class="feedback-box" id="account-notice" data-action-feedback role="status" aria-atomic="true"></p>
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
@@ -380,7 +386,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <input id="friend-username" name="username" minlength="3" maxlength="22" dir="auto" autocomplete="off" autocapitalize="none" required>
     <button type="submit">ابعت طلب إضافة</button>
   </form>
-  <p id="friends-notice" role="status"></p><div id="friends-list"></div>
+  <p id="friends-notice" class="feedback-box" data-action-feedback role="status"></p><div id="friends-list"></div>
 </div></dialog>
 <dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
@@ -426,7 +432,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     </div>
     <div class="sticker-grid" id="emoji-shelf" hidden></div>
   </div>
-  <p class="feedback-box" id="chat-status" role="status" aria-atomic="true"></p>
+  <p class="feedback-box" id="chat-status" data-action-feedback role="status" aria-atomic="true"></p>
 </div></dialog>
 
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
@@ -447,7 +453,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
       <label for="wiki-query">عايز تلعب في موضوع إيه؟</label>
       <div class="wiki-query-row"><input id="wiki-query" name="query" type="search" placeholder="مثلاً الفضاء أو تاريخ السينما" minlength="2" maxlength="80" required><button>ابحث</button></div>
     </form>
-    <p id="wiki-status" role="status"></p>
+    <p id="wiki-status" class="feedback-box" data-kind="info" data-action-feedback role="status"></p>
     <div id="wiki-results" class="wiki-results"></div>
   </details>
   <button class="primary" type="button" id="topics-apply">ثبّت الاختيار</button>
@@ -455,7 +461,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
   <p>لو الصفحة في الخلفية، التنبيه هيوصلك عند بداية الجولة أو لو دورك اتأخر. اضغط عليه عشان ترجع لنفس الأوضة.</p>
-  <p id="push-status" role="status"></p>
+  <p id="push-status" class="feedback-box" data-kind="info" data-action-feedback role="status"></p>
   <button class="primary" type="button" id="push-switch" disabled>فعّل التنبيهات</button>
 </div></dialog>
 </main>
@@ -536,16 +542,15 @@ async function postAttachment(){
  document.querySelector('#cancel-media').disabled=true;
  sendMediaButton.textContent='بنبعت…';
  pollController?.abort();
- if(polling)await polling;
  try{
+   if(polling)await polling;
    const response=await mediaRequest('/chat-media/upload',upload.id,{headers,body:upload.file});
-   const data=await response.json();
-   if(!response.ok)throw new GameReplyError(data.error??'الملف ما اتبعتش.',response.status);
-   state=data.state;
+   const data=await readApiReply(response);
+   state=requireRoomState(data);
    failures=0;reconnecting();draw();clearAttachment();showError();
    localTransition('sticker',state);
  }catch(error){
-   showError(userFacingError(error,'اضغط ابعت الملف عشان تحاول تاني.'));
+   setFeedback(document.querySelector('#chat-status'),userFacingError(error,'اضغط ابعت الملف عشان تحاول تاني.'));
  }finally{
    busy=false;sendMediaButton.disabled=false;document.querySelector('#cancel-media').disabled=false;
    sendMediaButton.textContent='ابعت الملف';
@@ -682,7 +687,7 @@ async function addPhoto(file){
    showStickerTab('photos');
    renderShelf();
    showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.',saved?'success':'info');
- }catch(error){showError(error.message||'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.');}
+ }catch(error){setFeedback(document.querySelector('#chat-status'),'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.');}
 }
 function setStickerPanel(open){
  stickerPicker.hidden=!open;
@@ -734,27 +739,58 @@ function remember(s){
  try{localStorage.setItem('eshara:recent',JSON.stringify(recent));}catch{}
 }
 if(history.state?.sheet) history.replaceState(null,'');
-function openSheet(dialog){
+let sheetOpener=null, sheetBackPending=false;
+function openSheet(dialog,opener=document.activeElement){
  if(openDialog===dialog)return;
  if(openDialog)openDialog.close();
- else history.pushState({sheet:true},'');
+ else{
+   sheetOpener=opener;
+   if(!history.state?.sheet&&!sheetBackPending)history.pushState({sheet:true},'');
+ }
  openDialog=dialog;
+ dialog.querySelector('[data-sheet-connection]').textContent=connectionNotice.textContent;
  dialog.showModal();
  if(dialog===chatbox){setStickerPanel(false);drawChat(state);messages.scrollTop=messages.scrollHeight;}
 }
-function dismissSheet(){
+function dismissSheet(fromHistory=false){
  if(!openDialog)return;
- openDialog.close();
+ const dialog=openDialog;
  openDialog=null;
- if(history.state?.sheet) history.back();
+ dialog.close();
+ if(sheetOpener?.isConnected&&!sheetOpener.closest('[hidden]')&&!sheetOpener.disabled)sheetOpener.focus({preventScroll:true});
+ sheetOpener=null;
+ if(!fromHistory&&history.state?.sheet&&!sheetBackPending){
+   sheetBackPending=true;
+   history.back();
+ }
 }
 window.addEventListener('popstate',()=>{
- if(openDialog){openDialog.close();openDialog=null;}
+ if(sheetBackPending){
+   sheetBackPending=false;
+   if(openDialog&&!history.state?.sheet)history.pushState({sheet:true},'');
+ }else if(openDialog)dismissSheet(true);
 });
-for(const close of document.querySelectorAll('dialog [data-close]')){
- const dialog=close.closest('dialog');
- close.onclick=dismissSheet;
+for(const dialog of document.querySelectorAll('dialog')){
+ const connection=document.createElement('p');
+ connection.dataset.sheetConnection='';
+ connection.setAttribute('role','status');
+ dialog.querySelector('.sheet-head').after(connection);
+ dialog.querySelector('[data-close]').onclick=()=>dismissSheet();
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
+ const onBackdrop=event=>{
+   if(event.target!==dialog)return false;
+   const {left,right,top,bottom}=dialog.getBoundingClientRect();
+   return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom;
+ };
+ let beganOutside=false;
+ dialog.addEventListener('pointerdown',event=>{beganOutside=event.isPrimary&&event.button===0&&onBackdrop(event);});
+ dialog.addEventListener('pointercancel',()=>{beganOutside=false;});
+ dialog.addEventListener('close',()=>{beganOutside=false;});
+ dialog.addEventListener('click',event=>{
+   const dismiss=beganOutside&&onBackdrop(event);
+   beganOutside=false;
+   if(dismiss&&openDialog===dialog)dismissSheet();
+ });
 }
 const storageKey=()=> 'eshara:'+invite;
 if(!query.has('join')){
@@ -861,8 +897,8 @@ function renderAccount(){
 async function accountRequest(body){
  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
- const result=await response.json();
- if(!response.ok)throw new GameReplyError(result.error,response.status);
+ const result=await readApiReply(response);
+ if(!Object.hasOwn(result,'profile'))throw new GameReplyError('',502);
  if(pagesApiOrigin&&body&&!['profile-edit','profile-rename'].includes(body.action))pagesSession=result.sessionToken??null;
  return result.profile;
 }
@@ -878,18 +914,20 @@ async function changeAccount(payload){
    accountForm.reset();
    registering=false;
    renderAccount();
-   if(!needsNewUsername())dismissSheet();
-   else legacyNameForm.elements.username.focus();
+   if(openDialog===accountPanel){
+     if(!needsNewUsername())dismissSheet();
+     else legacyNameForm.elements.username.focus();
+   }
  }catch(error){
-   accountNotice.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');
-   accountNotice.scrollIntoView({block:'nearest'});
+   setFeedback(accountNotice,userFacingError(error,'حاول تاني من نفس الشاشة.'));
+   if(openDialog===accountPanel)accountNotice.scrollIntoView({block:'nearest'});
  }finally{
    accountBusy=false;
    activeButton.removeAttribute('aria-busy');
    accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=false;
  }
 }
-accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel);};
+accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel,accountButton);};
 accountMode.onclick=()=>{
  registering=!registering;
  accountNotice.textContent='';
@@ -936,14 +974,14 @@ async function saveAvatar(remove){
      method:remove?'DELETE':'POST',body,signal:AbortSignal.timeout(12000),
      ...(body?{headers:{'Content-Type':'image/jpeg'}}:{})
    });
-   const data=await response.json();
-   if(!response.ok)throw new GameReplyError(data.error,response.status);
+   const data=await readApiReply(response);
+   if(!Object.hasOwn(data,'avatar'))throw new GameReplyError('',502);
    profile={...profile,avatar:data.avatar};
    avatarForm.reset();
    renderAccount();
    avatarStatus.dataset.kind='success';
    avatarStatus.textContent=remove?'الصورة اتشالت.':'صورتك اتحفظت.';
- }catch(error){avatarStatus.dataset.kind='error';avatarStatus.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');}
+ }catch(error){setFeedback(avatarStatus,userFacingError(error));}
  finally{
    accountBusy=false;
    for(const control of avatarForm.elements)control.disabled=false;
@@ -968,8 +1006,7 @@ legacyNameForm.onsubmit=async event=>{
    accountNotice.dataset.kind='success';
    accountNotice.textContent='اسم المستخدم اتحدّث. استخدم الاسم الجديد في تسجيل الدخول.';
  }catch(error){
-   legacyNameStatus.dataset.kind='error';
-   legacyNameStatus.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');
+   setFeedback(legacyNameStatus,userFacingError(error));
  }finally{
    accountBusy=false;
    button.disabled=accountLogout.disabled=false;
@@ -995,7 +1032,7 @@ accountEditForm.onsubmit=async event=>{
    renderAccount();
    accountNotice.dataset.kind='success';
    accountNotice.textContent='اتحفظ تعديل بياناتك.';
- }catch(error){accountNotice.dataset.kind='error';accountNotice.textContent=userFacingError(error);}
+ }catch(error){setFeedback(accountNotice,userFacingError(error));}
  finally{
    accountBusy=false;
    accountEditSubmit.disabled=accountLogout.disabled=false;
@@ -1010,7 +1047,7 @@ window.addEventListener('pageshow',async()=>{
  }catch{}
 });
 __SOCIAL_CLIENT__
-function openTopics(){renderTopicChoices(selectedTopics);openSheet(topicDialog);}
+function openTopics(opener){renderTopicChoices(selectedTopics);openSheet(topicDialog,opener);}
 document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
 document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
 topicGrid.onchange=countTopics;
@@ -1028,8 +1065,8 @@ function topicSelectionLabel(){
 }
 
 let wikiBusy=false;
-function wikiMessage(text){
- document.querySelector('#wiki-status').textContent=text;
+function wikiMessage(text,kind='info'){
+ setFeedback(document.querySelector('#wiki-status'),text,kind);
 }
 function selectedInDrawer(){
  return Array.from(topicGrid.querySelectorAll('input:checked'),box=>box.value);
@@ -1053,7 +1090,7 @@ document.querySelector('#wiki-search-form').addEventListener('submit',async even
    results.innerHTML=data.results.map(result=>'<button type="button" class="wiki-result" data-wiki-page="'+result.id+'"><strong>'+safe(result.title)+'</strong>'+
      (result.snippet?'<small>'+safe(result.snippet)+'</small>':'')+'</button>').join('');
  }catch(error){
-   wikiMessage(error.httpStatus?error.message:'البحث اتأخر. جرّب تاني.');
+   wikiMessage(userFacingError(error,'جرّب البحث تاني.'),'error');
  }finally{wikiBusy=false;form.querySelector('button').disabled=false;}
 });
 document.querySelector('#wiki-results').addEventListener('click',async event=>{
@@ -1076,7 +1113,7 @@ document.querySelector('#wiki-results').addEventListener('click',async event=>{
    renderTopicChoices([...checked,topic.id]);
    wikiMessage('اتحفظ «'+topic.title+'» واتختار للماتش. جاهز بـ '+digit(topic.count)+' سؤال.');
  }catch(error){
-   wikiMessage(error.httpStatus?error.message:'تجهيز الموضوع اتأخر. جرّب تاني.');
+   wikiMessage(userFacingError(error,'جرّب اختيار الموضوع تاني.'),'error');
  }finally{wikiBusy=false;button.disabled=false;}
 });
 topicGrid.addEventListener('click',event=>{
@@ -1123,6 +1160,7 @@ window.addEventListener('pagehide',()=>publishPresence(false,true));
 window.addEventListener('pageshow',()=>publishPresence(!document.hidden,true));
 
 function updatePushUi(){
+ pushStatus.dataset.kind='info';
  const turnedOn=pushEnabled();
  pushSwitch.textContent=turnedOn?'اقفل التنبيهات':'فعّل التنبيهات';
  pushSwitch.disabled=!pushManager||!serverPushKey||pushBusy||!state;
@@ -1160,7 +1198,7 @@ async function setRoomPush(turnedOn){
    updatePushUi();
  }catch(error){
    updatePushUi();
-   if(Notification.permission!=='denied')pushStatus.textContent=error.httpStatus?error.message:'التنبيهات ما اتفعّلتش. جرّب من إعدادات المتصفح.';
+   if(Notification.permission!=='denied')setFeedback(pushStatus,userFacingError(error,'جرّب تاني من إعدادات التنبيهات.'));
  }finally{pushBusy=false;pushSwitch.disabled=!pushManager||!serverPushKey||!state;}
 }
 pushSwitch.onclick=()=>setRoomPush(pushEnabled());
@@ -1298,12 +1336,18 @@ document.querySelector('#sound-preview').onclick=async()=>{
 };
 updateAudioControls();
 
-function showError(message='',kind='error',field=null){
- for(const node of [notice,document.querySelector('#chat-status')]){
-   node.dataset.kind=kind;
-   const content=node===notice||openDialog===chatbox?message:'';
-   if(node.textContent!==content)node.textContent=content;
+function setFeedback(node,message,kind='error'){
+ node.dataset.kind=kind;
+ if(node.textContent!==message)node.textContent=message;
+ if(kind==='error'&&message&&node.closest('dialog:not([open])')){
+   notice.dataset.kind=kind;
+   notice.textContent=message;
  }
+}
+function showError(message='',kind='error',field=null,target=null){
+ const inline=target??openDialog?.querySelector('[data-action-feedback]');
+ setFeedback(inline??notice,message,kind);
+
  if(field){field.setAttribute('aria-invalid','true');field.focus({preventScroll:true});}
  if(!message)for(const field of screen.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
 }
@@ -1314,30 +1358,31 @@ class GameReplyError extends Error {
  }
 }
 function userFacingError(error,next='جرّب تاني من نفس الشاشة.'){
- if(error instanceof GameReplyError&&typeof error.message==='string'&&/[\u0600-\u06ff]/.test(error.message))return error.message;
  if(navigator.onLine===false)return 'مفيش اتصال بالنت دلوقتي. ارجع اتصل وحاول تاني.';
  if(error?.httpStatus===429)return 'طلبات كتير في وقت قصير. استنى شوية وحاول تاني.';
  if(error?.httpStatus>=500)return 'في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.';
+ if(error?.name==='AbortError'||error?.name==='TimeoutError')return 'الرد اتأخر. '+next;
+ if(error instanceof GameReplyError&&typeof error.message==='string'&&/[\u0600-\u06ff]/.test(error.message))return error.message;
  return 'الطلب ما كملش. '+next;
 }
 document.addEventListener('input',event=>{
  const field=event.target;
  if(field.matches?.('[aria-invalid=true]')){
    field.removeAttribute('aria-invalid');
-   if(field.closest('#account-form'))accountNotice.textContent='';
+   const formFeedback=field.closest('form')?.querySelector('.feedback-box');
+   if(formFeedback)setFeedback(formFeedback,'');
    else showError();
  }
 });
 document.addEventListener('invalid',event=>{
  const field=event.target;
- if(!field.closest?.('#screen,#account-form,#chat'))return;
+ if(!field.closest?.('#screen,dialog'))return;
  field.setAttribute('aria-invalid','true');
  const label=field.labels?.[0]?.textContent?.trim()||'الخانة دي';
  const message=field.validity.valueMissing?'كمّل خانة «'+label+'» الأول.':field.validity.tooShort?'«'+label+'» لازم يكون '+digit(field.minLength)+' حرف على الأقل.':'راجع «'+label+'» وحاول تاني.';
- if(field.closest('#account-form')){
-   accountNotice.textContent=field===accountGender?'اختار ذكر أو أنثى أو «مش متأكد» عشان تكمل.':message;
- }
- else showError(message);
+ const formFeedback=field.closest('form')?.querySelector('.feedback-box');
+ if(formFeedback)setFeedback(formFeedback,message);
+ else showError(field===accountGender?'اختار ذكر أو أنثى أو «مش متأكد» عشان تكمل.':message);
 },true);
 async function apiRequest(action,extra={},cancelSignal,read=response=>response){
  const controller=new AbortController();
@@ -1356,17 +1401,24 @@ async function apiRequest(action,extra={},cancelSignal,read=response=>response){
    cancelSignal?.removeEventListener('abort',cancel);
  }
 }
-async function api(action,extra,cancelSignal){
- return apiRequest(action,extra,cancelSignal,async response=>{
-   const data=await response.json();
-   if(!response.ok){
-     if(typeof data?.error==='string'&&/[\u0600-\u06ff]/.test(data.error)){
-       throw new GameReplyError(data.error,response.status);
-     }
-     throw new GameReplyError('',response.status);
-   }
-   return data;
+async function readApiReply(response){
+ const data=await response.json().catch(error=>{
+   if(error.name==='AbortError'||error.name==='TimeoutError')throw error;
+   return null;
  });
+ if(!response.ok)throw new GameReplyError(data?.error??'',response.status);
+ if(!data||typeof data!=='object'||Array.isArray(data))throw new GameReplyError('',502);
+ return data;
+}
+function requireRoomState(result){
+ const room=result.state;
+ if(!room||!Array.isArray(room.names)||!Array.isArray(room.chat)||!Array.isArray(room.ready)||!Array.isArray(room.guesses)){
+   throw new GameReplyError('',502);
+ }
+ return room;
+}
+async function api(action,extra,cancelSignal){
+ return apiRequest(action,extra,cancelSignal,readApiReply);
 }
 
 const timerDigits=new Intl.NumberFormat('ar-EG',{minimumIntegerDigits:2,useGrouping:false});
@@ -1826,7 +1878,8 @@ function options(s){
 async function run(action,extra={}){
  if(busy)return false;
  busy=true;
- showError();
+ const feedback=openDialog?.querySelector('[data-action-feedback]')??notice;
+ showError('','error',null,feedback);
  const active=document.activeElement;
  const pending=active?.closest('#screen,#chatbox')?(active.closest('button')??active.closest('form')?.querySelector('button[type=submit],button:not([type])')):null;
  const pendingWasDisabled=pending?.disabled;
@@ -1835,29 +1888,30 @@ async function run(action,extra={}){
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
  pollController?.abort();
- if(polling) await polling;
  try{
+   if(polling)await polling;
    const result=await api(action,extra);
+   const room=requireRoomState(result);
    if(result.token){
      key=result.token;invite=result.id;
      try{sessionStorage.setItem(storageKey(),JSON.stringify(key));}catch{}
      try{localStorage.setItem(storageKey(),JSON.stringify(key));}catch{}
      history.replaceState(null,'','/?room='+invite);
    }
-   state=result.state;
+   state=room;
    remember(state);
    try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
    failures=0;reconnecting();draw();
-   showError();return true;
+   return true;
  }catch(error){
-   showError(userFacingError(error,'راجع اتصالك بالنت وحاول تاني.'));
+   showError(userFacingError(error,'حاول تاني من نفس الشاشة.'),'error',null,feedback);
    return false;
  }finally{if(pending?.isConnected){pending.disabled=pendingWasDisabled;pending.removeAttribute('aria-busy');}busy=false;scheduleSync(0);}
 }
-document.querySelector('#helpButton').onclick=()=>openSheet(help);
-document.querySelector('#soundButton').onclick=()=>openSheet(soundDialog);
-document.querySelector('#pushButton').onclick=()=>{updatePushUi();openSheet(pushDialog);};
-chatButton.onclick=()=>openSheet(chatbox);
+document.querySelector('#helpButton').onclick=event=>openSheet(help,event.currentTarget);
+document.querySelector('#soundButton').onclick=event=>openSheet(soundDialog,event.currentTarget);
+document.querySelector('#pushButton').onclick=event=>{updatePushUi();openSheet(pushDialog,event.currentTarget);};
+chatButton.onclick=()=>openSheet(chatbox,chatButton);
 gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
 stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
 document.querySelector('#chat-attach').onclick=()=>{setStickerPanel(false);mediaInput.click();};
@@ -1962,8 +2016,8 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
- if(b.dataset.action==='invite-friends'){showFriends();return;}
- if(b.dataset.action==='topics'){openTopics();}
+ if(b.dataset.action==='invite-friends'){showFriends(b);return;}
+ if(b.dataset.action==='topics'){openTopics(b);}
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');
    try{
@@ -2000,14 +2054,16 @@ document.querySelector('#chat').addEventListener('submit',async e=>{
 registerNotifications();
 draw();
 function reconnecting(message=''){
- connectionNotice.textContent=message;
+ if(connectionNotice.textContent!==message)connectionNotice.textContent=message;
+ const sheetConnection=openDialog?.querySelector('[data-sheet-connection]');
+ if(sheetConnection&&sheetConnection.textContent!==message)sheetConnection.textContent=message;
  if(message)updateRoomPresence(state,true);
 }
 async function refresh(signal){
  try{
    const result=await api('state',undefined,signal);
    if(signal.aborted)return;
-   state=result.state;
+   state=requireRoomState(result);
    failures=0;
    reconnecting();
    remember(state);
@@ -2019,7 +2075,7 @@ async function refresh(signal){
    if([403,404].includes(error.httpStatus)){
      try{localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());localStorage.removeItem('eshara:last-room');}catch{}
      key=null;state=null;lastRoom='';
-     reconnecting();dismissSheet();draw();showError(error.message);
+     reconnecting();dismissSheet();draw();showError(userFacingError(error,'افتح أوضة أو ادخل بكود دعوة تاني.'));
      return;
    }
    failures++;
@@ -2054,11 +2110,15 @@ document.addEventListener('visibilitychange',()=>{
    pollController?.abort();
  }else{autoRoomPush();resumeUpdates();}
 });
-window.addEventListener('online',resumeUpdates);
+window.addEventListener('online',()=>{
+ if(!key)reconnecting();
+ resumeUpdates();
+});
 window.addEventListener('offline',()=>{
  clearTimeout(pollTimer);
  pollController?.abort();
- if(key)reconnecting('النت فصل. هنكمّل أول ما يرجع.');
+ reconnecting('النت فصل. هنكمّل أول ما يرجع.');
 });
+if(navigator.onLine===false)reconnecting('النت فصل. اتصل بالنت عشان تكمّل.');
 scheduleSync(0);
 </script></body></html>

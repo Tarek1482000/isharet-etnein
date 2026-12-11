@@ -51,8 +51,63 @@ try {
   assert.equal(await password.getAttribute('type'), 'text');
   await signup.getByRole('button', {name: 'إخفاء كلمة السر'}).tap();
   assert.equal(await password.getAttribute('type'), 'password');
-  await signup.getByRole('button', {name: 'رجوع', exact: true}).tap();
-  await signup.waitFor({state: 'hidden'});
+  await signup.getByLabel('اسم المستخدم',{exact:true}).fill('qa-draft');
+  await password.fill('draft-password');
+  await gender.selectOption('unsure');
+  await page.route(worker.href,async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    await route.fulfill({
+      status:502,contentType:'text/html',body:'<h1>Internal proxy failure</h1>',
+      headers:{'access-control-allow-origin':base.origin}
+    });
+  });
+  await signup.getByRole('button',{name:'اعمل الحساب',exact:true}).tap();
+  await signup.getByText('في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.').waitFor();
+  assert.equal(await signup.getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-draft');
+  assert.equal(await password.inputValue(),'draft-password');
+  await page.unroute(worker.href);
+  await signup.getByRole('heading').tap();
+  assert.equal(await signup.isVisible(),true);
+  const sheet=await signup.boundingBox();
+  assert.ok(sheet.y>12,'Visible area above sheet is tappable');
+  await page.mouse.move(sheet.x+sheet.width/2,sheet.y+18);
+  await page.mouse.down();
+  await page.mouse.move(12,12,{steps:5});
+  await page.mouse.up();
+  assert.equal(await signup.isVisible(),true,'Dragging from inside does not dismiss the sheet');
+  await page.touchscreen.tap(12,12);
+  await signup.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!history.state?.sheet && document.activeElement?.id==='account-button');
+
+  const help=page.getByRole('dialog',{name:'طريقة اللعب'});
+  await page.locator('#helpButton').tap();
+  await help.waitFor();
+  await page.keyboard.press('Escape');
+  await help.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!history.state?.sheet && document.activeElement?.id==='helpButton');
+  await page.locator('#helpButton').tap();
+  await help.waitFor();
+  await page.evaluate(()=>history.back());
+  await help.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>location.href),base.href);
+  await page.locator('#helpButton').tap();
+  await help.getByRole('button',{name:'رجوع',exact:true}).tap();
+  await help.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!history.state?.sheet);
+
+  await page.evaluate(()=>window.dispatchEvent(new ErrorEvent('error',{message:'synthetic internal error'})));
+  const recovery=page.locator('.runtime-feedback');
+  await recovery.locator('[role=alert]',{hasText:/حصلت مشكلة في الشاشة/}).waitFor();
+  await recovery.getByRole('button',{name:'إخفاء',exact:true}).tap();
+  await recovery.waitFor({state:'hidden'});
+  await page.context().setOffline(true);
+  await page.locator('#connection-status',{hasText:/النت فصل/}).waitFor();
+  await page.locator('#helpButton').tap();
+  await help.getByText(/النت فصل/).waitFor();
+  await help.getByRole('button',{name:'رجوع',exact:true}).tap();
+  await page.context().setOffline(false);
+  await page.waitForFunction(()=>!history.state?.sheet && !document.querySelector('#connection-status').textContent);
+
 
   await page.getByRole('link', {name: /اعمل أوضة جديدة/}).tap();
   const wordCard = page.locator('[data-home-mode="word"]');
@@ -121,7 +176,7 @@ try {
   await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
-  console.log('Live checks passed: Pages, Worker CORS, signup, invites, online code feedback and compact navigation, local multiplayer, win and replay.');
+  console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play and replay.');
 } finally {
   await browser.close();
 }

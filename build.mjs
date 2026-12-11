@@ -7,10 +7,12 @@ const patternClient = await readFile('pattern-client.mjs','utf8');
 const sketchClient = await readFile('sketch-client.mjs','utf8');
 const multiplayerExtraClient = await readFile('multiplayer-extra-client.mjs','utf8');
 const homeClient = await readFile('home-enhancements.mjs','utf8');
+const recovery = '<style>'+await readFile('ui-recovery.css','utf8')+'</style><script>'+await readFile('ui-recovery.js','utf8')+'</script>';
+const withRecovery = page => page.replace('</head>',()=>recovery+'</head>');
 const homeCss = await readFile('home-enhancements.css','utf8');
 const stickerLimit = 160_000;
 const guide = (await readFile('round-guide.mjs','utf8')).replace('export function ','function ');
-const html = (await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__ROUND_GUIDE__',()=>guide).replace('__SOCIAL_CLIENT__',()=>socialClient).replace('__MULTIPLAYER_EXTRA_CLIENT__',()=>multiplayerExtraClient).replace('__HOME_CLIENT__',()=>homeClient).replace('__HOME_CSS__',()=>homeCss).replace('__STICKER_LIMIT__',String(stickerLimit));
+const html = withRecovery(await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__ROUND_GUIDE__',()=>guide).replace('__SOCIAL_CLIENT__',()=>socialClient).replace('__MULTIPLAYER_EXTRA_CLIENT__',()=>multiplayerExtraClient).replace('__HOME_CLIENT__',()=>homeClient).replace('__HOME_CSS__',()=>homeCss).replace('__STICKER_LIMIT__',String(stickerLimit));
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');
@@ -34,7 +36,8 @@ const paths = [
 const assets = Object.fromEntries(await Promise.all(paths.map(async ([url,file,type])=>
   [url,[type,await readFile('pwa/'+file,'base64')]]
 )));
-assets['/arcade']=['text/html; charset=utf-8',await readFile('arcade.html','base64')];
+const arcade = withRecovery(await readFile('arcade.html','utf8'));
+assets['/arcade']=['text/html; charset=utf-8',Buffer.from(arcade).toString('base64')];
 assets['/arcade.mjs']=['text/javascript; charset=utf-8',await readFile('arcade.mjs','base64')];
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
@@ -48,7 +51,7 @@ function pagesPaths(text){return text.replace(/\b(href|src)="\//g,`$1="${pagesBa
 await mkdir('dist/pages/arcade',{recursive:true});
 await mkdir('dist/pages/icons',{recursive:true});
 await writeFile('dist/pages/index.html',pagesPaths(html.replace('__PAGES_API_ORIGIN__',JSON.stringify(pagesApiOrigin))).replace('<head>','<head><meta name="referrer" content="no-referrer">'));
-await writeFile('dist/pages/arcade/index.html',pagesPaths(await readFile('arcade.html','utf8')));
+await writeFile('dist/pages/arcade/index.html',pagesPaths(arcade));
 await copyFile('arcade.mjs','dist/pages/arcade.mjs');
 await writeFile('dist/pages/sw.js',pagesPaths(await readFile('pwa/sw.js','utf8')).replaceAll('lamma-arcade-','lamma-pages-arcade-'));
 const manifest=JSON.parse(await readFile('pwa/manifest.webmanifest','utf8'));
