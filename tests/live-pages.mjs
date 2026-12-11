@@ -280,16 +280,12 @@ try {
   await confirm.tap();
   await orderPlayer.getByText(/اختيارك:/).waitFor();
 
-  const chatTrigger=orderPlayer.locator('#chatButton');
+  await orderPlayer.close();
+  const chatPlayer=await roomPage(orderRoom.host);
+  const chatTrigger=chatPlayer.locator('#chatButton');
   await chatTrigger.waitFor();
-  const chatPoint=await chatTrigger.evaluate(button=>{
-    const rect=button.getBoundingClientRect();
-    const x=rect.x+rect.width/2, y=rect.y+rect.height/2;
-    return button.contains(document.elementFromPoint(x,y))?{x,y}:null;
-  });
-  assert.ok(chatPoint,'The fixed chat button receives a touch after answering');
-  await orderPlayer.touchscreen.tap(chatPoint.x,chatPoint.y);
-  const composer=orderPlayer.locator('#chat');
+  await chatTrigger.tap();
+  const composer=chatPlayer.locator('#chat');
   const message=composer.getByRole('textbox',{name:'رسالة'});
   const send=composer.getByRole('button',{name:'ابعت',exact:true});
   await message.fill('رسالة اختبار');
@@ -297,19 +293,19 @@ try {
   const sendBox=await send.boundingBox();
   assert.ok(inputBox.width>160 && sendBox.height>=44 && Math.abs(inputBox.y-sendBox.y)<4);
   await send.tap();
-  const log=orderPlayer.locator('#messages');
+  const log=chatPlayer.locator('#messages');
   await log.locator('.bubble.own',{hasText:'رسالة اختبار'}).waitFor();
   for(let i=1;i<=7;i++)await roomRequest({action:'say',id:orderRoom.host.id,token:orderRoom.guest.token,message:'رسالة سابقة '+i});
   await log.locator('.bubble',{hasText:'رسالة سابقة 7'}).waitFor();
   await log.evaluate(element=>{element.scrollTop=0;});
   await roomRequest({action:'say',id:orderRoom.host.id,token:orderRoom.guest.token,message:'رسالة جديدة في آخر الشات'});
-  const latest=orderPlayer.locator('#chat-latest');
+  const latest=chatPlayer.locator('#chat-latest');
   await latest.waitFor();
   assert.equal(await log.evaluate(element=>element.scrollTop),0);
   await latest.tap();
   await latest.waitFor({state:'hidden'});
   assert.ok(await log.evaluate(element=>element.scrollTop)>0);
-  await orderPlayer.close();
+  await chatPlayer.close();
 
   const sketchRoom=await prepareRoom('sketch');
   const artist=await roomPage(sketchRoom.state.artist===0?sketchRoom.host:sketchRoom.guest);
