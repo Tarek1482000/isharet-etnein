@@ -26,7 +26,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,55);
+ assert.equal(supabaseQueries.length,56);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -149,4 +149,41 @@ test('Profile avatars and last activity are shown only to the right audiences',a
  assert.equal((await fetch(url)).status,404);
  const state=await alice.action('state',{id:room.id,token:room.token});
  assert.deepEqual(state.state.playerAvatars,[null,null]);
+});
+
+test('Legacy username changes reserve the new login and keep friendships and sessions',async()=>{
+ const {seedLegacyAccount}=await import('./local-worker.mjs');
+ const fixture='seed-'+crypto.randomUUID().slice(0,8);
+ const legacy='لاعب'+crypto.getRandomValues(new Uint16Array(1))[0];
+ const next='Player_'+crypto.randomUUID().slice(0,8);
+ const password='rename-qa-only';
+ async function send(path,data,token,status=200){
+   const headers={Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.91',...(token?{Authorization:'Bearer '+token}:{})};
+   const response=await fetch(api+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined});
+   const result=await response.json();
+   assert.equal(response.status,status,JSON.stringify(result));
+   return result;
+ }
+ const contact=await send('/account',{action:'register',username:fixture,password,gender:'unsure'});
+ seedLegacyAccount(legacy,fixture);
+ const {sessionToken:oldSession}=await send('/account',{action:'login',username:legacy,password});
+ await send('/api',{action:'create',mode:'code'},oldSession,409);
+ await send('/api',{action:'friend-request',username:fixture},oldSession);
+ await send('/api',{action:'friend-accept',username:legacy},contact.sessionToken);
+ await send('/account',{action:'profile-rename',username:fixture,currentPassword:password},oldSession,409);
+ await send('/account',{action:'profile-rename',username:next,currentPassword:'wrong-pass'},oldSession,403);
+ const changed=await send('/account',{action:'profile-rename',username:next,currentPassword:password},oldSession);
+ assert.equal(changed.profile.username,next);
+ assert.equal(changed.profile.username_key,undefined);
+ assert.equal((await send('/account',null,oldSession)).profile.username,next);
+ await send('/account',{action:'login',username:legacy,password},null,401);
+ await send('/account',{action:'register',username:next.toLowerCase(),password,gender:'unsure'},null,409);
+ const fresh=await send('/account',{action:'login',username:next.toUpperCase(),password});
+ assert.equal(fresh.profile.username,next);
+ assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).contacts[0].username,next);
+ const room=await send('/api',{action:'create',mode:'code'},fresh.sessionToken);
+ await send('/api',{action:'room-invite',username:fixture,id:room.id,token:room.token},fresh.sessionToken);
+ assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).invites[0].username,next);
+ const joined=await send('/api',{action:'join',id:room.id,direct:true},contact.sessionToken);
+ assert.deepEqual(joined.state.names,[next,fixture]);
 });

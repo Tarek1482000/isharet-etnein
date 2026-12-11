@@ -655,7 +655,8 @@ const worker={
    if(socialActions.has(b.action))return socialRoute(request,db,b,now);
    const direct=b.action==='join'&&b.direct===true;
    const profile=(b.action==='create'||b.action==='join')?await accountProfile(db,request):null;
-   const accountKey=profile?socialAccountKey(profile.username):null;
+   const accountKey=profile?.username_key??null;
+   if(profile&&!validNewUsername(profile.username))return json({error:'حدّث اسم المستخدم للإنجليزي من «حسابي» قبل الدخول لأوضة جديدة.'},409);
    if(direct&&(!accountKey||!ownOrigin(request)))return json({error:'سجّل دخول بالحساب اللي وصلته الدعوة.'},403);
    const name=profile?.username??(typeof b.name==='string'?b.name.trim().slice(0,22):'');
    if(b.action==='create'){

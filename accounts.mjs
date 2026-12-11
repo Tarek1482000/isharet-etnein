@@ -2,6 +2,7 @@ import {pbkdf2, timingSafeEqual} from 'node:crypto';
 
 const sessionAge=90*86400;
 const maxAvatarBytes=70*1024;
+const validNewUsername=value=>/^[A-Za-z0-9_-]{3,22}$/.test(value);
 const accountCookie='__Host-lamma';
 const accountHash=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toHex();
 const accountText=new TextEncoder();
@@ -22,8 +23,13 @@ function sessionToken(request){
 async function accountProfile(db,request){
  const token=sessionToken(request);
  if(!token)return null;
- return db.prepare('SELECT a.username,a.gender,v.avatar_id AS avatar FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_avatars v ON v.username_key=a.username_key WHERE s.token_hash=? AND s.expires>?')
+ return db.prepare('SELECT COALESCE(n.name,a.username) AS username,a.username_key,a.gender,v.avatar_id AS avatar FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_avatars v ON v.username_key=a.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE s.token_hash=? AND s.expires>?')
    .bind(await accountHash(token),Date.now()).first();
+}
+function publicAccount(profile){
+ if(!profile)return null;
+ const {username,gender,avatar}=profile;
+ return {username,gender,avatar};
 }
 async function accountAvatarRoute(request,db){
  const url=new URL(request.url);
@@ -56,12 +62,12 @@ async function accountAvatarRoute(request,db){
  return saved.meta.changes?json({avatar}):json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
 }
 async function roomView(db,r,player){
- const state=view(r,player);
  const accounts=r.accounts?.filter(Boolean);
- if(!accounts?.length)return state;
- const {results}=await db.prepare('SELECT username_key,avatar_id FROM account_avatars WHERE username_key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(accounts)).all();
- const avatars=new Map(results.map(row=>[row.username_key,row.avatar_id]));
- return {...state,playerAvatars:r.names.map((_,seat)=>avatars.get(r.accounts[seat])??null)};
+ if(!accounts?.length)return view(r,player);
+ const {results}=await db.prepare('SELECT a.username_key,v.avatar_id,n.name FROM accounts a LEFT JOIN account_avatars v ON v.username_key=a.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE a.username_key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(accounts)).all();
+ const identities=new Map(results.map(row=>[row.username_key,row]));
+ const names=r.names.map((name,seat)=>identities.get(r.accounts[seat])?.name??name);
+ return {...view({...r,names},player),playerAvatars:names.map((_,seat)=>identities.get(r.accounts[seat])?.avatar_id??null)};
 }
 function withAccountCookie(body,value,age){
  const response=json(body);
@@ -75,6 +81,27 @@ async function accountAttempt(db,request,macKey,now){
  const limiter=new Uint8Array(await crypto.subtle.sign('HMAC',macKey,accountText.encode('rate:'+bucket+':'+(request.headers.get('CF-Connecting-IP')??'local')))).toHex();
  return db.prepare('INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts').bind(limiter,bucket).first();
 }
+async function renameLegacyAccount(request,db,pepper,body){
+ const profile=await accountProfile(db,request);
+ if(!profile)return json({error:'سجّل دخول الأول.'},401);
+ if(validNewUsername(profile.username))return json({error:'اسم المستخدم بتاعك صالح بالفعل.'},409);
+ const username=typeof body.username==='string'?body.username.trim():'';
+ if(!validNewUsername(username))return json({error:'اختار اسم من ٣ لـ٢٢ خانة بحروف إنجليزي أو أرقام أو _ و -.'},400);
+ if(!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية.'},400);
+ if(!pepper)return json({error:'تغيير الاسم مش متاح دلوقتي.'},503);
+ const now=Date.now(), macKey=await accountMacKey(pepper);
+ if(!await accountAttempt(db,request,macKey,now))return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
+ const tokenHash=await accountHash(sessionToken(request));
+ const stored=await db.prepare('SELECT a.username,a.username_key,a.salt,a.password_hash FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?').bind(tokenHash,now).first();
+ if(!stored)return json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
+ const digest=await passwordHash(body.currentPassword,stored.salt,macKey);
+ if(!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'كلمة السر الحالية غلط.'},403);
+ const handle=username.toLowerCase();
+ const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>? AND a.password_hash=? AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?) ON CONFLICT DO NOTHING')
+   .bind(handle,username,tokenHash,Date.now(),stored.password_hash,handle).run();
+ if(!saved.meta.changes)return json({error:'الاسم مستخدم أو بيانات الحساب اتغيّرت. جرّب اسم تاني أو سجّل دخول تاني.'},409);
+ return json({profile:publicAccount(await accountProfile(db,request))});
+}
 async function updateAccountProfile(request,db,pepper,body){
  const token=sessionToken(request);
  if(!token)return json({error:'سجّل دخول الأول عشان تعدّل بياناتك.'},401);
@@ -84,7 +111,7 @@ async function updateAccountProfile(request,db,pepper,body){
  if(body.newPassword===undefined||body.newPassword===''){
    const profile=await db.prepare('UPDATE accounts SET gender=? WHERE username_key=(SELECT username_key FROM account_sessions WHERE token_hash=? AND expires>?) RETURNING username,gender')
      .bind(body.gender,tokenHash,now).first();
-   return profile?json({profile}):json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
+   return profile?json({profile:{username:(await accountProfile(db,request))?.username??profile.username,gender:profile.gender}}):json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
  }
  if(!validAccountPassword(body.newPassword)||!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية والجديدة. كل واحدة من ٥ لـ١٢٨ خانة.'},400);
  if(!pepper)return json({error:'تغيير كلمة السر مش متاح دلوقتي.'},503);
@@ -103,10 +130,10 @@ async function updateAccountProfile(request,db,pepper,body){
      .bind(stored.username_key,tokenHash,stored.username_key,hash)
  ]);
  if(!changed.meta.changes)return json({error:'البيانات اتغيّرت أثناء الحفظ. سجّل دخول تاني.'},409);
- return json({profile:{username:stored.username,gender:body.gender}});
+ return json({profile:{username:(await accountProfile(db,request))?.username??stored.username,gender:body.gender}});
 }
 async function accountRoute(request,db,pepper){
- if(request.method==='GET')return json({profile:await accountProfile(db,request)});
+ if(request.method==='GET')return json({profile:publicAccount(await accountProfile(db,request))});
  if(request.method!=='POST')return json({error:'الطلب غير صالح.'},405);
  if(!ownOrigin(request))return json({error:'الطلب غير صالح.'},403);
  let body;
@@ -115,6 +142,7 @@ async function accountRoute(request,db,pepper){
    body=await request.json();
    if(!body||typeof body!=='object')throw new Error();
  }catch{return json({error:'الطلب غير صالح.'},400);}
+ if(body.action==='profile-rename')return renameLegacyAccount(request,db,pepper,body);
  if(body.action==='profile-edit')return updateAccountProfile(request,db,pepper,body);
  if(body.action==='logout'){
    const token=sessionToken(request);
@@ -125,7 +153,7 @@ async function accountRoute(request,db,pepper){
  if(!registering&&body.action!=='login')return json({error:'الطلب غير صالح.'},400);
  const username=typeof body.username==='string'?body.username.trim().normalize('NFKC'):'';
  const password=body.password;
- if(registering&&!/^[A-Za-z0-9_-]{3,22}$/.test(username))return json({error:'اسم المستخدم الجديد لازم يكون من ٣ لـ٢٢ خانة: حروف إنجليزي أو أرقام 0–9، وممكن تستخدم _ أو - من غير مسافات.'},400);
+ if(registering&&!validNewUsername(username))return json({error:'اسم المستخدم الجديد لازم يكون من ٣ لـ٢٢ خانة: حروف إنجليزي أو أرقام 0–9، وممكن تستخدم _ أو - من غير مسافات.'},400);
  if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
  if(!validAccountPassword(password))return json({error:'كلمة السر من ٥ لـ١٢٨ خانة.'},400);
  if(registering&&!accountGenderValues.includes(body.gender))return json({error:'اختار ذكر أو أنثى أو مش متأكد.'},400);
@@ -134,20 +162,22 @@ async function accountRoute(request,db,pepper){
  const now=Date.now();
  const count=await accountAttempt(db,request,macKey,now);
  if(!count)return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
- const usernameKey=username.toLowerCase();
+ const handle=username.toLowerCase();
+ let usernameKey=handle;
  let profile,verifiedHash;
  if(registering){
    const salt=hex(16);
    const hash=(await passwordHash(password,salt,macKey)).toString('hex');
-   const created=await db.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) VALUES (?,?,?,?,?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender')
-     .bind(usernameKey,username,body.gender,salt,hash).first();
+   const created=await db.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM account_renames WHERE handle=?) ON CONFLICT(username_key) DO NOTHING RETURNING username,gender')
+     .bind(usernameKey,username,body.gender,salt,hash,handle).first();
    if(!created)return json({error:'اسم المستخدم مستخدم. اختار اسم تاني أو سجّل دخول.'},409);
    profile=created;
    verifiedHash=hash;
  }else{
-   const stored=await db.prepare('SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?').bind(usernameKey).first();
+   const stored=await db.prepare('SELECT a.username_key,COALESCE(n.name,a.username) AS username,a.gender,a.salt,a.password_hash FROM accounts a LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE a.username_key=COALESCE((SELECT username_key FROM account_renames WHERE handle=?),?) AND (n.handle IS NULL OR n.handle=?)').bind(handle,handle,handle).first();
    const digest=await passwordHash(password,stored?.salt??'00000000000000000000000000000000',macKey);
    if(!stored||!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'اسم المستخدم أو كلمة السر غلط.'},401);
+   usernameKey=stored.username_key;
    const photo=await db.prepare('SELECT avatar_id FROM account_avatars WHERE username_key=?').bind(usernameKey).first();
    profile={username:stored.username,gender:stored.gender,avatar:photo?.avatar_id??null};
    verifiedHash=stored.password_hash;

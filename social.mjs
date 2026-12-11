@@ -20,19 +20,21 @@ async function socialRoute(request,db,b,now){
  if(!ownOrigin(request))return json({error:'افتح اللعبة وحاول تاني.'},403);
  const profile=await accountProfile(db,request);
  if(!profile)return json({error:'سجّل دخول عشان تستخدم الأصحاب والدعوات.'},401);
- const me=socialAccountKey(profile.username);
+ const me=profile.username_key;
  if(b.action==='social-list'){
    await db.prepare('INSERT INTO account_activity (username_key,seen) VALUES (?,?) ON CONFLICT(username_key) DO UPDATE SET seen=excluded.seen WHERE account_activity.seen<=?')
      .bind(me,now,now-45000).run();
    const [contacts,invitations]=await Promise.all([
-     db.prepare(`SELECT u.username,f.state,f.requested_by=? AS outgoing,v.avatar_id AS avatar,p.seen
+     db.prepare(`SELECT COALESCE(n.name,u.username) AS username,u.username_key AS account_key,f.state,f.requested_by=? AS outgoing,v.avatar_id AS avatar,p.seen
        FROM account_friends f JOIN accounts u ON u.username_key=CASE WHEN f.a=? THEN f.b ELSE f.a END
+       LEFT JOIN account_renames n ON n.username_key=u.username_key
        LEFT JOIN account_activity p ON p.username_key=u.username_key AND f.state='accepted'
        LEFT JOIN account_avatars v ON v.username_key=u.username_key AND f.state='accepted'
        WHERE (f.a=? OR f.b=?) AND f.state!='declined'
        ORDER BY f.state DESC, u.username LIMIT 120`).bind(me,me,me,me).all(),
-     db.prepare(`SELECT i.room_id AS room,u.username,i.expires
+     db.prepare(`SELECT i.room_id AS room,COALESCE(n.name,u.username) AS username,i.expires
        FROM account_room_invites i JOIN rooms r ON r.id=i.room_id JOIN accounts u ON u.username_key=i.sender
+       LEFT JOIN account_renames n ON n.username_key=u.username_key
        JOIN account_friends f ON ((f.a=i.sender AND f.b=i.recipient) OR (f.b=i.sender AND f.a=i.recipient))
        WHERE i.recipient=? AND i.state='pending' AND i.expires>? AND r.expires>? AND f.state='accepted'
          AND json_extract(r.data,'$.phase')='wait' AND json_array_length(r.data,'$.names')<12
@@ -53,9 +55,9 @@ async function socialRoute(request,db,b,now){
        }
      }
    }
-   return json({contacts:contacts.results.map(({seen,avatar,...contact})=>{
+   return json({contacts:contacts.results.map(({seen,avatar,account_key,...contact})=>{
      if(contact.state!=='accepted')return contact;
-     const roomAge=localPresence.get(socialAccountKey(contact.username))??Infinity;
+     const roomAge=localPresence.get(account_key)??Infinity;
      const accountAge=Number.isFinite(seen)?Math.max(0,now-seen):Infinity;
      const age=Math.min(roomAge,accountAge);
      const identity=avatar?{...contact,avatar}:contact;
@@ -67,12 +69,14 @@ async function socialRoute(request,db,b,now){
    await db.prepare("UPDATE account_room_invites SET state='declined' WHERE room_id=? AND recipient=? AND state='pending'").bind(b.id,me).run();
    return json({ok:true});
  }
- const other=socialAccountKey(b.username);
- if(!validSocialName(other)||other===me)return json({error:'اكتب اسم المستخدم بتاع صاحبك.'},400);
+ const handle=socialAccountKey(b.username);
+ if(!validSocialName(handle))return json({error:'اكتب اسم المستخدم بتاع صاحبك.'},400);
+ const target=await db.prepare('SELECT a.username_key FROM accounts a LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE a.username_key=COALESCE((SELECT username_key FROM account_renames WHERE handle=?),?) AND (n.handle IS NULL OR n.handle=?)').bind(handle,handle,handle).first();
+ if(!target)return json({error:'اسم المستخدم ده مش موجود. اتأكد من كتابته.'},404);
+ const other=target.username_key;
+ if(other===me)return json({error:'اكتب اسم المستخدم بتاع صاحبك.'},400);
  const [a,bb]=[me,other].sort();
  if(b.action==='friend-request'){
-   const exists=await db.prepare('SELECT 1 FROM accounts WHERE username_key=?').bind(other).first();
-   if(!exists)return json({error:'اسم المستخدم ده مش موجود. اتأكد من كتابته.'},404);
    const result=await db.prepare(`INSERT INTO account_friends (a,b,requested_by,state,updated)
      SELECT ?,?,?,'pending',? WHERE (SELECT COUNT(*) FROM account_friends
        WHERE (a=? OR b=?) AND (state!='declined' OR updated>?))<100

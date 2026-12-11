@@ -13,7 +13,7 @@ const branches=specs.map(([id,sqlite,types,postgres])=>{
  if(n!==types.length)throw Error('Argument mismatch: '+id);
  const select=/^SELECT /i.test(sql);
  if(!select&&!/\bRETURNING\b/i.test(sql))sql+=' RETURNING 1 AS changed';
- const lock=['media_insert','sticker_insert','push_add','friend_request'].includes(id)?'PERFORM pg_advisory_xact_lock(1940526);':'';
+ const lock=['register','rename'].includes(id)?'PERFORM pg_advisory_xact_lock(1940527);':['media_insert','sticker_insert','push_add','friend_request'].includes(id)?'PERFORM pg_advisory_xact_lock(1940526);':'';
  return `WHEN '${id}' THEN\n IF jsonb_array_length(args) <> ${types.length} THEN RAISE EXCEPTION 'Invalid operation arguments'; END IF;\n ${lock}\n ${select?'':'WITH q AS ('+sql+') ' }SELECT coalesce(jsonb_agg(to_jsonb(q)), '[]'::jsonb), count(*) INTO rows, affected FROM ${select?'('+sql+') q':'q'};`;
 });
 const schema=await readFile('supabase-schema.sql','utf8');

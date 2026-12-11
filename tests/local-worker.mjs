@@ -18,3 +18,7 @@ const DB={prepare,batch:async statements=>{
 }};
 globalThis.fetch=async(input,init)=>worker.fetch(new Request(input,init),{DB,ACCOUNT_PASSWORD_PEPPER:'test-only-not-a-production-secret'},undefined);
 process.env.TEST_SOCIAL='1';
+
+export function seedLegacyAccount(username,source){
+ sqlite.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) SELECT ?,?,gender,salt,password_hash FROM accounts WHERE username_key=?').run(username,username,source);
+}

@@ -339,6 +339,15 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
+    <form id="legacy-name-form" class="avatar-controls" hidden>
+      <p class="field-hint" id="legacy-name-help">حدّث اسم المستخدم قبل دخول أوضة جديدة. اختار من ٣ لـ٢٢ حرف إنجليزي أو رقم، وممكن تستخدم _ أو -. أصحابك وصورتك هيفضلوا على نفس الحساب.</p>
+      <label for="legacy-new-name">اسم المستخدم الجديد</label>
+      <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help" required>
+      <label for="legacy-current-password">كلمة السر الحالية</label>
+      <input id="legacy-current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">احفظ الاسم الجديد</button>
+      <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
+    </form>
     <form id="account-avatar-form" class="avatar-controls">
       <label for="account-photo">صورة حسابك</label>
       <p id="account-photo-help" class="field-hint">الصورة هتظهر جنب اسمك في اللعب وعند أصحابك. اختار صورة لحد ١٠ ميجابايت.</p>
@@ -801,6 +810,9 @@ const accountLogout=document.querySelector('#account-logout');
 const accountEdit=document.querySelector('#account-edit');
 const accountEditForm=document.querySelector('#account-edit-form');
 const accountEditSubmit=document.querySelector('#account-edit-submit');
+const legacyNameForm=document.querySelector('#legacy-name-form');
+const legacyNameStatus=document.querySelector('#legacy-name-status');
+const needsNewUsername=()=>Boolean(profile&&!/^[A-Za-z0-9_-]{3,22}$/.test(profile.username));
 const avatarForm=document.querySelector('#account-avatar-form');
 const avatarRemove=document.querySelector('#account-photo-remove');
 const avatarStatus=document.querySelector('#account-photo-status');
@@ -820,6 +832,8 @@ function renderAccount(){
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
  document.querySelector('#account-identity').innerHTML=profile?avatarMarkup(profile.avatar,profile.username)+'<bdi>'+safe(profile.username)+'</bdi> · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]??''):'';
+ legacyNameForm.hidden=!needsNewUsername();
+ if(!profile){legacyNameForm.reset();legacyNameStatus.textContent='';}
  avatarRemove.hidden=!profile?.avatar;
  if(!profile){avatarForm.reset();avatarStatus.textContent='';}
  if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
@@ -849,7 +863,7 @@ async function accountRequest(body){
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
  const result=await response.json();
  if(!response.ok)throw new GameReplyError(result.error,response.status);
- if(pagesApiOrigin&&body&&body.action!=='profile-edit')pagesSession=result.sessionToken??null;
+ if(pagesApiOrigin&&body&&!['profile-edit','profile-rename'].includes(body.action))pagesSession=result.sessionToken??null;
  return result.profile;
 }
 async function changeAccount(payload){
@@ -864,7 +878,8 @@ async function changeAccount(payload){
    accountForm.reset();
    registering=false;
    renderAccount();
-   dismissSheet();
+   if(!needsNewUsername())dismissSheet();
+   else legacyNameForm.elements.username.focus();
  }catch(error){
    accountNotice.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');
    accountNotice.scrollIntoView({block:'nearest'});
@@ -938,6 +953,29 @@ async function saveAvatar(remove){
 }
 avatarForm.onsubmit=event=>{event.preventDefault();saveAvatar(false);};
 avatarRemove.onclick=()=>saveAvatar(true);
+legacyNameForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(accountBusy||!needsNewUsername())return;
+ accountBusy=true;
+ const button=legacyNameForm.querySelector('[type=submit]');
+ button.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ legacyNameStatus.textContent='';
+ try{
+   profile=await accountRequest({action:'profile-rename',...Object.fromEntries(new FormData(legacyNameForm))});
+   legacyNameForm.reset();
+   renderAccount();
+   accountNotice.dataset.kind='success';
+   accountNotice.textContent='اسم المستخدم اتحدّث. استخدم الاسم الجديد في تسجيل الدخول.';
+ }catch(error){
+   legacyNameStatus.dataset.kind='error';
+   legacyNameStatus.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');
+ }finally{
+   accountBusy=false;
+   button.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+};
 accountEditForm.onsubmit=async event=>{
  event.preventDefault();
  if(accountBusy||!profile)return;

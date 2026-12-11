@@ -29,6 +29,7 @@ CREATE INDEX IF NOT EXISTS account_room_invites_sender ON lamma.account_room_inv
 
 CREATE TABLE IF NOT EXISTS lamma.account_activity (username_key text PRIMARY KEY REFERENCES lamma.accounts(username_key) ON DELETE CASCADE, seen bigint NOT NULL);
 CREATE TABLE IF NOT EXISTS lamma.account_avatars (username_key text PRIMARY KEY REFERENCES lamma.accounts(username_key) ON DELETE CASCADE, avatar_id text NOT NULL UNIQUE, jpeg text NOT NULL);
+CREATE TABLE IF NOT EXISTS lamma.account_renames (username_key text PRIMARY KEY REFERENCES lamma.accounts(username_key) ON DELETE CASCADE, handle text NOT NULL UNIQUE, name text NOT NULL);
 DO $$ DECLARE tab record; BEGIN FOR tab IN SELECT tablename FROM pg_tables WHERE schemaname='lamma' LOOP EXECUTE format('ALTER TABLE lamma.%I ENABLE ROW LEVEL SECURITY',tab.tablename); END LOOP; END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA lamma FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA lamma TO service_role;
