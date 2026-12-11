@@ -1,6 +1,7 @@
 import {pbkdf2, timingSafeEqual} from 'node:crypto';
 
 const sessionAge=90*86400;
+const maxAvatarBytes=70*1024;
 const accountCookie='__Host-lamma';
 const accountHash=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toHex();
 const accountText=new TextEncoder();
@@ -21,8 +22,46 @@ function sessionToken(request){
 async function accountProfile(db,request){
  const token=sessionToken(request);
  if(!token)return null;
- return db.prepare('SELECT a.username,a.gender FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?')
+ return db.prepare('SELECT a.username,a.gender,v.avatar_id AS avatar FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_avatars v ON v.username_key=a.username_key WHERE s.token_hash=? AND s.expires>?')
    .bind(await accountHash(token),Date.now()).first();
+}
+async function accountAvatarRoute(request,db){
+ const url=new URL(request.url);
+ if(request.method==='GET'){
+   const id=url.searchParams.get('id');
+   if(!/^[a-f0-9]{32}$/.test(id??''))return json({error:'الصورة مش موجودة.'},404);
+   const file=await db.prepare('SELECT jpeg FROM account_avatars WHERE avatar_id=?').bind(id).first();
+   if(!file)return json({error:'الصورة مش موجودة.'},404);
+   return new Response(Uint8Array.from(atob(file.jpeg),char=>char.charCodeAt(0)),{headers:{
+     'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=60'
+   }});
+ }
+ if(!['POST','DELETE'].includes(request.method))return json({error:'الطلب غير صالح.'},405);
+ if(request.headers.get('Origin')!==url.origin&&!isPagesRequest(request))return json({error:'افتح اللعبة وحاول تاني.'},403);
+ const token=sessionToken(request);
+ if(!token||!await accountProfile(db,request))return json({error:'سجّل دخول الأول.'},401);
+ const hash=await accountHash(token);
+ const now=Date.now();
+ if(request.method==='DELETE'){
+   await db.prepare('DELETE FROM account_avatars WHERE username_key=(SELECT username_key FROM account_sessions WHERE token_hash=? AND expires>?)').bind(hash,now).run();
+   return json({avatar:null});
+ }
+ if(request.headers.get('Content-Type')!=='image/jpeg')return json({error:'اختار صورة ممكن تتحوّل إلى JPEG.'},415);
+ const bytes=await readChatMedia(request,maxAvatarBytes);
+ if(!bytes)return json({error:'حجم الصورة كبير. جرّب صورة أصغر.'},413);
+ if(!hasMediaSignature(bytes,'image/jpeg')||bytes.at(-2)!==255||bytes.at(-1)!==217)return json({error:'الصورة مش سليمة. اختار صورة تانية.'},400);
+ const avatar=hex(16);
+ const saved=await db.prepare('INSERT INTO account_avatars (username_key,avatar_id,jpeg) SELECT username_key,?,? FROM account_sessions WHERE token_hash=? AND expires>? ON CONFLICT(username_key) DO UPDATE SET avatar_id=excluded.avatar_id,jpeg=excluded.jpeg')
+   .bind(avatar,btoa(Array.from(bytes,byte=>String.fromCharCode(byte)).join('')),hash,now).run();
+ return saved.meta.changes?json({avatar}):json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
+}
+async function roomView(db,r,player){
+ const state=view(r,player);
+ const accounts=r.accounts?.filter(Boolean);
+ if(!accounts?.length)return state;
+ const {results}=await db.prepare('SELECT username_key,avatar_id FROM account_avatars WHERE username_key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(accounts)).all();
+ const avatars=new Map(results.map(row=>[row.username_key,row.avatar_id]));
+ return {...state,playerAvatars:r.names.map((_,seat)=>avatars.get(r.accounts[seat])??null)};
 }
 function withAccountCookie(body,value,age){
  const response=json(body);
@@ -109,7 +148,8 @@ async function accountRoute(request,db,pepper){
    const stored=await db.prepare('SELECT username,gender,salt,password_hash FROM accounts WHERE username_key=?').bind(usernameKey).first();
    const digest=await passwordHash(password,stored?.salt??'00000000000000000000000000000000',macKey);
    if(!stored||!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'اسم المستخدم أو كلمة السر غلط.'},401);
-   profile={username:stored.username,gender:stored.gender};
+   const photo=await db.prepare('SELECT avatar_id FROM account_avatars WHERE username_key=?').bind(usernameKey).first();
+   profile={username:stored.username,gender:stored.gender,avatar:photo?.avatar_id??null};
    verifiedHash=stored.password_hash;
  }
  const token=hex(32);

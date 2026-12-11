@@ -592,10 +592,10 @@ function update(r,i,b,now,web) {
 }
 const pagesOrigin='https://tarek1482000.github.io';
 function isPagesRequest(request){return request.headers.get('Origin')===pagesOrigin;}
-const pagesApiPaths=new Set(['/api','/account','/push-key','/chat-media/upload','/chat-media/file']);
+const pagesApiPaths=new Set(['/api','/account','/account/avatar','/push-key','/chat-media/upload','/chat-media/file']);
 function pagesCors(response){
  const headers=new Headers(response.headers);headers.set('Access-Control-Allow-Origin',pagesOrigin);headers.set('Vary','Origin');
- headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+ headers.set('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS');
  headers.set('Access-Control-Allow-Headers','Content-Type, Authorization, X-Chat-Room, X-Chat-Media, X-Chat-To');
  headers.set('Access-Control-Max-Age','600');headers.delete('Set-Cookie');
  return new Response(response.body,{status:response.status,headers});
@@ -622,6 +622,7 @@ const worker={
    }
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
+   if(path==='/account/avatar')return accountAvatarRoute(request,env.DB);
    if(path==='/account')return accountRoute(request,env.DB,env.ACCOUNT_PASSWORD_PEPPER);
    if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
@@ -670,7 +671,7 @@ const worker={
      const deck=matchDeck(mode,rounds,{topics,activities,recent:sanitizeRecent(b.recent)},web);
      const r={mode,replyMinutes:replyMinutes(b.replyMinutes),names:[name],keys:[token],accounts:[accountKey],lastSeen:[now],inviteCode:hex(6),phase:'wait',round:0,score:0,rounds,topics,activities,webLabels,...deck,answers:[null],guesses:[],ready:[false],chat:[]};
      await db.prepare('INSERT INTO rooms (id,expires,data) VALUES (?,?,?)').bind(id,now+duration,JSON.stringify(r)).run();
-     return json({id,token,state:view(r,0)});
+     return json({id,token,state:await roomView(db,r,0)});
    }
    const code=typeof b.code==='string'?b.code.toLowerCase().replace(/[\s-]/g,''):'';
    if(b.action==='join'&&!b.id&&!direct){
@@ -697,7 +698,7 @@ const worker={
          const existing=r.accounts?.indexOf(accountKey)??-1;
          if(existing>=0){
            await markInviteJoined(db,b.id,accountKey).catch(()=>{});
-           return json({id:b.id,token:r.keys[existing],state:view(r,existing)});
+           return json({id:b.id,token:r.keys[existing],state:await roomView(db,r,existing)});
          }
        }
        if(r.phase!=='wait') return json({error:'اللعبة بدأت. افتحوا أوضة جديدة لو عايزين تلعبوا سوا.'},409);
@@ -719,7 +720,7 @@ const worker={
        if(saved.meta.changes){
          if(direct)await markInviteJoined(db,b.id,accountKey).catch(()=>{});
          if(seat===1&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'لاعب تاني وصل. الأوضة جاهزة تبدأ.',seat,0));
-         return json({id:b.id,token,state:view(r,seat)});
+         return json({id:b.id,token,state:await roomView(db,r,seat)});
        }
        continue;
      }
@@ -754,7 +755,7 @@ const worker={
          }catch(error){console.warn('room-presence-write-failed',error.name);}
        }
        if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,version,r,now));
-       return json({state:view(r,i)});
+       return json({state:await roomView(db,r,i)});
      }
      const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,i===0&&Array.isArray(b.topics)?b.topics:r.topics):undefined;
      const deleted=b.action==='delete-message'?r.chat.find(entry=>entry.i===i&&entry.id===b.messageId):null;
@@ -765,7 +766,7 @@ const worker={
        if(['sketch-correct','sketch-retry'].includes(b.action)||(b.action==='sketch-pick'&&b.previous!==undefined)){
          return json({error:'التخمين أو الجولة اتغيّروا. استنى التحديث وجرّب تاني.'},409);
        }
-       return json({state:view(r,i)});
+       return json({state:await roomView(db,r,i)});
      }
      markRoomSeen(r,i,now);
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
@@ -776,7 +777,7 @@ const worker={
        if((b.action==='story-add'||b.action==='story-pass')&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك تكمّل الحكاية.',i,[storyTurn(r)]));
        if(b.action==='sketch-retry'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'الرسّام طلب منك تخمّن تاني.',i,[b.winner]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
-       return json({state:view(r,i)});
+       return json({state:await roomView(db,r,i)});
      }
    }
    return json({error:'الأوضة مشغولة لحظة. جرّب تاني.'},503);

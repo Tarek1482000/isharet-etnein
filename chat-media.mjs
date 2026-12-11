@@ -12,8 +12,8 @@ function hasMediaSignature(bytes,type){
  if(type==='video/webm')return bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163;
  return ['ftyp','moov','mdat','wide'].includes(header.slice(4,8));
 }
-async function readChatMedia(request){
- if(!request.body||Number(request.headers.get('Content-Length'))>maxChatMedia)return null;
+async function readChatMedia(request,limit=maxChatMedia){
+ if(!request.body||Number(request.headers.get('Content-Length'))>limit)return null;
  const reader=request.body.getReader();
  const blocks=[];
  let size=0;
@@ -21,7 +21,7 @@ async function readChatMedia(request){
    const {value,done}=await reader.read();
    if(done)break;
    size+=value.byteLength;
-   if(size>maxChatMedia){await reader.cancel().catch(()=>{});return null;}
+   if(size>limit){await reader.cancel().catch(()=>{});return null;}
    blocks.push(value);
  }
  const bytes=new Uint8Array(size);

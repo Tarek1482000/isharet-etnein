@@ -26,7 +26,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,49);
+ assert.equal(supabaseQueries.length,55);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -90,4 +90,63 @@ test('Account edits authorize the current profile and password changes revoke th
  assert.equal((await(await req(null,session)).json()).profile.username,username);
  assert.equal((await req({action:'login',username,password:'first5'})).status,401);
  assert.equal((await req({action:'login',username,password:'newer5'})).status,200);
+});
+
+test('Profile avatars and last activity are shown only to the right audiences',async()=>{
+ const create=async name=>{
+   const username=name+'-'+crypto.randomUUID().slice(0,8);
+   const response=await fetch(api+'/account',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+     body:JSON.stringify({action:'register',username,password:'avatar-qa-only',gender:'unsure'})});
+   assert.equal(response.status,200);
+   const {sessionToken}=await response.json();
+   const authorization={Origin:origin,Authorization:'Bearer '+sessionToken};
+   return {username,authorization,action:async(action,extra={})=>{
+     const response=await fetch(api+'/api',{method:'POST',headers:{...authorization,'Content-Type':'application/json'},
+       body:JSON.stringify({action,...extra})});
+     assert.equal(response.status,200);
+     return response.json();
+   }};
+ };
+ const alice=await create('photo'), bob=await create('friend');
+ const jpeg=new Uint8Array([255,216,255,224,0,2,255,217]);
+ const upload=(headers,body=jpeg)=>fetch(api+'/account/avatar',{method:'POST',headers:{...headers,'Content-Type':'image/jpeg'},body});
+ assert.equal((await upload({Origin:origin})).status,401);
+ assert.equal((await upload({...alice.authorization,Origin:'https://example.invalid'})).status,403);
+ assert.equal((await upload(alice.authorization,new Uint8Array(72*1024))).status,413);
+ assert.equal((await upload(alice.authorization,new Uint8Array([1,2,3]))).status,400);
+ const saved=await upload(alice.authorization);
+ assert.equal(saved.status,200);
+ const {avatar}=await saved.json();
+ assert.match(avatar,/^[a-f0-9]{32}$/);
+ const url=api+'/account/avatar?id='+avatar;
+ const image=await fetch(url);
+ assert.equal(image.headers.get('Content-Type'),'image/jpeg');
+ assert.deepEqual(new Uint8Array(await image.arrayBuffer()),jpeg);
+ const profile=await fetch(api+'/account',{headers:alice.authorization});
+ assert.equal((await profile.json()).profile.avatar,avatar);
+ await alice.action('social-list');
+ await alice.action('friend-request',{username:bob.username});
+ const [pending]=(await bob.action('social-list')).contacts;
+ assert.equal(pending.avatar,undefined);
+ assert.equal(pending.lastSeenMs,undefined);
+ await bob.action('friend-accept',{username:alice.username});
+ const [online]=(await bob.action('social-list')).contacts;
+ assert.equal(online.presence,'online');
+ assert.equal(online.avatar,avatar);
+ assert.equal(online.seen,undefined);
+ const room=await alice.action('create',{mode:'code',name:'unused'});
+ const guest=await fetch(api+'/api',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'join',id:room.id,code:room.state.inviteCode,name:alice.username})});
+ assert.deepEqual((await guest.json()).state.playerAvatars,[avatar,null]);
+ const actualNow=Date.now;
+ try{
+   Date.now=()=>actualNow()+95000;
+   const [offline]=(await bob.action('social-list')).contacts;
+   assert.equal(offline.presence,'offline');
+   assert.ok(offline.lastSeenMs>=95000);
+ }finally{Date.now=actualNow;}
+ assert.equal((await fetch(api+'/account/avatar',{method:'DELETE',headers:alice.authorization})).status,200);
+ assert.equal((await fetch(url)).status,404);
+ const state=await alice.action('state',{id:room.id,token:room.token});
+ assert.deepEqual(state.state.playerAvatars,[null,null]);
 });

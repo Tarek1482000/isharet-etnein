@@ -26,6 +26,9 @@ CREATE INDEX IF NOT EXISTS account_friends_requester ON lamma.account_friends(re
 CREATE TABLE IF NOT EXISTS lamma.account_room_invites(room_id text NOT NULL REFERENCES lamma.rooms(id) ON DELETE CASCADE,recipient text NOT NULL REFERENCES lamma.accounts(username_key) ON DELETE CASCADE,sender text NOT NULL REFERENCES lamma.accounts(username_key) ON DELETE CASCADE,expires bigint NOT NULL,state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','accepted','declined')),PRIMARY KEY(room_id,recipient));
 CREATE INDEX IF NOT EXISTS account_room_invites_recipient ON lamma.account_room_invites(recipient,state,expires);
 CREATE INDEX IF NOT EXISTS account_room_invites_sender ON lamma.account_room_invites(sender);
+
+CREATE TABLE IF NOT EXISTS lamma.account_activity (username_key text PRIMARY KEY REFERENCES lamma.accounts(username_key) ON DELETE CASCADE, seen bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS lamma.account_avatars (username_key text PRIMARY KEY REFERENCES lamma.accounts(username_key) ON DELETE CASCADE, avatar_id text NOT NULL UNIQUE, jpeg text NOT NULL);
 DO $$ DECLARE tab record; BEGIN FOR tab IN SELECT tablename FROM pg_tables WHERE schemaname='lamma' LOOP EXECUTE format('ALTER TABLE lamma.%I ENABLE ROW LEVEL SECURITY',tab.tablename); END LOOP; END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA lamma FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA lamma TO service_role;

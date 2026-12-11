@@ -22,9 +22,13 @@ async function socialRoute(request,db,b,now){
  if(!profile)return json({error:'سجّل دخول عشان تستخدم الأصحاب والدعوات.'},401);
  const me=socialAccountKey(profile.username);
  if(b.action==='social-list'){
+   await db.prepare('INSERT INTO account_activity (username_key,seen) VALUES (?,?) ON CONFLICT(username_key) DO UPDATE SET seen=excluded.seen WHERE account_activity.seen<=?')
+     .bind(me,now,now-45000).run();
    const [contacts,invitations]=await Promise.all([
-     db.prepare(`SELECT u.username,f.state,f.requested_by=? AS outgoing
+     db.prepare(`SELECT u.username,f.state,f.requested_by=? AS outgoing,v.avatar_id AS avatar,p.seen
        FROM account_friends f JOIN accounts u ON u.username_key=CASE WHEN f.a=? THEN f.b ELSE f.a END
+       LEFT JOIN account_activity p ON p.username_key=u.username_key AND f.state='accepted'
+       LEFT JOIN account_avatars v ON v.username_key=u.username_key AND f.state='accepted'
        WHERE (f.a=? OR f.b=?) AND f.state!='declined'
        ORDER BY f.state DESC, u.username LIMIT 120`).bind(me,me,me,me).all(),
      db.prepare(`SELECT i.room_id AS room,u.username,i.expires
@@ -49,9 +53,13 @@ async function socialRoute(request,db,b,now){
        }
      }
    }
-   return json({contacts:contacts.results.map(contact=>{
-     const age=contact.state==='accepted'?localPresence.get(socialAccountKey(contact.username)):undefined;
-     return age===undefined?contact:{...contact,lastSeenMs:age,presence:age<roomOnlineWindow?'online':'offline'};
+   return json({contacts:contacts.results.map(({seen,avatar,...contact})=>{
+     if(contact.state!=='accepted')return contact;
+     const roomAge=localPresence.get(socialAccountKey(contact.username))??Infinity;
+     const accountAge=Number.isFinite(seen)?Math.max(0,now-seen):Infinity;
+     const age=Math.min(roomAge,accountAge);
+     const identity=avatar?{...contact,avatar}:contact;
+     return Number.isFinite(age)?{...identity,lastSeenMs:age,presence:age<90000?'online':'offline'}:identity;
    }),invites:invitations.results});
  }
  if(b.action==='room-decline'){

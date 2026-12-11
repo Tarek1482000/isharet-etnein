@@ -273,6 +273,11 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
 .player-list li{padding:8px 11px}
 .player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
+.avatar{display:inline-block;width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#433451;vertical-align:middle;margin-inline-end:6px}
+.avatar.empty{color:var(--ink);font-weight:800;text-align:center;line-height:32px}
+.avatar-controls{margin:12px 0;display:grid;gap:8px}
+.avatar-controls input{padding:7px}
+.avatar-controls .field-hint{margin:0}
 .friend-identity{display:grid!important;min-width:0;overflow-wrap:anywhere}
 .presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
 [data-status=online] .presence-dot{background:#71e9a7}
@@ -334,6 +339,14 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
+    <form id="account-avatar-form" class="avatar-controls">
+      <label for="account-photo">صورة حسابك</label>
+      <p id="account-photo-help" class="field-hint">الصورة هتظهر جنب اسمك في اللعب وعند أصحابك. اختار صورة لحد ١٠ ميجابايت.</p>
+      <input id="account-photo" name="photo" type="file" accept="image/*" aria-describedby="account-photo-help account-photo-status">
+      <button type="submit">احفظ الصورة</button>
+      <button type="button" id="account-photo-remove" hidden>شيل الصورة</button>
+      <p class="feedback-box" id="account-photo-status" role="status" aria-atomic="true"></p>
+    </form>
     <details id="account-edit">
       <summary>عدّل بياناتي</summary>
       <form id="account-edit-form">
@@ -788,6 +801,9 @@ const accountLogout=document.querySelector('#account-logout');
 const accountEdit=document.querySelector('#account-edit');
 const accountEditForm=document.querySelector('#account-edit-form');
 const accountEditSubmit=document.querySelector('#account-edit-submit');
+const avatarForm=document.querySelector('#account-avatar-form');
+const avatarRemove=document.querySelector('#account-photo-remove');
+const avatarStatus=document.querySelector('#account-photo-status');
 let registering=false;
 let accountBusy=false;
 function showAccountPassword(visible){
@@ -803,7 +819,9 @@ function renderAccount(){
  accountButton.textContent=profile?'حسابي':'دخول';
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
- document.querySelector('#account-identity').textContent=profile?profile.username+' · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]):'';
+ document.querySelector('#account-identity').innerHTML=profile?avatarMarkup(profile.avatar,profile.username)+'<bdi>'+safe(profile.username)+'</bdi> · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]??''):'';
+ avatarRemove.hidden=!profile?.avatar;
+ if(!profile){avatarForm.reset();avatarStatus.textContent='';}
  if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
  if(!profile){accountEditForm.reset();accountEdit.open=false;}
  document.querySelector('#account-gender-field').hidden=!registering;
@@ -870,6 +888,56 @@ accountForm.onsubmit=event=>{
  changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
 };
 accountLogout.onclick=()=>changeAccount({action:'logout'});
+async function avatarJpeg(file){
+ if(!file)throw new GameReplyError('اختار صورة الأول.',400);
+ if(file.size>10*1024*1024)throw new GameReplyError('اختار صورة أصغر من ١٠ ميجابايت.',413);
+ let image;
+ try{image=await createImageBitmap(file);}
+ catch{throw new GameReplyError('الصورة دي مش بتتفتح. جرّب JPG أو PNG.',400);}
+ try{
+   const canvas=document.createElement('canvas');
+   const size=Math.min(image.width,image.height);
+   canvas.width=canvas.height=Math.min(320,size);
+   canvas.getContext('2d',{alpha:false}).drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,canvas.width,canvas.height);
+   for(const quality of [.90,.78,.63]){
+     const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+     if(jpeg?.size<=70*1024)return jpeg;
+   }
+   throw new GameReplyError('الصورة كبيرة بعد التصغير. جرّب واحدة تانية.',413);
+ }finally{image.close();}
+}
+async function saveAvatar(remove){
+ if(accountBusy||!profile)return;
+ accountBusy=true;
+ const button=remove?avatarRemove:avatarForm.querySelector('[type=submit]');
+ for(const control of avatarForm.elements)control.disabled=true;
+ accountLogout.disabled=accountEditSubmit.disabled=true;
+ button.setAttribute('aria-busy','true');
+ avatarStatus.dataset.kind='info';
+ avatarStatus.textContent='بنحفظ الصورة…';
+ try{
+   const body=remove?undefined:await avatarJpeg(avatarForm.elements.photo.files[0]);
+   const response=await apiFetch('/account/avatar',{
+     method:remove?'DELETE':'POST',body,signal:AbortSignal.timeout(12000),
+     ...(body?{headers:{'Content-Type':'image/jpeg'}}:{})
+   });
+   const data=await response.json();
+   if(!response.ok)throw new GameReplyError(data.error,response.status);
+   profile={...profile,avatar:data.avatar};
+   avatarForm.reset();
+   renderAccount();
+   avatarStatus.dataset.kind='success';
+   avatarStatus.textContent=remove?'الصورة اتشالت.':'صورتك اتحفظت.';
+ }catch(error){avatarStatus.dataset.kind='error';avatarStatus.textContent=userFacingError(error,'حاول تاني من نفس الشاشة.');}
+ finally{
+   accountBusy=false;
+   for(const control of avatarForm.elements)control.disabled=false;
+   accountLogout.disabled=accountEditSubmit.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+}
+avatarForm.onsubmit=event=>{event.preventDefault();saveAvatar(false);};
+avatarRemove.onclick=()=>saveAvatar(true);
 accountEditForm.onsubmit=async event=>{
  event.preventDefault();
  if(accountBusy||!profile)return;
@@ -883,7 +951,7 @@ accountEditForm.onsubmit=async event=>{
  accountEditSubmit.setAttribute('aria-busy','true');
  accountNotice.textContent='';
  try{
-   profile=await accountRequest({action:'profile-edit',gender,currentPassword,newPassword});
+   profile={...profile,...await accountRequest({action:'profile-edit',gender,currentPassword,newPassword})};
    accountEditForm.reset();
    accountEdit.open=false;
    renderAccount();
@@ -1593,9 +1661,15 @@ function draw(){
  if(!document.hidden)publishPresence(true);
  autoRoomPush();
 }
+function avatarMarkup(id,name){
+ if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return '<span class="avatar empty" aria-hidden="true">'+safe(Array.from(name??'')[0]??'')+'</span>';
+ const url=new URL('/account/avatar',pagesApiOrigin??location.origin);
+ url.searchParams.set('id',id);
+ return '<img class="avatar" src="'+safe(url.href)+'" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">';
+}
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
-   '<li'+(i===s.i?' class="mine"':'')+'><bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
+   '<li'+(i===s.i?' class="mine"':'')+'>'+avatarMarkup(s.playerAvatars?.[i],name)+'<bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
    '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span></li>').join('')+'</ul>';
 }
 function lastSeenLabel(age){
@@ -1603,7 +1677,8 @@ function lastSeenLabel(age){
  if(age<60000)return 'آخر نشاط: من أقل من دقيقة';
  const minutes=Math.floor(age/60000);
  if(minutes<60)return 'آخر نشاط: من '+digit(minutes)+' د';
- return 'آخر نشاط: من '+digit(Math.floor(minutes/60))+' س';
+ if(minutes<1440)return 'آخر نشاط: من '+digit(Math.floor(minutes/60))+' ساعة';
+ return 'آخر نشاط: من '+digit(Math.floor(minutes/1440))+' يوم';
 }
 function updateRoomPresence(s,unknown=false){
  const panel=document.querySelector('#room-players');
@@ -1612,7 +1687,7 @@ function updateRoomPresence(s,unknown=false){
  const presence=unknown?[]:s.playerPresence??[];
  if(!panel.hidden){
    const roster=panel.querySelector('[data-room-roster]');
-   const members=JSON.stringify([s.names,s.i]);
+   const members=JSON.stringify([s.names,s.i,s.playerAvatars]);
    if(roster.dataset.members!==members){
      roster.innerHTML=playerList(s);
      roster.dataset.members=members;
