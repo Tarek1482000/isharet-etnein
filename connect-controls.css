@@ -1,0 +1,10 @@
+.connect-columns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;max-width:422px;margin:8px auto}
+.connect-columns button{display:grid;place-items:center;gap:3px;padding:3px 2px 5px;min-width:0;border-radius:9px;background:#20374c;touch-action:manipulation}
+.connect-columns button:disabled{opacity:1;background:#1b2738}
+.connect-columns button:enabled .connect-number{font-weight:900;color:var(--gold)}
+.connect-columns button:enabled:is(:hover,:focus-visible,:active){border-color:var(--gold);background:#345168}
+.connect-number{color:var(--muted);font-size:.9rem;line-height:1.55}
+.connect-slot{display:block;width:100%;max-width:42px;aspect-ratio:1;border:1px solid #64768c;border-radius:50%;background:#111e2c}
+.connect-slot[data-piece="0"]{background:#ed7082;border-color:#ffb1bd}
+.connect-slot[data-piece="1"]{background:#f4ce71;border-color:#ffe8b8}
+.connect-slot[data-win]{outline:2px solid #fff;outline-offset:-3px}

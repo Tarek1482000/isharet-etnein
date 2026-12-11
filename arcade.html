@@ -82,6 +82,54 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
 .game-header{align-items:flex-start}.game-header>div{flex:1 1 260px}.game-header p{margin-bottom:4px;color:var(--text-muted)}.game-setup{padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:16px 0}.game-setup .game-actions{margin:0}.game-setup .game-actions>*{flex:1 1 120px;min-height:44px}.game-setup select{min-height:44px;flex:1}.game-setup .choice{justify-content:center}.game-phase{font-size:.94rem;font-weight:700;color:var(--accent);margin:10px 0 0}.game-help{margin:0 0 12px;color:var(--text-muted);font-size:.92rem}.game-help:empty{display:none}.control-help{margin:12px 0 4px;color:var(--text-muted);text-align:center;font-size:.92rem}.controls button{min-height:56px;padding:8px 2px}.control-label{display:block;font-size:.78rem}.game-actions .primary{background:var(--accent);color:#2b1740}.result-note{border:2px solid var(--gold);font-size:1.12rem;padding:16px;overflow-wrap:anywhere}.result-note[data-result="loss"]{border-color:var(--pink);color:#ffdae2}.result-note[data-result="win"]{border-color:var(--green);color:#bdf6cc}.result-actions{justify-content:flex-start}.result-actions button{min-height:44px}.board-status{margin:4px 0;font-weight:700;color:var(--accent);text-align:center}.board button:focus-visible{outline-offset:-3px}.stage{scroll-margin:16px}.header-actions button{min-height:44px}.header-actions{flex-wrap:wrap}.link{white-space:nowrap}
 @media(max-width:480px){main{width:calc(100% - 24px)}.hero{padding:20px}.hero-steps{gap:6px}.hero-steps span{font-size:.82rem;padding:5px 9px}.grid{gap:10px}.tile{min-height:196px;padding:12px}.tile-head{flex-wrap:wrap}.tile .tag{max-width:none;white-space:normal}.tile small{font-size:.83rem}.tile .arrow{font-size:.82rem}.filters button{font-size:.84rem}.game-setup .game-actions>*{flex-basis:105px}.controls button{font-size:.82rem}.controls{gap:5px}.game-header #back{min-height:44px}.game-actions>*{white-space:normal}.player input{width:100%}}@media(max-width:340px){.grid{grid-template-columns:1fr}.tile{min-height:0}.controls button{font-size:.72rem}.game-actions>*{flex:1 1 100%}}
 </style>
+<style>
+/* Put play and pause beside the field, with settings above and replay below. */
+body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+#game .game-header>div{flex:1 1 auto;min-width:0}
+#game .game-header h2{font-size:clamp(1.2rem,4vw,1.8rem)}
+#game .game-header #back{flex:none;padding-inline:9px;font-size:.84rem}
+#game .game-setup{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0;padding:0;background:none;border:0}
+#game .arcade-guide{margin:0;padding:0 10px}
+.arcade-guide summary{min-height:44px;align-content:center;cursor:pointer;font-weight:700;color:var(--ink);touch-action:manipulation}
+.arcade-guide[open]{padding-block-end:8px!important}
+#game-options:not(:has(> :not([hidden]))){display:none}
+#game-options:not([hidden]) .choice{flex:1 1 140px;min-width:0}
+#game .stats{margin:7px 0}
+#game .stat{padding:5px 4px}
+.play-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px auto 8px;max-width:680px}
+.play-bar .game-phase{margin:0;color:var(--muted);font-size:.84rem}
+.play-bar button{margin-inline-start:auto;min-height:44px;padding:8px 12px;white-space:nowrap;touch-action:manipulation}
+#game[data-running="true"] .arcade-guide:not([open]),#game[data-running="true"] #game-options{display:none}
+#game[data-running="true"] .game-setup:not(:has(.arcade-guide[open])){display:none}
+#game #drive canvas{width:min(100%,calc(48svh * 600 / 420));max-height:none;object-fit:fill}
+#game .control-dock{position:static;margin-top:8px;padding:6px 4px max(6px,env(safe-area-inset-bottom));z-index:auto}
+#game .control-help{margin:0 4px 6px;line-height:1.45;font-size:.8rem}
+#game[data-running="true"] .control-help{display:none}
+#game .controls{gap:8px;grid-template-columns:repeat(var(--control-count,5),minmax(0,1fr))}
+#game .controls button{min-height:52px;min-width:0;display:flex;flex-direction:column;gap:3px;padding:4px 1px;border-radius:9px}
+#game .controls .control-label{font-size:clamp(.72rem,2.8vw,.9rem)}
+#game .controls[data-layout="drive"] :is([data-key="left"],[data-key="right"]):not([aria-pressed=true]){background:#2d4258}
+#drive[data-gesture=false] canvas{touch-action:pan-y pinch-zoom}
+#game .controls[data-layout="snake"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+#game .result-actions{margin:8px auto 0;max-width:680px}
+#game .result-actions button{flex:1 1 104px;min-height:44px}
+#game .board.connect-shell{display:block}
+#game .board.connect-shell .connect-columns button{height:auto;aspect-ratio:auto}
+@media(max-width:420px){
+ #game{padding:10px;margin-top:8px}
+ #game .game-header h2 .game-logo{width:33px;height:27px}
+ #game .game-header h2{gap:6px}
+ #game #drive canvas{width:min(100%,calc(42svh * 600 / 420))}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #game #drive:not([hidden]){display:grid;grid-template-columns:minmax(0,1.7fr) minmax(190px,1fr);gap:12px;align-items:center}
+ #game #drive canvas{width:min(100%,calc(47svh * 600 / 420))}
+ #game .control-dock{margin:0}
+ #game .controls[data-layout="drive"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .controls[data-layout="drive"] button[data-key]{grid-column:span 2}
+ .controls[data-layout="drive"] button:is([data-key="left"],[data-key="right"]){grid-column:span 3}
+}
+</style>
 </head>
 <body>
 <main>
@@ -99,19 +147,21 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
   <div class="row game-header"><div><h2 id="title" tabindex="-1"></h2><p id="instructions"></p></div><button id="back" type="button">رجوع للألعاب</button></div>
   <p id="challenge-note" hidden></p>
   <div class="game-setup">
-    <div id="game-help" class="game-help arcade-guide">
-      <strong>بتتلعب إزاي؟</strong>
+    <details id="game-help" class="game-help arcade-guide">
+      <summary>بتتلعب إزاي؟</summary>
       <ol id="game-steps"></ol>
-    </div>
-    <div class="game-actions">
-      <button id="pause" class="primary" hidden type="button">ابدأ اللعب</button><button id="restart" type="button">إعادة اللعب</button>
+    </details>
+    <div id="game-options" class="game-actions">
       <label id="difficulty-label" class="choice" hidden>الصعوبة <select id="difficulty"></select></label>
       <label id="opponent-label" class="choice" hidden>هتلعب مع مين؟ <select id="opponent"><option value="computer">الكمبيوتر</option><option value="local">صاحبك على نفس الجهاز</option></select></label>
       <label id="table-count-label" class="choice" hidden>عدد اللاعبين <select id="table-count" aria-label="عدد اللاعبين"></select></label>
     </div>
-    <p id="game-phase" class="game-phase" role="status"></p>
   </div>
   <div id="stats" class="stats"></div>
+  <div id="play-bar" class="play-bar" hidden>
+    <p id="game-phase" class="game-phase" role="status"></p>
+    <button id="pause" class="primary" hidden type="button">ابدأ اللعب</button>
+  </div>
   <p id="board-status" class="board-status" role="status" hidden></p>
   <div id="board" class="board" hidden></div>
   <div id="table-game" hidden>
@@ -135,6 +185,7 @@ main{padding-top:max(16px,env(safe-area-inset-top))}.hero{padding:clamp(20px,4vw
   </div>
   <p id="message" class="result-note" role="status" hidden></p>
   <div class="game-actions result-actions">
+    <button id="restart" type="button">إعادة اللعب</button>
     <button id="next" class="primary" hidden type="button">المستوى التالي</button><button id="share" hidden type="button">تحدّى أصحابك</button>
   </div>
 </section>
@@ -147,7 +198,7 @@ const games={
  pairs:{title:'هات التوأم',description:'افتح كروت، افتكر أماكنها، واجمع الأزواج.',category:'skill',tag:'١–٦ لاعبين',tone:'#52355c',steps:['اقلب كارتين. لو طلعوا نفس الحاجة، ليك نقطة وتلعب تاني.','لو مختلفين، دوس «كمّل» عشان الكروت تتغطّى والدور يتحوّل.']},
  stars:{title:'خطف النجوم',description:'سباق قرارات. خطوة واحدة ممكن تسرق نجمة من اللي بعدك.',category:'group',tag:'٢–٦ لاعبين',tone:'#6b4b2e',steps:['كل واحد في دوره يحرّك العداد ١ أو ٢ أو ٣ خانات.','لو وقفت بالضبط على ٧ أو ١٤ أو ٢١، تاخد نجمة. أكتر نجوم يكسب.']},
  parking:{icon:'🅿️',title:'ركن عربيات',description:'اركن العربية في المكان الأخضر.',category:'drive',tag:'٣ مستويات',tone:'#31525d',steps:[
-  'دوس «قدّام» أو «رجوع» عشان تمشّي العربية، و«يمين» أو «شمال» عشان تلفّ.',
+  'دوس «قدّام» أو «ورا» عشان تمشّي العربية، و«يمين» أو «شمال» عشان تلفّ.',
   'دخّل العربية كلها في المكان الأخضر، وبعدها دوس «فرامل» عشان تثبّتها.'
  ]},
  delivery:{icon:'📦',title:'وصّل الطلبات',description:'وصّل ٣ طلبات من غير خبطات.',category:'drive',tag:'ضد الوقت',tone:'#6f463e',steps:[
@@ -246,10 +297,15 @@ for(const b of $('filters').querySelectorAll('button'))b.onclick=()=>{for(const 
 const daily=dailyChallenge();$('daily-logo').innerHTML=gameLogo(daily.game);$('daily-title').textContent=games[daily.game].title;
 $('daily-play').onclick=()=>{start(daily.game,daily.level,daily.difficulty,daily.seed,true);$('challenge-note').textContent='🏅 تحدّي اليوم · نفس القواعد لكل اللاعبين';};
 function configureControls(id){
- const visible=id==='snake'?['left','up','down','right']:id==='breakout'?['left','brake','right']:id==='race'?['left','up','brake','right']:['left','up','brake','down','right'];
- const labels={left:['◀','شمال'],right:['▶','يمين'],up:['▲',id==='snake'?'فوق':'قدّام'],down:['▼',id==='snake'?'تحت':'رجوع'],brake:['',id==='breakout'?'إطلاق':'فرامل']};
+ const driving=usesTapDriving(id);
+ const visible=id==='snake'?['left','up','down','right']:id==='breakout'?['left','brake','right']:id==='race'?['left','right','up','brake']:['left','right','up','down','brake'];
+ const labels={left:['◀','شمال'],right:['▶','يمين'],up:['▲',id==='snake'?'فوق':'قدّام'],down:['▼',id==='snake'?'تحت':'ورا'],brake:['',id==='breakout'?'إطلاق':'فرامل']};
  for(const b of $('controls').querySelectorAll('button')){const [symbol,label]=labels[b.dataset.key];b.hidden=!visible.includes(b.dataset.key);b.classList.remove('active');b.setAttribute('aria-label',label);b.replaceChildren();if(symbol){const icon=document.createElement('span');icon.textContent=symbol;icon.setAttribute('aria-hidden','true');b.append(icon);}const caption=document.createElement('span');caption.className='control-label';caption.textContent=label;b.append(caption);}
- $('controls').style.setProperty('--control-count',visible.length);
+ const controls=$('controls');
+ for(const key of visible)controls.append(controls.querySelector('[data-key="'+key+'"]'));
+ controls.dataset.layout=driving?'drive':id;
+ controls.style.setProperty('--control-count',visible.length);
+ $('drive').dataset.gesture=String(id==='snake'||id==='breakout');
  $('control-help').textContent=id==='snake'?'استخدم الأسهم أو اسحب بإصبعك على الملعب لتغيير الاتجاه.':id==='breakout'?'اسحب على الملعب أو استخدم يمين وشمال لتحريك المضرب. اضغط إطلاق عشان تبدأ.':'لمسة على قدّام تشغّل الحركة. لمسة على يمين أو شمال تلفّ العربية. اضغط فرامل عشان تبطّأ.';
  syncGearButtons();
 }
@@ -262,11 +318,11 @@ let boardOpponent='computer',boardTurn=0,table=null;
 const isTable=id=>['panels','pairs','stars'].includes(id);
 function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=boardOpponent){
  if(!Object.hasOwn(games,id))return;unlockAudio();cancelAnimationFrame(frame);version++;resetControls();paused=false;thinking=false;mode=id;level=newLevel;currentSeed=null;fromChallenge=challenge;
- $('hub').hidden=true;$('game').hidden=false;$('title').innerHTML=gameLogo(id)+'<span>'+games[id].title+'</span>';$('instructions').textContent=games[id].description;$('message').hidden=true;$('next').hidden=true;$('share').hidden=true;$('challenge-note').hidden=!challenge;$('challenge-note').textContent='🏅 تحدّي من صاحبك · نفس قواعد اللعبة';
+ $('hub').hidden=true;$('game').hidden=false;$('game').dataset.running='false';$('game-help').open=false;$('play-bar').hidden=!isTimed(id);$('title').innerHTML=gameLogo(id)+'<span>'+games[id].title+'</span>';$('instructions').textContent=games[id].description;$('message').hidden=true;$('next').hidden=true;$('share').hidden=true;$('challenge-note').hidden=!challenge;$('challenge-note').textContent='🏅 تحدّي من صاحبك · نفس قواعد اللعبة';
  const canvasMode=isCanvas(id);$('drive').hidden=!canvasMode;$('board').hidden=!isBoard(id);$('board-status').hidden=!isBoard(id);$('reaction').hidden=id!=='reaction';$('pause').hidden=!isTimed(id);configureDifficulty(id,difficulty);configureControls(id);
  const steps=games[id].steps.map(step=>{const line=document.createElement('li');line.textContent=step;return line;});
  $('game-steps').replaceChildren(...steps);
- $('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ دوس «ابدأ اللعب».';$('title').focus();
+ $('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ دوس «ابدأ اللعب».';$('title').focus({preventScroll:true});window.scrollTo(0,0);
  $('opponent-label').hidden=!isBoard(id);
  $('table-game').hidden=!isTable(id);
  $('table-count-label').hidden=id!=='pairs'&&id!=='stars';
@@ -302,7 +358,7 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
  currentSeed=Number.isInteger(s.seed)?s.seed:null;
  renderGame();last=performance.now();frame=requestAnimationFrame(loop);
 }
-function finish(text,score){$('message').hidden=false;$('message').textContent=text+(isBoard(mode)&&boardOpponent==='local'?'':' · '+score+' نقطة');$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=isBoard(mode)&&boardOpponent==='local';$('share').textContent='تحدّى أصحابك';if(score>0&&!(isBoard(mode)&&boardOpponent==='local'))saveRecord(score);resetControls();setControlAvailability(false);$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
+function finish(text,score){$('game').dataset.running='false';$('play-bar').hidden=true;$('message').hidden=false;$('message').textContent=text+(isBoard(mode)&&boardOpponent==='local'?'':' · '+score+' نقطة');$('message').dataset.result=score>0?'win':'loss';$('game-phase').textContent='اللعبة خلصت. تقدر تعيد المحاولة أو تشارك نتيجتك مع أصحابك.';lastScore=score;$('share').hidden=isBoard(mode)&&boardOpponent==='local';$('share').textContent='تحدّى أصحابك';if(score>0&&!(isBoard(mode)&&boardOpponent==='local'))saveRecord(score);resetControls();setControlAvailability(false);$('pause').hidden=true;beep(score>0?840:220,.24);$('message').scrollIntoView({block:'nearest'});}
 $('share').onclick=async()=>{
  const url=new URL('/arcade',location.origin);url.searchParams.set('game',mode);if(mode==='parking')url.searchParams.set('level',level);if(hasDifficulty(mode))url.searchParams.set('difficulty',sessionDifficulty);if(currentSeed!==null)url.searchParams.set('seed',String(currentSeed));
  const text='جبت '+lastScore+' نقطة في '+games[mode].title+' على لمّة لعب. تقدر تعدّيني؟';
@@ -329,14 +385,26 @@ function stats(entries){
 function boardNames(){return boardOpponent==='local'?['اللاعب الأول','اللاعب التاني']:['أنت','الكمبيوتر'];}
 function renderBoard(){
  const [,cols]=boardSize(mode),marks=mode==='xo'?['❌','⭕']:['🔴','🟡'],names=boardNames();
- $('board').style.setProperty('--cols',cols);
- $('board').replaceChildren();
+ const field=$('board');
+ const focused=document.activeElement?.dataset.arcadeColumn;
+ field.style.setProperty('--cols',cols);
+ field.classList.toggle('connect-shell',mode==='connect4');
+ field.replaceChildren();
  stats([[names[0],marks[0]],[names[1],marks[1]],['الدور',board.done?'انتهى':names[thinking?1:boardTurn]]]);
  const move=mode==='xo'?'خانة فاضية.':'عمود فيه مكان.';
  $('board-status').textContent=board.done?'انتهى الماتش.':thinking?'الكمبيوتر بيلعب، استنى لحظة.':boardOpponent==='local'?'دور '+names[boardTurn]+' '+marks[boardTurn]+' — اختار '+move:'دورك — اختار '+move;
  const legal=boardMoves(mode,board.board);
+ if(mode==='connect4'){
+  field.innerHTML=connectColumns(board.board,board.line,column=>!thinking&&!board.done&&legal.includes(column),'data-arcade-column');
+  if(focused!==undefined)field.querySelector('[data-arcade-column="'+focused+'"]:enabled')?.focus({preventScroll:true});
+  return;
+ }
  for(let i=0;i<board.board.length;i++){const cell=mode==='xo'?i:i%cols,b=document.createElement('button');b.type='button';b.textContent=board.board[i]===null?'·':marks[board.board[i]];b.disabled=thinking||board.done||!legal.includes(cell);const occupant=board.board[i]===null?'فاضية':names[board.board[i]];b.setAttribute('aria-label',(mode==='xo'?'خانة '+(i+1):'عمود '+(cell+1)+'، صف '+(Math.floor(i/cols)+1))+'، '+occupant);if(board.line.includes(i))b.classList.add('win');b.onclick=()=>playBoard(cell);$('board').append(b);}
 }
+$('board').addEventListener('click',event=>{
+ const button=event.target.closest('[data-arcade-column]');
+ if(button)playBoard(Number(button.dataset.arcadeColumn));
+});
 function boardResult(){
  if(!board.done)return false;
  const text=board.winner===null?'تعادل!':boardOpponent==='local'?'الفائز: '+boardNames()[board.winner]:board.winner===0?'برافو، كسبت!':'الكمبيوتر كسب، جرّب تاني!';
@@ -492,7 +560,12 @@ function renderReaction(){
 function hitReaction(){if(mode!=='reaction'||paused||s.done)return;if(s.phase==='go')s.elapsed+=Math.min(.25,Math.max(0,(performance.now()-last)/1000));reactionPress(s);renderReaction();beep(s.last?.reason==='hit'?660:230);}
 $('reaction-pad').onclick=hitReaction;
 function renderGame(){if(mode==='reaction')renderReaction();else if(mode==='snake')renderSnake();else if(mode==='breakout')renderBreakout();else renderDrive();}
-function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;resetControls();setControlAvailability(!paused);$('pause').textContent=paused?'كمّل اللعب':'إيقاف مؤقت';$('game-phase').textContent=paused?'اللعبة متوقفة مؤقتًا. اضغط كمّل اللعب لما تكون جاهز.':'اللعبة شغّالة. أزرار التحكم تحت الملعب.';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}}
+function togglePause(force){if(!isTimed(mode)||s?.done)return;unlockAudio();paused=typeof force==='boolean'?force:!paused;$('game').dataset.running=String(!paused);if(!paused)$('game-help').open=false;resetControls();setControlAvailability(!paused);$('pause').textContent=paused?'كمّل اللعب':'إيقاف مؤقت';$('game-phase').textContent=paused?'اللعبة متوقفة مؤقتًا. اضغط كمّل اللعب لما تكون جاهز.':'اللعبة شغّالة. أزرار التحكم تحت الملعب.';if(mode==='reaction'){renderReaction();if(!paused&&!$('reaction-pad').disabled)$('reaction-pad').focus({preventScroll:true});}
+ if(!paused){
+  const field=mode==='reaction'?$('reaction'):$('drive');
+  if(field.getBoundingClientRect().bottom>(window.visualViewport?.height??window.innerHeight))$('play-bar').scrollIntoView({block:'start'});
+ }
+}
 function loop(now){
  if(!mode||s.done)return;const dt=Math.min(mode==='reaction'?.25:.05,Math.max(0,(now-last)/1000));last=now;
  if(!paused&&!document.hidden){

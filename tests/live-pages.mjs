@@ -176,7 +176,64 @@ try {
   await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
-  console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play and replay.');
+  for(const viewport of [{width:320,height:568},{width:667,height:375}]){
+    const controls=await browser.newPage({viewport,isMobile:true,hasTouch:true});
+    await controls.goto(new URL('arcade/?game=parking',base).href,{waitUntil:'domcontentloaded'});
+    const start=controls.locator('#pause');
+    await start.tap();
+    const area=controls.locator('#canvas');
+    const pad=controls.locator('#controls');
+    const buttons=pad.locator('button:visible');
+    assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(button=>button.dataset.key)),['left','right','up','down','brake']);
+    const fieldBox=await area.boundingBox();
+    const padBox=await pad.boundingBox();
+    assert.ok(fieldBox.y>=0 && fieldBox.y+fieldBox.height<=viewport.height,'Whole canvas visible while playing');
+    assert.ok(padBox.y>=0 && padBox.y+padBox.height<=viewport.height,'Whole control pad visible with the canvas');
+    for(const button of await buttons.all()){
+      const box=await button.boundingBox();
+      assert.ok(box.width>=44 && box.height>=44,'Driving buttons are touch sized');
+    }
+    const forward=pad.getByRole('button',{name:'قدّام',exact:true});
+    const brake=pad.getByRole('button',{name:'فرامل',exact:true});
+    await forward.tap();
+    assert.equal(await forward.getAttribute('aria-pressed'),'true');
+    await pad.getByRole('button',{name:'شمال',exact:true}).tap();
+    await brake.tap();
+    assert.equal(await brake.getAttribute('aria-pressed'),'true');
+    assert.equal(await forward.getAttribute('aria-pressed'),'false');
+    await start.tap();
+    assert.equal(await brake.isDisabled(),true);
+    await controls.close();
+  }
+  await page.goto(new URL('arcade/?game=connect4&opponent=local',base).href,{waitUntil:'domcontentloaded'});
+  const columns=page.locator('.connect-columns');
+  assert.equal(await columns.getByRole('button').count(),7);
+  await columns.getByRole('button',{name:/^عمود ٣، فاضي$/}).tap();
+  assert.equal(await columns.getByRole('button',{name:/^عمود ٣،.*أحمر/}).locator('[data-piece="0"]').count(),1);
+  const connectHost=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
+  const connectGuest=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
+  await connectHost.goto(base.href,{waitUntil:'domcontentloaded'});
+  await connectHost.getByRole('link',{name:/اعمل أوضة جديدة/}).tap();
+  await connectHost.getByLabel('اسمك في اللعبة').fill('QA connect host');
+  await connectHost.locator('[data-home-mode="connect4"]').tap();
+  await connectHost.getByRole('button',{name:'افتح أوضة',exact:true}).tap();
+  await connectHost.getByRole('button',{name:'شارك رابط الدعوة'}).waitFor();
+  await connectGuest.goto(await connectHost.locator('#link').inputValue(),{waitUntil:'domcontentloaded'});
+  await connectGuest.getByLabel('اسمك في اللعبة').fill('QA connect guest');
+  await connectGuest.getByRole('button',{name:'ادخل الأوضة',exact:true}).tap();
+  await connectHost.getByRole('button',{name:'ابدأ اللعب'}).tap();
+  for(const player of [connectHost,connectGuest]){
+    await player.locator('.connect-columns').waitFor();
+    assert.equal(await player.locator('.connect-columns button').count(),7);
+  }
+  const first=await connectHost.locator('.connect-columns button:enabled').count()?connectHost:connectGuest;
+  await first.locator('[data-duel-cell="2"]').tap();
+  for(const player of [connectHost,connectGuest]){
+    await player.locator('[data-duel-cell="2"] [data-piece="0"]').waitFor();
+  }
+  await connectHost.close();
+  await connectGuest.close();
+  console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four and replay.');
 } finally {
   await browser.close();
 }

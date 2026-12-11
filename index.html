@@ -1495,14 +1495,16 @@ function duelSeats(s,players,marks,activePlayer=null){
  ).join('<span class="versus-divider">ضد</span>')+'</div>';
 }
 function duelMarkup(s){
- const xo=s.kind==='xo', cols=xo?3:7, marks=xo?['❌','⭕']:['🔴','🟡'];
+ const xo=s.kind==='xo', marks=xo?['❌','⭕']:['🔴','🟡'];
  const active=s.phase==='play'&&s.turn===s.i;
  const status=s.phase==='reveal'?(s.winner!==null?'الفائز: '+s.names[s.winner]:s.earned?'تعادل!':'الجولة اتقفلت'):s.turn===s.i?'دورك دلوقتي':'دور '+s.names[s.turn];
  const spectator=!s.players.includes(s.i);
- return '<h2 class="mode-label">'+modeTitles[s.kind]+'</h2>'+duelSeats(s,s.players,marks,s.phase==='play'?s.turn:null)+'<p class="clue" role="status">'+safe(status)+(spectator?' · أنت بتتفرّج على الجولة دي':'')+'</p><div class="duel-board" style="--cols:'+cols+'">'+s.board.map((mark,index)=>{
-   const cell=xo?index:index%cols;
-   const enabled=active&&(xo?mark===null:s.board[cell]===null);
-   return '<button type="button" data-duel-cell="'+cell+'" aria-label="'+(xo?'خانة ':'عمود ')+digit(cell+1)+(mark===null?'':' '+marks[mark])+'" '+(enabled?'':'disabled')+' class="'+(s.line.includes(index)?'winning':'')+'">'+(mark===null?'·':marks[mark])+'</button>';
+ const header='<h2 class="mode-label">'+modeTitles[s.kind]+'</h2>'+duelSeats(s,s.players,marks,s.phase==='play'?s.turn:null)+'<p class="clue" role="status">'+safe(status)+(spectator?' · أنت بتتفرّج على الجولة دي':'')+'</p>';
+ if(!xo)return header+connectColumns(s.board,s.line,column=>active&&s.board[column]===null,'data-duel-cell');
+ return header+'<div class="duel-board" style="--cols:3">'+s.board.map((mark,index)=>{
+   const cell=index;
+   const enabled=active&&mark===null;
+   return '<button type="button" data-duel-cell="'+cell+'" aria-label="خانة '+digit(cell+1)+(mark===null?'':' '+marks[mark])+'" '+(enabled?'':'disabled')+' class="'+(s.line.includes(index)?'winning':'')+'">'+(mark===null?'·':marks[mark])+'</button>';
  }).join('')+'</div>';
 }
 function modePicker(current,label){
