@@ -233,7 +233,88 @@ try {
   }
   await connectHost.close();
   await connectGuest.close();
-  console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four and replay.');
+  const roomApi=new URL('/api',worker);
+  async function roomRequest(body){
+    const response=await fetch(roomApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+    const result=await response.json();
+    assert.equal(response.status,200,JSON.stringify(result));
+    return result;
+  }
+  async function prepareRoom(mode,activities){
+    const host=await roomRequest({action:'create',rounds:3,mode,activities,name:'QA host'});
+    const guest=await roomRequest({action:'join',id:host.id,code:host.state.inviteCode,name:'QA guest'});
+    const {state}=await roomRequest({action:'start',id:host.id,token:host.token});
+    return {host,guest,state};
+  }
+  async function roomPage(seat){
+    const player=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+    await player.addInitScript(({id,token})=>sessionStorage.setItem('eshara:'+id,JSON.stringify(token)),{id:seat.id,token:seat.token});
+    await player.goto(new URL('?room='+seat.id,base).href,{waitUntil:'domcontentloaded'});
+    return player;
+  }
+  const orderRoom=await prepareRoom('surprise',['order']);
+  const orderPlayer=await roomPage(orderRoom.host);
+  const roster=orderPlayer.locator('#room-players');
+  await roster.waitFor();
+  assert.equal(await roster.evaluate(node=>node.open),false);
+  await roster.locator('summary').tap();
+  assert.equal(await roster.locator('[data-room-roster] li').count(),2);
+  await roster.locator('summary').tap();
+  const orderCards=orderPlayer.locator('[data-order]');
+  const confirm=orderPlayer.getByRole('button',{name:'ثبّت الترتيب',exact:true});
+  await orderCards.first().waitFor();
+  assert.equal(await confirm.isDisabled(),true);
+  for(const card of await orderCards.all())await card.tap();
+  assert.equal(await orderCards.nth(2).getAttribute('aria-pressed'),'true');
+  await orderCards.nth(1).tap();
+  assert.equal(await orderCards.nth(2).locator('.order-rank').textContent(),'٢');
+  assert.equal(await confirm.isDisabled(),true);
+  await orderCards.nth(1).tap();
+  await confirm.tap();
+  await orderPlayer.getByText(/اختيارك:/).waitFor();
+
+  await orderPlayer.locator('#chatButton').tap();
+  const composer=orderPlayer.locator('#chat');
+  const message=composer.getByRole('textbox',{name:'رسالة'});
+  const send=composer.getByRole('button',{name:'ابعت',exact:true});
+  await message.fill('رسالة اختبار');
+  const inputBox=await message.boundingBox();
+  const sendBox=await send.boundingBox();
+  assert.ok(inputBox.width>160 && sendBox.height>=44 && Math.abs(inputBox.y-sendBox.y)<4);
+  await send.tap();
+  const log=orderPlayer.locator('#messages');
+  await log.locator('.bubble.own',{hasText:'رسالة اختبار'}).waitFor();
+  for(let i=1;i<=7;i++)await roomRequest({action:'say',id:orderRoom.host.id,token:orderRoom.guest.token,message:'رسالة سابقة '+i});
+  await log.locator('.bubble',{hasText:'رسالة سابقة 7'}).waitFor();
+  await log.evaluate(element=>{element.scrollTop=0;});
+  await roomRequest({action:'say',id:orderRoom.host.id,token:orderRoom.guest.token,message:'رسالة جديدة في آخر الشات'});
+  const latest=orderPlayer.locator('#chat-latest');
+  await latest.waitFor();
+  assert.equal(await log.evaluate(element=>element.scrollTop),0);
+  await latest.tap();
+  await latest.waitFor({state:'hidden'});
+  assert.ok(await log.evaluate(element=>element.scrollTop)>0);
+  await orderPlayer.close();
+
+  const sketchRoom=await prepareRoom('sketch');
+  const artist=await roomPage(sketchRoom.state.artist===0?sketchRoom.host:sketchRoom.guest);
+  const board=artist.locator('#sketch-board');
+  const publish=artist.getByRole('button',{name:'ابعت الرسمة',exact:true});
+  await board.waitFor();
+  assert.equal(await publish.isDisabled(),true);
+  const palette=artist.locator('.sketch-tools .ink');
+  assert.equal(await palette.count(),5);
+  await palette.nth(2).tap();
+  assert.equal(await palette.nth(2).getAttribute('aria-pressed'),'true');
+  await board.tap();
+  assert.equal(await publish.isDisabled(),false);
+  await artist.getByRole('button',{name:'تراجع',exact:true}).tap();
+  assert.equal(await publish.isDisabled(),true);
+  await board.tap();
+  await publish.tap();
+  await publish.waitFor({state:'hidden'});
+  await artist.close();
+  console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four, order cards, drawing and chat.');
 } finally {
   await browser.close();
 }

@@ -16,8 +16,8 @@ function sketchMarkup(s){
  }
  if(active)return title+'<p class="clue"><strong>'+safe(s.sketchPrompt)+'</strong><small class="sketch-help">ارسم بإصبعك. خليك في الرسم من غير حروف أو أرقام.</small></p>'+board+
    '<div class="sketch-tools" role="group" aria-label="أدوات الرسم">'+['أسود','وردي','أزرق','أخضر','برتقالي'].map((label,i)=>'<button type="button" class="ink" data-ink="'+i+'" style="--ink-chip:'+sketchColors[i]+'" aria-label="'+label+'" aria-pressed="false"></button>').join('')+
-   '<button type="button" data-action="sketch-undo">تراجع</button></div><p id="sketch-status" role="status"></p><button class="primary" data-action="sketch-publish">ابعت الرسمة</button>'+
-   '<button type="button" class="spaced" data-action="sketch-pass">عدّي الجولة</button>';
+   '</div><p id="sketch-status" role="status"></p><div class="round-actions"><button type="button" data-action="sketch-undo">تراجع</button><button type="button" class="primary" data-action="sketch-publish">ابعت الرسمة</button></div>'+
+   '<details class="round-tools"><summary>خيارات الجولة</summary><button type="button" data-action="sketch-pass">عدّي الجولة</button></details>';
  if(!s.art)return title;
  if(artist){
    const guesses=s.attempts.map((guess,i)=>guess?'<li><span><strong>'+safe(s.names[i])+'</strong><br>'+safe(guess)+'</span><div class="sketch-judge"><button type="button" data-sketch-winner="'+i+'" aria-pressed="'+(s.markedWinner===i)+'">'+(s.markedWinner===i?'اتحدد ✓':'صح ✓')+'</button><button type="button" data-sketch-retry="'+i+'">خليه يحاول تاني</button></div></li>':'').join('');

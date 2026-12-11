@@ -103,10 +103,14 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .invite-grid{display:grid;gap:8px;margin:12px 0}
 .invite-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .invite-item input{margin:0}.invite-item button{padding-inline:8px}
-.order-slots{display:grid;gap:6px;margin:0;padding-inline-start:25px}
-.order-slots li{padding:5px 9px;border:1px dashed var(--line);border-radius:9px;min-height:42px;color:var(--muted)}
-.order-slots li.filled{color:var(--mint);border-style:solid;background:#263746}
-.order-actions{margin-top:10px}.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
+.order-count{margin:8px 0;font-weight:700;color:var(--mint)}
+.order-cards{gap:8px}
+.order-cards button{display:flex;align-items:center;gap:7px;text-align:start;padding:8px;overflow-wrap:anywhere;touch-action:manipulation}
+.order-cards button[aria-pressed=true]{border-color:var(--mint);background:#263746}
+.order-rank{display:grid;place-items:center;flex:0 0 1.5em;min-height:1.5em;border-radius:50%;color:var(--gold);background:#151225}
+#screen .round-actions{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:8px;margin-block:10px}
+.round-actions button{min-height:48px;padding:7px 8px;touch-action:manipulation}
+.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
 
 .topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .topic-option{display:flex;align-items:center;gap:7px;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:6px 8px;background:#2b1e41;font-size:.91rem;cursor:pointer}
@@ -191,9 +195,9 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 #account-mode{margin-top:10px}
 .sketch-board{display:block;width:100%;aspect-ratio:4/3;height:auto;background:#fff9ef;border-radius:14px;margin:12px 0}
 .sketch-edit{touch-action:none;cursor:crosshair}
-.sketch-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.sketch-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
 .sketch-tools button{min-height:44px}
-.sketch-tools .ink{width:44px;display:grid;place-items:center;padding:0}
+.sketch-tools .ink{width:100%;display:grid;place-items:center;padding:0;touch-action:manipulation}
 .ink::before{content:'';width:19px;height:19px;background:var(--ink-chip);border:1px solid #fff9ef;border-radius:50%}
 .ink[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-3px}
 .sketch-help{display:block;margin-top:4px}
@@ -288,12 +292,22 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
 [data-status=online] .presence-dot{background:#71e9a7}
 [data-status=offline] .presence-dot{background:#f997a6}
-#room-players{position:sticky;top:0;z-index:1;margin:0 0 12px;padding:7px 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
-#room-players h2{font-size:.9rem;margin:0 0 6px}
+#room-players{margin:0 0 8px;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
+#room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
+#room-players[open] [data-room-roster]{margin:0 0 9px}
 #room-players [data-room-roster]{max-height:120px;overflow:auto;scrollbar-width:thin}
 #room-players .player-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
 #room-players .player-list li{padding:4px 6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
-main:has(#room-players:not([hidden])) #screen{scroll-margin-top:158px}
+html{scroll-padding-block-end:calc(68px + env(safe-area-inset-bottom))}
+#screen{scroll-margin-block-start:12px}
+#chatbox .chat-compose{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#chatbox .chat-compose input{min-width:0}
+#chatbox .chat-compose button,#chatbox .chat-tools button{min-height:44px;touch-action:manipulation}
+#chatbox .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#chatbox .chat-tools .tool{min-width:44px}
+#chatbox .recipient{display:flex;align-items:center;gap:6px;flex:1 1 105px;min-width:0}
+#chatbox .recipient select{min-width:0;flex:1}
+#chatbox #chat-latest{justify-self:start}
 @media(max-width:420px){#room-players .player-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
 .mobile-nav button{min-height:44px;white-space:nowrap;touch-action:manipulation}
@@ -308,7 +322,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
-<section id="room-players" aria-labelledby="room-players-title" hidden><h2 id="room-players-title">اللاعبين في الأوضة</h2><div data-room-roster></div></section>
+<details id="room-players" hidden><summary id="room-players-title">اللاعبين في الأوضة</summary><div data-room-roster></div></details>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -411,12 +425,15 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="chatbox" aria-labelledby="chat-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><button type="button" data-close>رجوع</button></div>
   <div class="messages" id="messages" role="log" aria-label="الرسائل"></div>
-  <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
-  <form class="chat-compose" id="chat">
-    <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" required>
+  <button type="button" id="chat-latest" hidden>آخر الرسائل ↓</button>
+  <div class="chat-tools">
+    <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
     <button type="button" id="chat-attach" class="tool" aria-label="أرفق صورة أو فيديو">📎</button>
     <button type="button" id="sticker-toggle" class="tool" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
-    <button class="primary">ابعت</button>
+  </div>
+  <form class="chat-compose" id="chat">
+    <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" enterkeyhint="send" required>
+    <button class="primary" type="submit">ابعت</button>
   </form>
   <input type="file" id="chat-file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" hidden>
   <div class="attachment" id="attachment" hidden><span id="attachment-name"></span><button type="button" class="primary" id="send-media">ابعت الملف</button><button type="button" id="cancel-media">إلغاء</button></div>
@@ -487,6 +504,14 @@ let ordering=[], orderingKey='';
 const chatbox=document.querySelector('#chatbox');
 const help=document.querySelector('#help');
 const messages=document.querySelector('#messages');
+const chatLatest=document.querySelector('#chat-latest');
+const chatAtEnd=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<32;
+function showLatestChat(){
+ messages.scrollTop=messages.scrollHeight;
+ chatLatest.hidden=true;
+}
+chatLatest.onclick=showLatestChat;
+messages.addEventListener('scroll',()=>{if(chatAtEnd())chatLatest.hidden=true;},{passive:true});
 const chatRecipient=document.querySelector('#chat-recipient');
 const chatButton=document.querySelector('#chatButton');
 const gameButton=document.querySelector('#gameButton');
@@ -750,7 +775,7 @@ function openSheet(dialog,opener=document.activeElement){
  openDialog=dialog;
  dialog.querySelector('[data-sheet-connection]').textContent=connectionNotice.textContent;
  dialog.showModal();
- if(dialog===chatbox){setStickerPanel(false);drawChat(state);messages.scrollTop=messages.scrollHeight;}
+ if(dialog===chatbox){setStickerPanel(false);drawChat(state);showLatestChat();}
 }
 function dismissSheet(fromHistory=false){
  if(!openDialog)return;
@@ -1667,7 +1692,7 @@ function draw(){
      (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
-   const currentOrder=s.kind==='order'&&!reveal?s.round+':'+s.prompt:'';
+   const currentOrder=s.kind==='order'&&!reveal?invite+':'+s.match+':'+s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
    markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+(isDuel(s)?'<span class="tag">مواجهة فردية</span>':'<span class="score">'+digit(s.score)+' نقطة للفريق</span>')+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
@@ -1731,6 +1756,7 @@ function draw(){
  }
  updateRoundReactions(s);
  if(s?.kind==='sketch')bindSketch(s);
+ if(s?.kind==='order')refreshOrderControls();
  if(s?.kind==='code'||s?.kind==='memory')refreshPatternPad(s);
  const count=document.querySelector('#response-count');
  if(count){
@@ -1810,10 +1836,27 @@ function answerLabel(s,value){
  return safe(s.options[value]);
 }
 function orderControls(s){
- const slots=Array.from({length:4},(_,i)=>ordering[i]===undefined?'<li>مكان فاضي</li>':'<li class="filled">'+safe(s.options[ordering[i]])+'</li>');
- const cards=s.options.map((item,i)=>'<button data-order="'+i+'" '+(ordering.includes(i)?'disabled':'')+'>'+safe(item)+'</button>');
- return '<ol class="order-slots" aria-label="الترتيب بتاعك">'+slots.join('')+'</ol><div class="grid spaced">'+cards.join('')+'</div>'+
-   '<div class="row order-actions"><button data-action="undo-order" '+(ordering.length?'':'disabled')+'>تراجع</button><button data-action="confirm-order" '+(ordering.length===4?'':'disabled')+'>ثبّت الترتيب</button></div>';
+ const cards=s.options.map((item,i)=>'<button type="button" data-order="'+i+'" aria-pressed="false"><span class="order-rank" aria-hidden="true">·</span><span>'+safe(item)+'</span></button>');
+ return '<p class="order-count" data-order-count role="status"></p><div class="grid order-cards" role="group" aria-label="كروت الترتيب">'+cards.join('')+'</div>'+
+   '<div class="round-actions"><button type="button" data-action="undo-order" disabled>تراجع</button><button class="primary" type="button" data-action="confirm-order" disabled>ثبّت الترتيب</button></div>';
+}
+function refreshOrderControls(){
+ const count=screen.querySelector('[data-order-count]');
+ if(!count)return;
+ const label='اختارت '+digit(ordering.length)+' من ٤';
+ if(count.textContent!==label)count.textContent=label;
+ for(const button of screen.querySelectorAll('[data-order]')){
+   const rank=ordering.indexOf(Number(button.dataset.order))+1;
+   const pressed=String(Boolean(rank));
+   const badge=button.firstElementChild;
+   const text=rank?digit(rank):'·';
+   if(badge.textContent!==text)badge.textContent=text;
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+   const accessible=button.lastElementChild.textContent+(rank?'، رقم '+digit(rank):'');
+   if(button.getAttribute('aria-label')!==accessible)button.setAttribute('aria-label',accessible);
+ }
+ screen.querySelector('[data-action="undo-order"]').disabled=!ordering.length;
+ screen.querySelector('[data-action="confirm-order"]').disabled=ordering.length!==4;
 }
 function recipients(s,selected='all',includeAll=true){
  const list=s.names.map((name,i)=>i===s.i?'':'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+safe(name)+'</option>').join('');
@@ -1856,8 +1899,14 @@ function drawChat(s){
      (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
  }).join('');
  if(log!==chatRendered){
+   const follow=openDialog!==chatbox||chatAtEnd();
+   const position=messages.scrollTop;
    messages.innerHTML=log||'<p>الشات لسه فاضي.</p>';
-   messages.scrollTop=messages.scrollHeight;
+   if(follow)showLatestChat();
+   else{
+     messages.scrollTop=position;
+     chatLatest.hidden=chatAtEnd();
+   }
    chatRendered=log;
  }
  if(openDialog===chatbox)readChat=Math.max(readChat,latest);
@@ -2037,11 +2086,19 @@ screen.addEventListener('click',async e=>{
    try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.','success');}
    catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.','info');}
  }else if(b.dataset.order!==undefined){
-   ordering.push(Number(b.dataset.order));localCue('order',{...state,step:ordering.length});draw();
-   screen.querySelector(ordering.length===4?'[data-action="confirm-order"]':'[data-order]:not([disabled])')?.focus();
+   if(busy)return;
+   const value=Number(b.dataset.order);
+   const index=ordering.indexOf(value);
+   if(index<0){ordering.push(value);localCue('order',{...state,step:ordering.length});}
+   else{ordering.splice(index,1);localCue('undo');}
+   refreshOrderControls();
  }else if(b.dataset.action==='undo-order'){
-   const removed=ordering.pop();localCue('undo');draw();screen.querySelector('[data-order="'+removed+'"]')?.focus();
+   if(busy)return;
+   const removed=ordering.pop();
+   localCue('undo');refreshOrderControls();
+   if(!ordering.length)screen.querySelector('[data-order="'+removed+'"]')?.focus();
  }else if(b.dataset.action==='confirm-order'){
+   if(ordering.length!==4)return;
    const choice=ordering.reduce((code,value)=>code*4+value,0);
    run('choose',{round:state.round,choice});
  }else if(b.dataset.action==='hint-solver')sendHint(state.solver);
