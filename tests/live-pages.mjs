@@ -325,6 +325,38 @@ try {
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
+  const profilePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await profilePage.route(worker.href,async route=>{
+    const request=route.request();
+    if(request.method()==='OPTIONS')return route.continue();
+    const data=request.method()==='POST'?request.postDataJSON():null;
+    if(data)assert.equal(data.action,'profile-rename');
+    await route.fulfill({json:{profile:{username:data?.username??'qa_profile',gender:'unsure',avatar:null}},
+      headers:{'Access-Control-Allow-Origin':base.origin}});
+  });
+  await profilePage.goto(base.href,{waitUntil:'domcontentloaded'});
+  await profilePage.getByRole('button',{name:'حسابي',exact:true}).tap();
+  const settings=profilePage.locator('#account-panel');
+  await settings.getByText(/ربط الإيميل بالحساب لسه مش متاح/).waitFor();
+  const picture=await profilePage.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=16;canvas.height=10;
+    const context=canvas.getContext('2d');context.fillStyle='#3975aa';context.fillRect(0,0,16,10);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await settings.locator('#account-photo').setInputFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(picture,'base64')});
+  const preview=settings.getByRole('img',{name:'معاينة الصورة الجديدة'});
+  await preview.waitFor();
+  await profilePage.waitForFunction(()=>document.querySelector('#account-photo-preview').naturalWidth===10);
+  assert.ok((await preview.boundingBox()).width>=140);
+  assert.equal(await settings.getByRole('button',{name:'احفظ الصورة',exact:true}).isEnabled(),true);
+  await settings.getByText('غيّر اسم المستخدم',{exact:true}).click();
+  await settings.getByLabel('اسم المستخدم الجديد',{exact:true}).fill('qa_renamed');
+  await settings.locator('#legacy-current-password').fill('qa-password');
+  await settings.getByRole('button',{name:'احفظ الاسم الجديد',exact:true}).press('Enter');
+  await settings.getByText(/استخدم الاسم الجديد في تسجيل الدخول/).waitFor();
+  assert.match(await settings.locator('#account-identity').textContent(),/qa_renamed/);
+  await profilePage.close();
   console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four, order cards, drawing and chat.');
 } finally {
   await browser.close();

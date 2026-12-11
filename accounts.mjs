@@ -81,12 +81,12 @@ async function accountAttempt(db,request,macKey,now){
  const limiter=new Uint8Array(await crypto.subtle.sign('HMAC',macKey,accountText.encode('rate:'+bucket+':'+(request.headers.get('CF-Connecting-IP')??'local')))).toHex();
  return db.prepare('INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts').bind(limiter,bucket).first();
 }
-async function renameLegacyAccount(request,db,pepper,body){
+async function renameAccount(request,db,pepper,body){
  const profile=await accountProfile(db,request);
  if(!profile)return json({error:'سجّل دخول الأول.'},401);
- if(validNewUsername(profile.username))return json({error:'اسم المستخدم بتاعك صالح بالفعل.'},409);
  const username=typeof body.username==='string'?body.username.trim():'';
  if(!validNewUsername(username))return json({error:'اختار اسم من ٣ لـ٢٢ خانة بحروف إنجليزي أو أرقام أو _ و -.'},400);
+ if(username===profile.username)return json({error:'ده اسم المستخدم الحالي. اختار اسم مختلف.'},400);
  if(!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية.'},400);
  if(!pepper)return json({error:'تغيير الاسم مش متاح دلوقتي.'},503);
  const now=Date.now(), macKey=await accountMacKey(pepper);
@@ -97,8 +97,8 @@ async function renameLegacyAccount(request,db,pepper,body){
  const digest=await passwordHash(body.currentPassword,stored.salt,macKey);
  if(!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'كلمة السر الحالية غلط.'},403);
  const handle=username.toLowerCase();
- const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>? AND a.password_hash=? AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?) ON CONFLICT DO NOTHING')
-   .bind(handle,username,tokenHash,Date.now(),stored.password_hash,handle).run();
+ const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE s.token_hash=? AND s.expires>? AND a.password_hash=? AND COALESCE(n.name,a.username)=? AND NOT EXISTS (SELECT 1 FROM accounts claimed WHERE claimed.username_key=? AND claimed.username_key<>a.username_key) AND NOT EXISTS (SELECT 1 FROM account_renames claimed WHERE claimed.handle=? AND claimed.username_key<>a.username_key) ON CONFLICT(username_key) DO UPDATE SET handle=excluded.handle,name=excluded.name')
+   .bind(handle,username,tokenHash,Date.now(),stored.password_hash,profile.username,handle,handle).run();
  if(!saved.meta.changes)return json({error:'الاسم مستخدم أو بيانات الحساب اتغيّرت. جرّب اسم تاني أو سجّل دخول تاني.'},409);
  return json({profile:publicAccount(await accountProfile(db,request))});
 }
@@ -142,7 +142,7 @@ async function accountRoute(request,db,pepper){
    body=await request.json();
    if(!body||typeof body!=='object')throw new Error();
  }catch{return json({error:'الطلب غير صالح.'},400);}
- if(body.action==='profile-rename')return renameLegacyAccount(request,db,pepper,body);
+ if(body.action==='profile-rename')return renameAccount(request,db,pepper,body);
  if(body.action==='profile-edit')return updateAccountProfile(request,db,pepper,body);
  if(body.action==='logout'){
    const token=sessionToken(request);

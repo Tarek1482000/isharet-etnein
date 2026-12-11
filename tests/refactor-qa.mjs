@@ -186,4 +186,14 @@ test('Legacy username changes reserve the new login and keep friendships and ses
  assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).invites[0].username,next);
  const joined=await send('/api',{action:'join',id:room.id,direct:true},contact.sessionToken);
  assert.deepEqual(joined.state.names,[next,fixture]);
+ const updated='Player_'+crypto.randomUUID().slice(0,8);
+ const renamedAgain=await send('/account',{action:'profile-rename',username:updated,currentPassword:password},fresh.sessionToken);
+ assert.equal(renamedAgain.profile.username,updated);
+ await send('/account',{action:'login',username:next,password},null,401);
+ assert.equal((await send('/account',{action:'login',username:updated,password})).profile.username,updated);
+ assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).contacts[0].username,updated);
+ const currentRoom=await send('/api',{action:'state',id:room.id,token:joined.token},contact.sessionToken);
+ assert.deepEqual(currentRoom.state.names,[updated,fixture]);
+ const existingOwner=await send('/account',{action:'profile-rename',username:'Updated_'+crypto.randomUUID().slice(0,8),currentPassword:password},contact.sessionToken);
+ assert.match(existingOwner.profile.username,/^Updated_/);
 });

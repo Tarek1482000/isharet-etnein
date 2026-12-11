@@ -285,6 +285,10 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
 .avatar{display:inline-block;width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#433451;vertical-align:middle;margin-inline-end:6px}
 .avatar.empty{color:var(--ink);font-weight:800;text-align:center;line-height:32px}
+#account-name-edit{margin-block:12px}
+.account-photo-preview{margin:4px 0 8px}
+.account-photo-preview img{display:block;width:min(100%,176px);height:auto;aspect-ratio:1;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.account-photo-preview figcaption{margin-top:5px;font-size:.85rem;color:var(--muted)}
 .avatar-controls{margin:12px 0;display:grid;gap:8px}
 .avatar-controls input{padding:7px}
 .avatar-controls .field-hint{margin:0}
@@ -361,27 +365,33 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <p id="account-identity"></p>
-    <form id="legacy-name-form" class="avatar-controls" hidden>
-      <p class="field-hint" id="legacy-name-help">حدّث اسم المستخدم قبل دخول أوضة جديدة. اختار من ٣ لـ٢٢ حرف إنجليزي أو رقم، وممكن تستخدم _ أو -. أصحابك وصورتك هيفضلوا على نفس الحساب.</p>
+    <p class="field-hint"><strong>البريد الإلكتروني</strong> · ربط الإيميل بالحساب لسه مش متاح.</p>
+    <details id="account-name-edit"><summary>غيّر اسم المستخدم</summary>
+    <form id="legacy-name-form" class="avatar-controls">
+      <p class="field-hint" id="legacy-name-help">اختار من ٣ لـ٢٢ حرف إنجليزي أو رقم، وممكن تستخدم _ أو -. أصحابك وصورتك هيفضلوا على نفس الحساب.</p>
       <label for="legacy-new-name">اسم المستخدم الجديد</label>
       <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help" required>
       <label for="legacy-current-password">كلمة السر الحالية</label>
       <input id="legacy-current-password" name="currentPassword" type="password" autocomplete="current-password" required>
       <button type="submit" class="primary">احفظ الاسم الجديد</button>
       <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
-    </form>
+    </form></details>
     <form id="account-avatar-form" class="avatar-controls">
       <label for="account-photo">صورة حسابك</label>
       <p id="account-photo-help" class="field-hint">الصورة هتظهر جنب اسمك في اللعب وعند أصحابك. اختار صورة لحد ١٠ ميجابايت.</p>
+      <figure id="account-photo-figure" class="account-photo-preview" hidden>
+        <img id="account-photo-preview" alt="صورة الحساب" width="176" height="176">
+        <figcaption id="account-photo-caption"></figcaption>
+      </figure>
       <input id="account-photo" name="photo" type="file" accept="image/*" aria-describedby="account-photo-help account-photo-status">
-      <button type="submit">احفظ الصورة</button>
+      <button type="submit" disabled>احفظ الصورة</button>
       <button type="button" id="account-photo-remove" hidden>شيل الصورة</button>
       <p class="feedback-box" id="account-photo-status" role="status" aria-atomic="true"></p>
     </form>
     <details id="account-edit">
       <summary>عدّل بياناتي</summary>
       <form id="account-edit-form">
-        <p class="field-hint">التعديل بيتحفظ في حسابك الحالي. اسم المستخدم ثابت.</p>
+        <p class="field-hint">التعديل بيتحفظ في حسابك الحالي.</p>
         <label for="profile-gender">الوصف</label>
         <select id="profile-gender" name="gender" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
         <p class="field-hint" id="profile-password-help">لو عايز تغيّر كلمة السر، اكتب الحالية والجديدة. الجديدة من ٥ لـ١٢٨ خانة.</p>
@@ -873,12 +883,33 @@ const accountLogout=document.querySelector('#account-logout');
 const accountEdit=document.querySelector('#account-edit');
 const accountEditForm=document.querySelector('#account-edit-form');
 const accountEditSubmit=document.querySelector('#account-edit-submit');
+const accountNameEdit=document.querySelector('#account-name-edit');
 const legacyNameForm=document.querySelector('#legacy-name-form');
 const legacyNameStatus=document.querySelector('#legacy-name-status');
 const needsNewUsername=()=>Boolean(profile&&!/^[A-Za-z0-9_-]{3,22}$/.test(profile.username));
 const avatarForm=document.querySelector('#account-avatar-form');
 const avatarRemove=document.querySelector('#account-photo-remove');
 const avatarStatus=document.querySelector('#account-photo-status');
+const avatarPreview=document.querySelector('#account-photo-preview');
+const avatarFigure=document.querySelector('#account-photo-figure');
+const avatarCaption=document.querySelector('#account-photo-caption');
+const avatarSave=avatarForm.querySelector('[type=submit]');
+let avatarDraft=null,avatarDraftUrl='',avatarSelection=0;
+function clearAvatarDraft(){
+ avatarSelection++;
+ avatarDraft=null;
+ if(avatarDraftUrl)URL.revokeObjectURL(avatarDraftUrl);
+ avatarDraftUrl='';
+ avatarSave.disabled=true;
+}
+function renderAvatarPreview(){
+ const src=avatarDraftUrl||(profile?.avatar?avatarImageUrl(profile.avatar):'');
+ avatarFigure.hidden=!src;
+ if(src&&avatarPreview.getAttribute('src')!==src)avatarPreview.src=src;
+ if(!src)avatarPreview.removeAttribute('src');
+ avatarPreview.alt=avatarDraft?'معاينة الصورة الجديدة':'صورة حسابك الحالية';
+ avatarCaption.textContent=avatarDraft?'معاينة الصورة الجديدة · اضغط احفظ الصورة عشان تستبدلها':'صورة حسابك الحالية';
+}
 let registering=false;
 let accountBusy=false;
 function showAccountPassword(visible){
@@ -895,10 +926,11 @@ function renderAccount(){
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
  document.querySelector('#account-identity').innerHTML=profile?avatarMarkup(profile.avatar,profile.username)+'<bdi>'+safe(profile.username)+'</bdi> · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]??''):'';
- legacyNameForm.hidden=!needsNewUsername();
- if(!profile){legacyNameForm.reset();legacyNameStatus.textContent='';}
+ if(needsNewUsername())accountNameEdit.open=true;
+ if(!profile){accountNameEdit.open=false;legacyNameForm.reset();legacyNameStatus.textContent='';}
  avatarRemove.hidden=!profile?.avatar;
- if(!profile){avatarForm.reset();avatarStatus.textContent='';}
+ if(!profile){avatarForm.reset();clearAvatarDraft();avatarStatus.textContent='';}
+ renderAvatarPreview();
  if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
  if(!profile){accountEditForm.reset();accountEdit.open=false;}
  document.querySelector('#account-gender-field').hidden=!registering;
@@ -987,16 +1019,16 @@ async function avatarJpeg(file){
  }finally{image.close();}
 }
 async function saveAvatar(remove){
- if(accountBusy||!profile)return;
+ if(accountBusy||!profile||(!remove&&!avatarDraft))return;
  accountBusy=true;
- const button=remove?avatarRemove:avatarForm.querySelector('[type=submit]');
+ const button=remove?avatarRemove:avatarSave;
  for(const control of avatarForm.elements)control.disabled=true;
  accountLogout.disabled=accountEditSubmit.disabled=true;
  button.setAttribute('aria-busy','true');
  avatarStatus.dataset.kind='info';
  avatarStatus.textContent='بنحفظ الصورة…';
  try{
-   const body=remove?undefined:await avatarJpeg(avatarForm.elements.photo.files[0]);
+   const body=remove?undefined:avatarDraft;
    const response=await apiFetch('/account/avatar',{
      method:remove?'DELETE':'POST',body,signal:AbortSignal.timeout(12000),
      ...(body?{headers:{'Content-Type':'image/jpeg'}}:{})
@@ -1005,6 +1037,7 @@ async function saveAvatar(remove){
    if(!Object.hasOwn(data,'avatar'))throw new GameReplyError('',502);
    profile={...profile,avatar:data.avatar};
    avatarForm.reset();
+   clearAvatarDraft();
    renderAccount();
    avatarStatus.dataset.kind='success';
    avatarStatus.textContent=remove?'الصورة اتشالت.':'صورتك اتحفظت.';
@@ -1012,15 +1045,33 @@ async function saveAvatar(remove){
  finally{
    accountBusy=false;
    for(const control of avatarForm.elements)control.disabled=false;
+   avatarSave.disabled=!avatarDraft;
    accountLogout.disabled=accountEditSubmit.disabled=false;
    button.removeAttribute('aria-busy');
  }
 }
+avatarForm.elements.photo.onchange=async event=>{
+ const file=event.target.files[0];
+ clearAvatarDraft();
+ renderAvatarPreview();
+ if(!file){setFeedback(avatarStatus,'');return;}
+ const selection=avatarSelection;
+ setFeedback(avatarStatus,'بنجهّز المعاينة…','info');
+ try{
+   const jpeg=await avatarJpeg(file);
+   if(selection!==avatarSelection||!profile)return;
+   avatarDraftUrl=URL.createObjectURL(jpeg);
+   avatarDraft=jpeg;
+   avatarSave.disabled=false;
+   renderAvatarPreview();
+   setFeedback(avatarStatus,'');
+ }catch(error){if(selection===avatarSelection)setFeedback(avatarStatus,userFacingError(error));}
+};
 avatarForm.onsubmit=event=>{event.preventDefault();saveAvatar(false);};
 avatarRemove.onclick=()=>saveAvatar(true);
 legacyNameForm.onsubmit=async event=>{
  event.preventDefault();
- if(accountBusy||!needsNewUsername())return;
+ if(accountBusy||!profile)return;
  accountBusy=true;
  const button=legacyNameForm.querySelector('[type=submit]');
  button.disabled=accountLogout.disabled=true;
@@ -1030,6 +1081,7 @@ legacyNameForm.onsubmit=async event=>{
    profile=await accountRequest({action:'profile-rename',...Object.fromEntries(new FormData(legacyNameForm))});
    legacyNameForm.reset();
    renderAccount();
+   accountNameEdit.open=false;
    accountNotice.dataset.kind='success';
    accountNotice.textContent='اسم المستخدم اتحدّث. استخدم الاسم الجديد في تسجيل الدخول.';
  }catch(error){
@@ -1781,11 +1833,14 @@ function draw(){
  if(!document.hidden)publishPresence(true);
  autoRoomPush();
 }
-function avatarMarkup(id,name){
- if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return '<span class="avatar empty" aria-hidden="true">'+safe(Array.from(name??'')[0]??'')+'</span>';
+function avatarImageUrl(id){
  const url=new URL('/account/avatar',pagesApiOrigin??location.origin);
  url.searchParams.set('id',id);
- return '<img class="avatar" src="'+safe(url.href)+'" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">';
+ return url.href;
+}
+function avatarMarkup(id,name){
+ if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return '<span class="avatar empty" aria-hidden="true">'+safe(Array.from(name??'')[0]??'')+'</span>';
+ return '<img class="avatar" src="'+safe(avatarImageUrl(id))+'" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">';
 }
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
