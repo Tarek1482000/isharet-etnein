@@ -280,7 +280,15 @@ try {
   await confirm.tap();
   await orderPlayer.getByText(/اختيارك:/).waitFor();
 
-  await orderPlayer.locator('#chatButton').tap();
+  const chatTrigger=orderPlayer.locator('#chatButton');
+  await chatTrigger.waitFor();
+  const chatPoint=await chatTrigger.evaluate(button=>{
+    const rect=button.getBoundingClientRect();
+    const x=rect.x+rect.width/2, y=rect.y+rect.height/2;
+    return button.contains(document.elementFromPoint(x,y))?{x,y}:null;
+  });
+  assert.ok(chatPoint,'The fixed chat button receives a touch after answering');
+  await orderPlayer.touchscreen.tap(chatPoint.x,chatPoint.y);
   const composer=orderPlayer.locator('#chat');
   const message=composer.getByRole('textbox',{name:'رسالة'});
   const send=composer.getByRole('button',{name:'ابعت',exact:true});

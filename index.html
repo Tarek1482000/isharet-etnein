@@ -298,8 +298,8 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 #room-players [data-room-roster]{max-height:120px;overflow:auto;scrollbar-width:thin}
 #room-players .player-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
 #room-players .player-list li{padding:4px 6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
-html{scroll-padding-block-end:calc(68px + env(safe-area-inset-bottom))}
 #screen{scroll-margin-block-start:12px}
+#screen :is(button,input,select,textarea):focus-visible{scroll-margin-block-end:calc(68px + env(safe-area-inset-bottom))}
 #chatbox .chat-compose{grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #chatbox .chat-compose input{min-width:0}
 #chatbox .chat-compose button,#chatbox .chat-tools button{min-height:44px;touch-action:manipulation}
