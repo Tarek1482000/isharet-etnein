@@ -1,4 +1,5 @@
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {topicPacks} from './topics.mjs';
 const labels=Object.fromEntries(Object.entries(topicPacks).map(([key,pack])=>[key,pack[0]]));
 const sound = (await readFile('audio.mjs','utf8')).replaceAll('export function ','function ');
@@ -49,6 +50,34 @@ const arcadeEngine=await readFile('arcade.mjs','base64');
 assets['/arcade.mjs']=['text/javascript; charset=utf-8',arcadeEngine];
 const standalone=arcade.replace('<html ', '<html data-offline ').replace("from '/arcade.mjs'", "from 'data:text/javascript;base64,"+arcadeEngine+"'");
 assets['/lamma-offline.html']=['text/html; charset=utf-8',Buffer.from(standalone).toString('base64')];
+const offlineManifest={
+ ...JSON.parse(await readFile('pwa/manifest.webmanifest','utf8')),
+ id:'./',name:'لمّة لعب أوفلاين',short_name:'لمّة لعب أوفلاين',
+ description:'ألعاب فردية وضد الكمبيوتر وعلى نفس الجهاز من غير إنترنت.',
+ start_url:'./',scope:'./'
+};
+offlineManifest.icons=offlineManifest.icons.map(icon=>({...icon,src:'.'+icon.src}));
+const offlineStyle=await readFile('pwa/offline-install.css','utf8');
+const offlineInstall=await readFile('pwa/offline-install.html','utf8');
+const offlineScript=await readFile('pwa/offline-install.js','utf8');
+const offlineHTML=standalone
+ .replace('<html data-offline ','<html data-offline data-offline-app ')
+ .replace('<title>أركيد | لمّة لعب</title>','<title>لمّة لعب أوفلاين</title>')
+ .replace('<strong class="brand">✦ لمّة لعب</strong>','<strong class="brand">✦ لمّة لعب أوفلاين</strong>')
+ .replace('<!-- OFFLINE_APP_INSTALL -->',()=>offlineInstall)
+ .replace('</head>',()=>'<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple.png"><meta name="apple-mobile-web-app-title" content="لمّة لعب أوفلاين"><style>'+offlineStyle+'</style></head>')
+ .replace('</body>',()=>'<script>'+offlineScript+'</script></body>');
+const offlineAssets={
+ '/offline/':['text/html; charset=utf-8',Buffer.from(offlineHTML).toString('base64')],
+ '/offline/manifest.webmanifest':['application/manifest+json',Buffer.from(JSON.stringify(offlineManifest)).toString('base64')]
+};
+for(const name of ['192','512','maskable','apple'])offlineAssets['/offline/icons/'+name+'.png']=assets['/icons/'+name+'.png'];
+const offlineWorker=await readFile('pwa/offline-sw.js','utf8');
+const offlineVersion=createHash('sha256').update(JSON.stringify(offlineAssets)).update(offlineWorker).digest('hex').slice(0,16);
+offlineAssets['/offline/sw.js']=['text/javascript; charset=utf-8',Buffer.from(offlineWorker.replace('__OFFLINE_VERSION__',offlineVersion)).toString('base64')];
+Object.assign(assets,offlineAssets);
+assets['/offline/index.html']=offlineAssets['/offline/'];
+
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
 await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
@@ -60,6 +89,12 @@ function pagesPaths(text){return text.replace(/\b(href|src)="\//g,`$1="${pagesBa
  .replaceAll("'/icons/",`'${pagesBase}icons/`).replaceAll("'/?room=",`'${pagesBase}?room=`);}
 await mkdir('dist/pages/arcade',{recursive:true});
 await mkdir('dist/pages/icons',{recursive:true});
+await mkdir('dist/pages/offline/icons',{recursive:true});
+for(const [path,[,contents]] of Object.entries(offlineAssets)){
+ const target=path.endsWith('/')?path+'index.html':path;
+ await writeFile('dist/pages'+target,Buffer.from(contents,'base64'));
+}
+
 await writeFile('dist/pages/index.html',pagesPaths(html.replace('__PAGES_API_ORIGIN__',JSON.stringify(pagesApiOrigin))).replace('<head>','<head><meta name="referrer" content="no-referrer">'));
 await writeFile('dist/pages/arcade/index.html',pagesPaths(arcade));
 await writeFile('dist/pages/lamma-offline.html',standalone);

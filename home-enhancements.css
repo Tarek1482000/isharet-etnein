@@ -190,3 +190,6 @@ input,textarea,select{background:#0d2030;color:var(--ink);border-color:var(--lin
  .home-hero{margin-bottom:12px;min-height:130px}
  .home-hero h1{margin-top:0}
 }
+
+.home-offline-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:50px;margin:0 0 16px;padding:9px 12px;background:#a1ebdc;color:#132f38;border-radius:12px;text-decoration:none;font-size:.9rem}
+.home-offline-entry strong{font-size:1.04rem}.home-offline-entry:focus-visible{outline:3px solid var(--gold);outline-offset:3px}

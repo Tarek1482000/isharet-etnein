@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar-EG" dir="rtl">
 <head>
-<style>html[data-offline] [data-online-only]{display:none!important}</style>
+<style>html[data-offline] [data-online-only]{display:none!important}a.arcade-offline-link{background:#94ead6;color:#102f30;border-color:#94ead6}.offline-file-link{display:inline-flex;min-height:44px;align-items:center;margin-inline:8px;color:var(--muted);font-size:.92rem}</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15102b">
@@ -168,9 +168,12 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 </head>
 <body>
 <main>
-<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/lamma-offline.html" download data-online-only>نزّل نسخة أوفلاين</a><a class="link" href="/" data-online-only>↩ اللعب الجماعي</a></div></header>
+<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/" data-online-only>↩ اللعب الجماعي</a></div></header>
 <section id="hub">
   <div class="hero"><div class="eyebrow">صالة الألعاب</div><h1 id="hub-title" tabindex="-1">العب لوحدك أو مع صحابك</h1><p>ألغاز وسباق ومنافسات على نفس الجهاز. اختار لعبة وابدأ من غير حساب.</p></div>
+  <a class="link arcade-offline-link" href="/offline/" data-online-only>العب أوفلاين · ثبّت على الموبايل</a>
+  <a class="offline-file-link" href="/lamma-offline.html" download data-online-only>نزّل ملف الكمبيوتر</a>
+  <!-- OFFLINE_APP_INSTALL -->
   <div class="daily-card" id="daily-card"><span id="daily-logo" aria-hidden="true"></span><span class="daily-copy"><small>🏅 تحدي اليوم · نفس قواعد اللعب لكل الناس</small><strong id="daily-title"></strong></span><button type="button" id="daily-play" class="primary">العب التحدي</button></div>
   <div class="browse-head"><h2>اختار لعبتك</h2><p id="game-count" role="status"></p><button type="button" id="local-games">ألعاب على نفس الجهاز · ٢–٦ لاعبين</button></div>
   <nav id="filters" class="filters" aria-label="فلترة الألعاب"><button type="button" data-filter="all" aria-pressed="true">كل الألعاب</button><button type="button" data-filter="drive" aria-pressed="false">قيادة</button><button type="button" data-filter="skill" aria-pressed="false">مهارة ورد فعل</button><button type="button" data-filter="bot" aria-pressed="false">ضد الكمبيوتر</button></nav>
