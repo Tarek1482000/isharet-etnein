@@ -174,6 +174,11 @@ async function accountRoute(request,env,ctx){
  if(!registering&&body.action!=='login')return json({error:'الطلب غير صالح.'},400);
  const username=typeof body.username==='string'?body.username.trim().normalize('NFKC'):'';
  const password=body.password;
+ const needsSignupEmail=registering&&canLinkAccountEmail(env);
+ const signupEmail=needsSignupEmail?normalizedAccountEmail(body.email):null;
+ if(needsSignupEmail&&!signupEmail){
+   return json({error:'اكتب إيميل صحيح عشان نبعت لك كود تأكيد الحساب.',code:'signup-email-invalid'},400);
+ }
  if(registering&&!validNewUsername(username))return json({error:'اسم المستخدم الجديد لازم يكون من ٣ لـ٢٢ خانة: حروف إنجليزي أو أرقام 0–9، وممكن تستخدم _ أو - من غير مسافات.'},400);
  if(!/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(username))return json({error:'اسم المستخدم من ٣ لـ٢٢ حرف أو رقم، وممكن تستخدم _ أو -.'},400);
  if(!validAccountPassword(password))return json({error:'كلمة السر من ٥ لـ١٢٨ خانة.'},400);
@@ -205,10 +210,21 @@ async function accountRoute(request,env,ctx){
  }
  const token=hex(32);
  const age=isPagesRequest(request)?8*3600:sessionAge;
+ const tokenHash=await accountHash(token);
  const session=await db.prepare('INSERT INTO account_sessions (token_hash,username_key,expires) SELECT ?,username_key,? FROM accounts WHERE username_key=? AND password_hash=?')
-   .bind(await accountHash(token),now+age*1000,usernameKey,verifiedHash).run();
+   .bind(tokenHash,now+age*1000,usernameKey,verifiedHash).run();
  if(!session.meta.changes)return json({error:'كلمة السر اتغيّرت. سجّل دخول تاني.'},409);
  const result=await accountEmailBody(env,profile,usernameKey);
+ if(signupEmail){
+   let sent=false;
+   try{
+     const attempt=await requestAccountEmailVerification(env,{email:signupEmail,tokenHash,macKey,now,stored:{
+       username_key:usernameKey,password_hash:verifiedHash
+     }});
+     sent=attempt.ok;
+   }catch{}
+   result.signupEmailVerification={email:signupEmail,sent};
+ }
  if(isPagesRequest(request))return json({...result,sessionToken:token});
  return withAccountCookie(result,token,sessionAge);
 }

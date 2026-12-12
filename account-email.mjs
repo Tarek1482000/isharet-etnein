@@ -46,6 +46,29 @@ async function sendAccountEmailCode(env,email,code,purpose='تأكيد الإي�
  }catch{return false;}
 }
 
+async function requestAccountEmailVerification(env,{email,tokenHash,macKey,now,stored}){
+ const db=env.DB;
+ const current=await db.prepare('SELECT email FROM account_emails WHERE username_key=?').bind(stored.username_key).first();
+ if(current?.email===email)return json({error:'ده الإيميل المرتبط بحسابك بالفعل.'},409);
+
+ const code=String(randomInt(1000000)).padStart(6,'0');
+ const previousCode=current?String(randomInt(1000000)).padStart(6,'0'):'';
+ const codeHash=await emailCodeHash(macKey,tokenHash,code+previousCode);
+ const claimed=await db.prepare(`INSERT INTO account_email_checks (username_key,session_hash,password_hash,email,code_hash,attempts,issued_at,expires)
+  SELECT a.username_key,s.token_hash,a.password_hash,?,?,0,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key
+  WHERE s.token_hash=? AND s.expires>? AND a.password_hash=?
+  ON CONFLICT(username_key) DO UPDATE SET session_hash=excluded.session_hash,password_hash=excluded.password_hash,email=excluded.email,
+  code_hash=excluded.code_hash,attempts=0,issued_at=excluded.issued_at,expires=excluded.expires WHERE account_email_checks.issued_at<=?`)
+   .bind(email,codeHash,now,now+emailCodeLife,tokenHash,now,stored.password_hash,now-emailCooldown).run();
+ if(!claimed.meta.changes)return json({error:'استنى دقيقة قبل ما تطلب كود جديد.',retryAfter:60},429);
+ if(!await sendAccountEmailCode(env,email,code)||(current&&!await sendAccountEmailCode(env,current.email,previousCode,'الموافقة على تغيير الإيميل'))){
+   // Leave the cooldown in place so provider outages cannot cause unbounded retries.
+   await db.prepare('UPDATE account_email_checks SET expires=? WHERE username_key=? AND code_hash=?').bind(now,stored.username_key,codeHash).run();
+   return json({error:'كود التأكيد ما اتبعتش. جرّب تاني بعد دقيقة.'},503);
+ }
+ return json({sent:true,previousEmailConfirmation:Boolean(current)});
+}
+
 async function accountEmailRoute(request,env,body){
  const db=env.DB;
  const token=sessionToken(request);
@@ -61,25 +84,7 @@ async function accountEmailRoute(request,env,body){
    const email=normalizedAccountEmail(body.email);
    if(!email)return json({error:'اكتب إيميل صحيح.'},400);
    if(!await accountAttempt(db,request,macKey,now,'email'))return accountRetry(now);
-   const current=await db.prepare('SELECT email FROM account_emails WHERE username_key=?').bind(stored.username_key).first();
-   if(current?.email===email)return json({error:'ده الإيميل المرتبط بحسابك بالفعل.'},409);
-
-   const code=String(randomInt(1000000)).padStart(6,'0');
-   const previousCode=current?String(randomInt(1000000)).padStart(6,'0'):'';
-   const codeHash=await emailCodeHash(macKey,tokenHash,code+previousCode);
-   const claimed=await db.prepare(`INSERT INTO account_email_checks (username_key,session_hash,password_hash,email,code_hash,attempts,issued_at,expires)
-    SELECT a.username_key,s.token_hash,a.password_hash,?,?,0,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key
-    WHERE s.token_hash=? AND s.expires>? AND a.password_hash=?
-    ON CONFLICT(username_key) DO UPDATE SET session_hash=excluded.session_hash,password_hash=excluded.password_hash,email=excluded.email,
-    code_hash=excluded.code_hash,attempts=0,issued_at=excluded.issued_at,expires=excluded.expires WHERE account_email_checks.issued_at<=?`)
-     .bind(email,codeHash,now,now+emailCodeLife,tokenHash,now,stored.password_hash,now-emailCooldown).run();
-   if(!claimed.meta.changes)return json({error:'استنى دقيقة قبل ما تطلب كود جديد.',retryAfter:60},429);
-   if(!await sendAccountEmailCode(env,email,code)||(current&&!await sendAccountEmailCode(env,current.email,previousCode,'الموافقة على تغيير الإيميل'))){
-     // Leave the cooldown in place so provider outages cannot cause unbounded retries.
-     await db.prepare('UPDATE account_email_checks SET expires=? WHERE username_key=? AND code_hash=?').bind(now,stored.username_key,codeHash).run();
-     return json({error:'كود التأكيد ما اتبعتش. جرّب تاني بعد دقيقة.'},503);
-   }
-   return json({sent:true,previousEmailConfirmation:Boolean(current)});
+   return requestAccountEmailVerification(env,{email,tokenHash,macKey,now,stored});
  }
 
  if(typeof body.code!=='string'||!/^\d{6}$/.test(body.code))return json({error:'اكتب كود التأكيد المكوّن من ٦ أرقام.'},400);

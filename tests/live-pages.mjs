@@ -57,6 +57,9 @@ try {
   assert.equal(await password.getAttribute('type'), 'password');
   await signup.locator('#account-form').getByLabel('اسم المستخدم',{exact:true}).fill('qa-draft');
   await password.fill('draft-password');
+  const signupEmail=signup.getByLabel('الإيميل (مطلوب)',{exact:true});
+  assert.equal(await signupEmail.evaluate(field=>field.required),true);
+  await signupEmail.fill('signup-draft@example.com');
   await gender.selectOption('unsure');
   await page.route(worker.href,async route=>{
     if(route.request().method()!=='POST')return route.continue();
@@ -69,6 +72,7 @@ try {
   await signup.getByText('في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.').waitFor();
   assert.equal(await signup.locator('#account-form').getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-draft');
   assert.equal(await password.inputValue(),'draft-password');
+  assert.equal(await signupEmail.inputValue(),'signup-draft@example.com');
   await page.unroute(worker.href);
   await signup.getByRole('heading').tap();
   assert.equal(await signup.isVisible(),true);
@@ -450,10 +454,14 @@ try {
     const body=route.request().method()==='POST'?route.request().postDataJSON():null;
     const headers={'Access-Control-Allow-Origin':base.origin};
     if(body?.action==='login'){
+      if(body.username==='legacy-no-email')return route.fulfill({json:{profile:{username:body.username,gender:'unsure'},emailLinkAvailable:true},headers});
       recoveryLoginCount++;
       return route.fulfill({json:{error:'استنى لحد ما العداد يخلص.',retryAfter:2},status:429,headers});
     }
-    if(body?.action==='register')return route.fulfill({json:{profile:{username:'qa-new-account',gender:'unsure'},emailLinkAvailable:true},headers});
+    if(body?.action==='register'){
+      assert.equal(body.email,'new-account@example.com');
+      return route.fulfill({json:{profile:{username:'qa-new-account',gender:'unsure'},emailLinkAvailable:true,signupEmailVerification:{email:body.email,sent:true}},headers});
+    }
     if(body?.action==='password-reset-request'){
       assert.equal(body.username,'qa-recovery');
       assert.equal(body.email,'recovery@example.com');
@@ -505,15 +513,23 @@ try {
   await recoveryPage.getByRole('button',{name:'اعمل حساب جديد',exact:true}).tap();
   await login.getByLabel('اسم المستخدم',{exact:true}).fill('qa-new-account');
   await login.getByLabel('كلمة السر',{exact:true}).fill('another-secret');
+  await login.getByLabel('الإيميل (مطلوب)',{exact:true}).fill('new-account@example.com');
   await login.getByLabel('الوصف (مطلوب)',{exact:true}).selectOption('unsure');
   await login.getByRole('button',{name:'اعمل الحساب',exact:true}).press('Enter');
-  const linkEmail=recoveryPage.getByRole('button',{name:'اربط إيميلك',exact:true});
-  await linkEmail.waitFor();
-  assert.equal(await recoveryPage.getByRole('button',{name:'العب كضيف',exact:true}).isVisible(),true);
+  const signupCode=recoveryPage.locator('#account-email-code');
+  await signupCode.waitFor();
+  await recoveryPage.waitForFunction(()=>document.activeElement?.id==='account-email-code');
+  assert.equal(await recoveryPage.locator('#account-email-pending').textContent(),'new-account@example.com');
   await recoveryPage.keyboard.press('Escape');
-  assert.equal(await linkEmail.isVisible(),true);
-  await linkEmail.tap();
-  await recoveryPage.locator('#account-email-address').waitFor();
+  assert.equal(await signupCode.isVisible(),true);
+  await recoveryPage.locator('#account-panel [data-close]').press('Enter');
+  await recoveryPage.getByRole('button',{name:'دخول',exact:true}).tap();
+  await login.getByLabel('اسم المستخدم',{exact:true}).fill('legacy-no-email');
+  await login.getByLabel('كلمة السر',{exact:true}).fill('legacy-secret');
+  await login.getByRole('button',{name:'سجّل دخول',exact:true}).press('Enter');
+  const legacyEmail=recoveryPage.locator('#account-email-address');
+  await legacyEmail.waitFor();
+  assert.equal(await legacyEmail.inputValue(),'');
   await recoveryPage.waitForFunction(()=>document.activeElement?.id==='account-email-address');
   await recoveryPage.close();
 

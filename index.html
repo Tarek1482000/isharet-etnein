@@ -365,7 +365,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
   <form id="account-form">
-    <p class="field-hint" id="account-register-note" hidden>اعمل حساب باسم مستخدم وكلمة سر. بعد التسجيل تقدر تربط إيميل عشان تسترجع الحساب لو نسيت كلمة السر.</p>
+    <p class="field-hint" id="account-register-note" hidden>الإيميل مطلوب للتسجيل. هنبعت لك عليه كود تأكيد من ٦ أرقام.</p>
     <div class="account-field">
       <label for="account-username">اسم المستخدم</label>
       <p class="field-hint" id="username-help">اكتب اسم المستخدم اللي سجلت بيه.</p>
@@ -378,6 +378,11 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
         <input id="account-password" name="password" dir="auto" type="password" autocomplete="current-password" minlength="5" maxlength="128" spellcheck="false" autocapitalize="none" aria-describedby="password-help account-notice" required>
         <button id="account-password-toggle" type="button" aria-controls="account-password">إظهار</button>
       </div>
+    </div>
+    <div class="account-field" id="account-signup-email-field" hidden>
+      <label for="account-signup-email">الإيميل (مطلوب)</label>
+      <p class="field-hint" id="account-signup-email-help">اكتب إيميل تقدر تفتح الوارد بتاعه.</p>
+      <input id="account-signup-email" name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" aria-describedby="account-signup-email-help account-notice" disabled>
     </div>
     <div class="account-field" id="account-gender-field" hidden>
       <label for="account-gender">الوصف (مطلوب)</label>
@@ -997,6 +1002,9 @@ const accountButton=document.querySelector('#account-button');
 const accountMode=document.querySelector('#account-mode');
 const accountSubmit=document.querySelector('#account-submit');
 const accountGender=accountForm.elements.gender;
+const signupEmailField=document.querySelector('#account-signup-email-field');
+const signupEmailInput=accountForm.elements.email;
+const offlineAccount=document.documentElement.hasAttribute('data-local-offline');
 const accountPassword=accountForm.elements.password;
 const accountPasswordToggle=document.querySelector('#account-password-toggle');
 const accountNotice=document.querySelector('#account-notice');
@@ -1027,7 +1035,11 @@ const adminIntent=!pagesApiOrigin&&query.get('admin')==='1';
 function promptForEmail(){
  if(!emailRequired())return false;
  openSheet(accountPanel,accountButton);
+ accountEmailEdit.open=true;
+ renderAccountEmail();
  setFeedback(accountNotice,'أكّد إيميلك عشان تكمّل، أو سجّل خروج والعب كضيف.','info');
+ const field=accountEmailPending?accountEmailConfirmForm.elements.code:accountEmailRequestForm.elements.email;
+ field.focus();
  return true;
 }
 const waitNotice=document.querySelector('#account-wait');
@@ -1137,7 +1149,10 @@ function renderAccount(){
  accountGender.disabled=!registering;
  accountGender.required=registering;
  document.querySelector('#account-title').textContent=profile?'حسابك':recovering?'استرجاع كلمة السر':registering?'إنشاء حساب جديد':'تسجيل الدخول';
- document.querySelector('#account-register-note').hidden=!registering;
+ const requiresSignupEmail=registering&&!offlineAccount;
+ signupEmailField.hidden=signupEmailInput.disabled=!requiresSignupEmail;
+ signupEmailInput.required=requiresSignupEmail;
+ document.querySelector('#account-register-note').hidden=!requiresSignupEmail;
  document.querySelector('#username-help').textContent=registering
    ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف إنجليزي، أرقام 0–9، أو _ و -، من غير مسافات. الكابتل والسمول نفس الاسم. مثال: Tarek_7'
    :'اكتب اسم المستخدم اللي سجلت بيه.';
@@ -1158,12 +1173,14 @@ async function accountAction(body){
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
  return readApiReply(response);
 }
-async function accountRequest(body){
- const result=await accountAction(body);
+function acceptAccountReply(result,action){
  if(!Object.hasOwn(result,'profile'))throw new GameReplyError('',502);
  if(typeof result.emailLinkAvailable==='boolean')accountEmailAvailable=result.emailLinkAvailable;
- if(pagesApiOrigin&&['register','login','logout'].includes(body?.action))pagesSession=result.sessionToken??null;
+ if(pagesApiOrigin&&['register','login','logout'].includes(action))pagesSession=result.sessionToken??null;
  return result.profile;
+}
+async function accountRequest(body){
+ return acceptAccountReply(await accountAction(body),body?.action);
 }
 function renderAccountEmail(){
  const current=document.querySelector('#account-email-current');
@@ -1246,22 +1263,33 @@ async function changeAccount(payload){
  activeButton.setAttribute('aria-busy','true');
  accountNotice.textContent='';
  try{
-   profile=await accountRequest(payload);
+   const result=await accountAction(payload);
+   profile=acceptAccountReply(result,payload.action);
+   const signup=(payload.action==='register'&&emailRequired())?result.signupEmailVerification:null;
+   if(typeof signup?.email==='string'){
+     accountEmailRequestForm.elements.email.value=signup.email;
+     accountEmailPending=signup.sent===true?signup.email:'';
+   }
    accountForm.reset();
    registering=false;
    renderAccount();
+   if(signup?.sent===false)setFeedback(accountEmailStatus,'الحساب اتعمل، بس الكود ما اتبعتش. اضغط «ابعت كود التأكيد» عشان تحاول تاني.');
    if(adminIntent&&payload.action==='login'&&profile&&!emailRequired()){
      location.assign('/admin');
      return;
    }
    if(openDialog===accountPanel){
-     if(promptForEmail())emailBegin.focus();
-     else if(adminIntent&&payload.action==='logout')accountForm.elements.username.focus();
+     if(promptForEmail())return;
+     if(adminIntent&&payload.action==='logout')accountForm.elements.username.focus();
      else if(needsNewUsername())legacyNameForm.elements.username.focus();
      else dismissSheet();
    }
  }catch(error){
    startAccountWait(error);
+   if(error.code==='signup-email-invalid'){
+     signupEmailInput.setAttribute('aria-invalid','true');
+     signupEmailInput.focus();
+   }
    setFeedback(accountNotice,userFacingError(error,'حاول تاني من نفس الشاشة.'));
    if(openDialog===accountPanel)accountNotice.scrollIntoView({block:'nearest'});
  }finally{

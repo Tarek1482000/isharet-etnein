@@ -220,7 +220,7 @@ test('Email linking requires an active session and confirms both mailboxes befor
  },configured?bindings:{});
  const password='email-test-5';
  const setup=async username=>{
-   const response=await req({action:'register',username,password,gender:'unsure'});
+   const response=await req({action:'register',username,password,gender:'unsure'},null,false);
    assert.equal(response.status,200);
    return (await response.json()).sessionToken;
  };
@@ -301,14 +301,13 @@ test('Password recovery sends only to the linked mailbox, consumes the code, and
  },bindings);
  const username='recover-test',email='recovery@example.test',password='known-from-registration',newPassword='chosen-after-recovery';
  try{
-   const registered=await req({action:'register',username,password,gender:'unsure'});
+   const registered=await req({action:'register',username,password,gender:'unsure',email});
    const {sessionToken}=await registered.json();
    const request={action:'password-reset-request',username,email};
    const invisible=await req(request);
    assert.equal(invisible.status,200);
    const reply=await invisible.json();
-   assert.equal(out.length,0);
-   assert.equal((await req({action:'email-request',email},sessionToken)).status,200);
+   assert.equal(out.length,1);
    assert.equal((await req({action:'email-confirm',code:out[0].textContent.match(/\b\d{6}\b/)[0]},sessionToken)).status,200);
    assert.deepEqual(await (await req({...request,email:'different@example.test'})).json(),reply);
    assert.equal(out.length,1);
@@ -391,9 +390,9 @@ test('Online super admin requires a verified fresh owner session and audits mana
 
 test('Signed-in players must confirm an email before playing when email delivery is configured',async()=>{
  const bindings={BREVO_API_KEY:'fixture-mailer',ACCOUNT_EMAIL_FROM:'sender@example.test'};
- const req=(path,body,token)=>localWorkerFetch(api+path,{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.61',
-  'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)},bindings);
- const account=await req('/account',{action:'register',username:'email-gate-test',password:'safe-fixture',gender:'unsure'});
+ const req=(path,body,token,env=bindings)=>localWorkerFetch(api+path,{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.61',
+  'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)},env);
+ const account=await req('/account',{action:'register',username:'email-gate-test',password:'safe-fixture',gender:'unsure'},null,{});
  const {sessionToken}=await account.json();
  const create={action:'create',name:'Guest name',mode:'xo',rounds:3};
  const refused=await req('/api',create,sessionToken);
@@ -402,4 +401,49 @@ test('Signed-in players must confirm an email before playing when email delivery
  assert.equal((await req('/api',create)).status,200);
  grantTestAdmin('email-gate-test','test-verified@example.test',Date.now());
  assert.equal((await req('/api',create,sessionToken)).status,200);
+});
+
+test('Online signup requires an email, sends one code automatically, and keeps it unverified until confirmed',async()=>{
+ const bindings={BREVO_API_KEY:'fixture-mailer',ACCOUNT_EMAIL_FROM:'sender@example.test'};
+ const normalFetch=globalThis.fetch;
+ const deliveries=[];
+ let providerStatus=201;
+ globalThis.fetch=async(url,options)=>{
+   assert.equal(String(url),'https://api.brevo.com/v3/smtp/email');
+   const data=JSON.parse(options.body);
+   deliveries.push({email:data.to[0].email,code:data.textContent.match(/\b\d{6}\b/)[0]});
+   return new Response(null,{status:providerStatus});
+ };
+ const call=(path,body,token)=>localWorkerFetch(api+path,{
+   method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.62','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+   body:JSON.stringify(body)
+ },bindings);
+ const signup={action:'register',username:'signup-email-required',password:'signup-test-password',gender:'unsure'};
+ try{
+   for(const email of [undefined,'invalid']){
+     const response=await call('/account',{...signup,email});
+     assert.equal(response.status,400);
+     assert.equal((await response.json()).code,'signup-email-invalid');
+   }
+   assert.equal(deliveries.length,0);
+   const response=await call('/account',{...signup,email:' New@EXAMPLE.test '});
+   assert.equal(response.status,200);
+   const account=await response.json();
+   assert.deepEqual(account.signupEmailVerification,{email:'new@example.test',sent:true});
+   assert.equal(account.profile.email,undefined);
+   assert.equal(deliveries[0].email,'new@example.test');
+   assert.equal((await call('/api',{action:'create',mode:'xo',rounds:3},account.sessionToken)).status,403);
+   const confirmed=await call('/account',{action:'email-confirm',code:deliveries[0].code},account.sessionToken);
+   assert.equal(confirmed.status,200);
+   assert.equal((await confirmed.json()).profile.email,'new@example.test');
+   assert.equal((await call('/api',{action:'create',mode:'xo',rounds:3},account.sessionToken)).status,200);
+
+   providerStatus=500;
+   const failed=await call('/account',{...signup,username:'signup-retry-email',email:'retry@example.test'});
+   assert.equal(failed.status,200,'A provider outage must not hide the created account');
+   const retry=await failed.json();
+   assert.deepEqual(retry.signupEmailVerification,{email:'retry@example.test',sent:false});
+   assert.ok(retry.sessionToken);
+   assert.equal(retry.profile.email,undefined);
+ }finally{globalThis.fetch=normalFetch;}
 });
