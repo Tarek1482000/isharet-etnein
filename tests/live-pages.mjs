@@ -443,12 +443,12 @@ try {
   await emailCard.getByText('updated@example.com',{exact:true}).waitFor();
   await emailCard.locator('#account-email-current').getByText('before@example.com',{exact:true}).waitFor();
   const code=emailCard.getByLabel('كود التأكيد',{exact:true});
-  const confirm=emailCard.getByRole('button',{name:'أكّد الإيميل',exact:true});
+  const confirmEmail=emailCard.getByRole('button',{name:'أكّد الإيميل',exact:true});
   await code.fill('000000');
-  await confirm.press('Enter');
+  await confirmEmail.press('Enter');
   await emailCard.getByText('الكود غلط. جرّب تاني.').waitFor();
   await code.fill('١٢٣٤٥٦');
-  await confirm.press('Enter');
+  await confirmEmail.press('Enter');
   await emailCard.getByText('الإيميل اتأكد واتربط بحسابك.').waitFor();
   await emailCard.locator('#account-email-current').getByText('updated@example.com',{exact:true}).waitFor();
 
