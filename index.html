@@ -36,15 +36,15 @@ header{min-height:48px}
 .mobile-nav button{flex:0 1 142px;min-width:0;font-size:.91rem;padding:5px 9px}
 .mobile-nav .nav-current{color:var(--gold);border-color:#a87aab}
 #unread{margin-inline-start:4px;color:var(--gold)}
-dialog{padding:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0;position:fixed;inset:auto 0 0;width:min(100%,620px);max-width:100%;max-height:min(88dvh,720px);margin:0 auto}
+dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);overflow:hidden}
 dialog::backdrop{background:#100921b8}
-.sheet-inner{display:grid;gap:10px;padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain}
+.sheet-inner{display:grid;gap:10px;width:min(100%,620px);padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0}
 .account-field{display:grid;gap:5px}
 .account-field p{margin:0 0 4px}
 .account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .account-password-row button{white-space:nowrap}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-@media(min-width:700px) and (min-height:560px){dialog{inset:0;margin:auto;height:fit-content;max-width:calc(100vw - 48px);border-radius:24px}}
+@media(min-width:700px) and (min-height:560px){dialog[open]{align-items:center}.sheet-inner{max-width:calc(100vw - 48px);border-radius:24px}}
 .sheet-inner{scroll-padding-block:76px 16px}
 .sheet-head{position:sticky;inset-block-start:0;z-index:1;background:var(--card)}
 .sheet-head h2{margin:0;font-size:1.25rem}
@@ -878,19 +878,23 @@ for(const dialog of document.querySelectorAll('dialog')){
  dialog.querySelector('.sheet-head').after(connection);
  dialog.querySelector('[data-close]').onclick=()=>dismissSheet();
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
- const onBackdrop=event=>{
-   if(event.target!==dialog)return false;
-   const {left,right,top,bottom}=dialog.getBoundingClientRect();
+ const surface=dialog.querySelector('.sheet-inner');
+ const outsideSheet=event=>{
+   const {left,right,top,bottom}=surface.getBoundingClientRect();
    return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom;
  };
- let beganOutside=false;
- dialog.addEventListener('pointerdown',event=>{beganOutside=event.isPrimary&&event.button===0&&onBackdrop(event);});
- dialog.addEventListener('pointercancel',()=>{beganOutside=false;});
- dialog.addEventListener('close',()=>{beganOutside=false;});
+ let outsidePress=null;
+ dialog.addEventListener('pointerdown',event=>{
+   if(event.isPrimary&&event.button===0){
+     outsidePress=outsideSheet(event)?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+   }
+ });
+ dialog.addEventListener('pointercancel',event=>{if(outsidePress?.id===event.pointerId)outsidePress=null;});
+ dialog.addEventListener('close',()=>{outsidePress=null;});
  dialog.addEventListener('click',event=>{
-   const dismiss=beganOutside&&onBackdrop(event);
-   beganOutside=false;
-   if(dismiss&&openDialog===dialog)dismissSheet();
+   const press=outsidePress;
+   outsidePress=null;
+   if(press&&outsideSheet(event)&&Math.hypot(event.clientX-press.x,event.clientY-press.y)<12&&openDialog===dialog)dismissSheet();
  });
 }
 const storageKey=()=> 'eshara:'+invite;

@@ -68,7 +68,7 @@ try {
   await page.unroute(worker.href);
   await signup.getByRole('heading').tap();
   assert.equal(await signup.isVisible(),true);
-  const sheet=await signup.boundingBox();
+  const sheet=await signup.locator('.sheet-inner').boundingBox();
   assert.ok(sheet.y>12,'Visible area above sheet is tappable');
   await page.mouse.move(sheet.x+sheet.width/2,sheet.y+18);
   await page.mouse.down();
@@ -83,6 +83,13 @@ try {
   await page.locator('#helpButton').tap();
   await help.waitFor();
   await page.keyboard.press('Escape');
+  await help.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!history.state?.sheet && document.activeElement?.id==='helpButton');
+  await page.locator('#helpButton').tap();
+  await help.waitFor();
+  await page.getByRole('dialog',{name:'طريقة اللعب'}).getByRole('heading').tap();
+  assert.equal(await help.isVisible(),true);
+  await page.touchscreen.tap(12,12);
   await help.waitFor({state:'hidden'});
   await page.waitForFunction(()=>!history.state?.sheet && document.activeElement?.id==='helpButton');
   await page.locator('#helpButton').tap();
