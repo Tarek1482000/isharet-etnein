@@ -286,13 +286,34 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
 .avatar{display:inline-block;width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#433451;vertical-align:middle;margin-inline-end:6px}
 .avatar.empty{color:var(--ink);font-weight:800;text-align:center;line-height:32px}
-#account-name-edit{margin-block:12px}
-.account-photo-preview{margin:4px 0 8px}
-.account-photo-preview img{display:block;width:min(100%,176px);height:auto;aspect-ratio:1;border:1px solid var(--line);border-radius:16px;background:var(--card)}
-.account-photo-preview figcaption{margin-top:5px;font-size:.85rem;color:var(--muted)}
-.avatar-controls{margin:12px 0;display:grid;gap:8px}
-.avatar-controls input{padding:7px}
-.avatar-controls .field-hint{margin:0}
+#account-panel .sheet-head{padding-block:4px}
+#account-panel:has(#account-profile:not([hidden])) .sheet-inner{max-height:min(90dvh,760px)}
+#account-profile{display:grid;gap:12px;min-width:0}
+#account-profile h3,#account-profile p{margin:0}
+.account-hero{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;padding:14px;background:#18283c;border:1px solid var(--line);border-radius:18px}
+.account-hero #account-identity{font-size:1.25rem;color:var(--ink);overflow-wrap:anywhere}
+.account-hero #account-identity bdi{font-weight:850}
+.account-hero-avatar{display:grid;place-items:center}
+.account-hero-avatar .avatar{width:64px;height:64px;margin:0;border:1px solid var(--line);line-height:62px;font-size:1.5rem}
+.account-heading{margin-block:2px 0;font-size:.92rem;font-weight:850;color:var(--muted)}
+.account-card{min-width:0;margin:0;padding:0 12px;background:#231c35;border:1px solid var(--line);border-radius:14px}
+.account-card summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding-block:8px;font-weight:800;list-style:none}
+.account-card summary::-webkit-details-marker{display:none}
+.account-card summary::after{content:'＋';font-size:1.08rem;color:var(--gold);flex:none}
+.account-card[open] summary::after{content:'−'}
+.account-card .account-summary{flex:1;min-width:0}
+.account-card .account-secondary{display:block;margin-block-start:2px;color:var(--muted);font-size:.84rem;font-weight:500;overflow-wrap:anywhere}
+.account-card .account-secondary bdi{display:inline}
+.account-card-body{padding-block:10px 12px;border-block-start:1px solid var(--line)}
+.account-card-body input,.account-card-body select{width:100%;min-width:0;min-height:48px}
+.account-actions{display:flex;flex-wrap:wrap;gap:8px}
+.account-actions button{flex:1 1 130px}
+.account-photo-preview{margin:0 auto 4px;max-width:100%;text-align:center}
+.account-photo-preview img{display:block;width:min(100%,176px);height:auto;margin:auto;aspect-ratio:1;object-fit:cover;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+.account-photo-preview figcaption{margin:6px 0 0;font-size:.85rem;color:var(--muted)}
+.account-card input[type=file]{padding:8px}
+.account-card .field-hint{margin:0}
+#account-logout{justify-self:start;margin-block-start:2px;background:transparent;color:var(--ink)}
 .friend-identity{display:grid!important;min-width:0;overflow-wrap:anywhere}
 .presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
 [data-status=online] .presence-dot{background:#71e9a7}
@@ -365,42 +386,84 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <p class="feedback-box" id="account-notice" data-action-feedback role="status" aria-atomic="true"></p>
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
-    <p id="account-identity"></p>
-    <p class="field-hint"><strong>البريد الإلكتروني</strong> · ربط الإيميل بالحساب لسه مش متاح.</p>
-    <details id="account-name-edit"><summary>غيّر اسم المستخدم</summary>
-    <form id="legacy-name-form" class="avatar-controls">
-      <p class="field-hint" id="legacy-name-help">اختار من ٣ لـ٢٢ حرف إنجليزي أو رقم، وممكن تستخدم _ أو -. أصحابك وصورتك هيفضلوا على نفس الحساب.</p>
-      <label for="legacy-new-name">اسم المستخدم الجديد</label>
-      <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help" required>
-      <label for="legacy-current-password">كلمة السر الحالية</label>
-      <input id="legacy-current-password" name="currentPassword" type="password" autocomplete="current-password" required>
-      <button type="submit" class="primary">احفظ الاسم الجديد</button>
-      <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
-    </form></details>
-    <form id="account-avatar-form" class="avatar-controls">
-      <label for="account-photo">صورة حسابك</label>
-      <p id="account-photo-help" class="field-hint">الصورة هتظهر جنب اسمك في اللعب وعند أصحابك. اختار صورة لحد ١٠ ميجابايت.</p>
-      <figure id="account-photo-figure" class="account-photo-preview" hidden>
-        <img id="account-photo-preview" alt="صورة الحساب" width="176" height="176">
-        <figcaption id="account-photo-caption"></figcaption>
-      </figure>
-      <input id="account-photo" name="photo" type="file" accept="image/*" aria-describedby="account-photo-help account-photo-status">
-      <button type="submit" disabled>احفظ الصورة</button>
-      <button type="button" id="account-photo-remove" hidden>شيل الصورة</button>
-      <p class="feedback-box" id="account-photo-status" role="status" aria-atomic="true"></p>
-    </form>
-    <details id="account-edit">
-      <summary>عدّل بياناتي</summary>
-      <form id="account-edit-form">
-        <p class="field-hint">التعديل بيتحفظ في حسابك الحالي.</p>
-        <label for="profile-gender">الوصف</label>
-        <select id="profile-gender" name="gender" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
-        <p class="field-hint" id="profile-password-help">لو عايز تغيّر كلمة السر، اكتب الحالية والجديدة. الجديدة من ٥ لـ١٢٨ خانة.</p>
+    <section class="account-hero" aria-label="بيانات حسابك">
+      <span id="account-hero-avatar" class="account-hero-avatar" aria-hidden="true"></span>
+      <div><p class="field-hint">اسم المستخدم</p><p id="account-identity"></p></div>
+    </section>
+    <h3 class="account-heading">الدخول والأمان</h3>
+    <details id="account-email-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">الإيميل<span class="account-secondary" id="account-email-current"></span></span></summary>
+      <section class="account-card-body">
+        <p class="field-hint" id="account-email-unavailable" hidden>ربط الإيميل بالحساب لسه مش متاح. جرّب ترجع هنا بعدين.</p>
+        <form id="account-email-request" hidden>
+          <p class="field-hint" id="account-email-help">هنبعت كود تأكيد للإيميل الجديد. هنربطه بعد ما تدخل الكود.</p>
+          <label for="account-email-address">الإيميل الجديد</label>
+          <input id="account-email-address" name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" aria-describedby="account-email-help account-email-status" required>
+          <label for="account-email-password">كلمة السر الحالية</label>
+          <input id="account-email-password" name="currentPassword" type="password" autocomplete="current-password" aria-describedby="account-email-status" required>
+          <button type="submit" class="primary">ابعت كود التأكيد</button>
+        </form>
+        <form id="account-email-confirm" hidden>
+          <p class="field-hint">الكود اتبعت لـ <bdi id="account-email-pending"></bdi>.</p>
+          <label for="account-email-code">كود التأكيد</label>
+          <input id="account-email-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" aria-describedby="account-email-status" required>
+          <div class="account-actions">
+            <button type="submit" class="primary">أكّد الإيميل</button>
+            <button id="account-email-retry" type="button">غيّر الإيميل أو ابعت كود تاني</button>
+          </div>
+        </form>
+        <p class="feedback-box" id="account-email-status" role="status" aria-atomic="true"></p>
+      </section>
+    </details>
+    <details id="account-name-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">غيّر اسم المستخدم</span></summary>
+      <form id="legacy-name-form" class="account-card-body">
+        <p class="field-hint" id="legacy-name-help">من ٣ لـ٢٢ حرف إنجليزي أو رقم. ينفع تستخدم _ أو -.</p>
+        <label for="legacy-new-name">اسم المستخدم الجديد</label>
+        <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help legacy-name-status" required>
+        <label for="legacy-current-password">كلمة السر الحالية</label>
+        <input id="legacy-current-password" name="currentPassword" type="password" autocomplete="current-password" aria-describedby="legacy-name-status" required>
+        <button type="submit" class="primary">احفظ الاسم الجديد</button>
+        <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details id="account-password-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">غيّر كلمة السر</span></summary>
+      <form id="account-password-form" class="account-card-body">
+        <p class="field-hint" id="profile-password-help">كلمة السر الجديدة من ٥ لـ١٢٨ خانة.</p>
         <label for="profile-current-password">كلمة السر الحالية</label>
-        <input id="profile-current-password" name="currentPassword" type="password" minlength="5" maxlength="128" autocomplete="current-password" aria-describedby="profile-password-help">
+        <input id="profile-current-password" name="currentPassword" type="password" minlength="5" maxlength="128" autocomplete="current-password" aria-describedby="profile-password-status" required>
         <label for="profile-new-password">كلمة السر الجديدة</label>
-        <input id="profile-new-password" name="newPassword" type="password" minlength="5" maxlength="128" autocomplete="new-password" aria-describedby="profile-password-help">
-        <button id="account-edit-submit" class="primary" type="submit">احفظ التعديل</button>
+        <input id="profile-new-password" name="newPassword" type="password" minlength="5" maxlength="128" autocomplete="new-password" aria-describedby="profile-password-help profile-password-status" required>
+        <button class="primary" type="submit">احفظ كلمة السر</button>
+        <p class="feedback-box" id="profile-password-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <h3 class="account-heading">الملف الشخصي</h3>
+    <details id="account-picture-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">صورة حسابك</span></summary>
+      <form id="account-avatar-form" class="account-card-body">
+        <figure id="account-photo-figure" class="account-photo-preview" hidden>
+          <img id="account-photo-preview" alt="صورة الحساب" width="176" height="176">
+          <figcaption id="account-photo-caption"></figcaption>
+        </figure>
+        <label for="account-photo">اختار صورة</label>
+        <p id="account-photo-help" class="field-hint">بتظهر جنب اسمك في اللعب وعند أصحابك. الصورة لحد ١٠ ميجابايت.</p>
+        <input id="account-photo" name="photo" type="file" accept="image/*" aria-describedby="account-photo-help account-photo-status">
+        <div class="account-actions">
+          <button type="submit" class="primary" disabled>احفظ الصورة</button>
+          <button type="button" id="account-photo-remove" hidden>شيل الصورة</button>
+        </div>
+        <p class="feedback-box" id="account-photo-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details id="account-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">الوصف<span id="account-gender-current" class="account-secondary"></span></span></summary>
+      <form id="account-edit-form" class="account-card-body">
+        <label for="profile-gender">الوصف</label>
+        <select id="profile-gender" name="gender" aria-describedby="account-edit-status" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+        <button id="account-edit-submit" class="primary" type="submit">احفظ الوصف</button>
+        <p class="feedback-box" id="account-edit-status" role="status" aria-atomic="true"></p>
       </form>
     </details>
     <button type="button" id="account-logout">سجّل خروج</button>
@@ -883,7 +946,15 @@ const accountNotice=document.querySelector('#account-notice');
 const accountLogout=document.querySelector('#account-logout');
 const accountEdit=document.querySelector('#account-edit');
 const accountEditForm=document.querySelector('#account-edit-form');
-const accountEditSubmit=document.querySelector('#account-edit-submit');
+const accountPictureEdit=document.querySelector('#account-picture-edit');
+const accountPasswordEdit=document.querySelector('#account-password-edit');
+const accountPasswordForm=document.querySelector('#account-password-form');
+const accountEmailEdit=document.querySelector('#account-email-edit');
+const accountEmailRequestForm=document.querySelector('#account-email-request');
+const accountEmailConfirmForm=document.querySelector('#account-email-confirm');
+const accountEmailStatus=document.querySelector('#account-email-status');
+const accountEmailRetry=document.querySelector('#account-email-retry');
+let accountEmailAvailable=false,accountEmailPending='';
 const accountNameEdit=document.querySelector('#account-name-edit');
 const legacyNameForm=document.querySelector('#legacy-name-form');
 const legacyNameStatus=document.querySelector('#legacy-name-status');
@@ -919,21 +990,31 @@ function showAccountPassword(visible){
  accountPasswordToggle.setAttribute('aria-label',visible?'إخفاء كلمة السر':'إظهار كلمة السر');
 }
 accountPasswordToggle.onclick=()=>showAccountPassword(accountPassword.type==='password');
-accountPanel.addEventListener('close',()=>showAccountPassword(false));
+accountPanel.addEventListener('close',()=>{
+ showAccountPassword(false);
+ for(const field of accountPanel.querySelectorAll('#account-profile input[type=password]'))field.value='';
+});
 showAccountPassword(false);
 function renderAccount(){
  resetSocial();
  accountButton.textContent=profile?'حسابي':'دخول';
  accountForm.hidden=accountMode.hidden=Boolean(profile);
  document.querySelector('#account-profile').hidden=!profile;
- document.querySelector('#account-identity').innerHTML=profile?avatarMarkup(profile.avatar,profile.username)+'<bdi>'+safe(profile.username)+'</bdi> · '+({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile.gender]??''):'';
+ document.querySelector('#account-identity').innerHTML=profile?'<bdi>'+safe(profile.username)+'</bdi>':'';
+ document.querySelector('#account-hero-avatar').innerHTML=profile?avatarMarkup(profile.avatar,profile.username):'';
+ document.querySelector('#account-gender-current').textContent=({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile?.gender]??'');
  if(needsNewUsername())accountNameEdit.open=true;
- if(!profile){accountNameEdit.open=false;legacyNameForm.reset();legacyNameStatus.textContent='';}
  avatarRemove.hidden=!profile?.avatar;
- if(!profile){avatarForm.reset();clearAvatarDraft();avatarStatus.textContent='';}
- renderAvatarPreview();
  if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
- if(!profile){accountEditForm.reset();accountEdit.open=false;}
+ if(!profile){
+   for(const section of [accountNameEdit,accountPictureEdit,accountEdit,accountPasswordEdit,accountEmailEdit])section.open=false;
+   for(const form of [legacyNameForm,avatarForm,accountEditForm,accountPasswordForm,accountEmailRequestForm,accountEmailConfirmForm])form.reset();
+   for(const status of document.querySelectorAll('#account-profile .feedback-box'))status.textContent='';
+   accountEmailPending='';
+   clearAvatarDraft();
+ }
+ renderAvatarPreview();
+ renderAccountEmail();
  document.querySelector('#account-gender-field').hidden=!registering;
  accountGender.disabled=!registering;
  accountGender.required=registering;
@@ -954,14 +1035,85 @@ function renderAccount(){
    playerName.readOnly=Boolean(profile);
  }
 }
-async function accountRequest(body){
+async function accountAction(body){
  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
  const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
- const result=await readApiReply(response);
+ return readApiReply(response);
+}
+async function accountRequest(body){
+ const result=await accountAction(body);
  if(!Object.hasOwn(result,'profile'))throw new GameReplyError('',502);
- if(pagesApiOrigin&&body&&!['profile-edit','profile-rename'].includes(body.action))pagesSession=result.sessionToken??null;
+ if(typeof result.emailLinkAvailable==='boolean')accountEmailAvailable=result.emailLinkAvailable;
+ if(pagesApiOrigin&&['register','login','logout'].includes(body?.action))pagesSession=result.sessionToken??null;
  return result.profile;
 }
+function renderAccountEmail(){
+ const current=document.querySelector('#account-email-current');
+ if(profile?.email){
+   const address=document.createElement('bdi');
+   address.dir='ltr';
+   address.textContent=profile.email;
+   current.replaceChildren(address);
+ }else current.textContent='مفيش إيميل مربوط';
+ document.querySelector('#account-email-unavailable').hidden=accountEmailAvailable;
+ document.querySelector('#account-email-pending').textContent=accountEmailPending;
+ accountEmailRequestForm.hidden=!accountEmailAvailable||Boolean(accountEmailPending);
+ accountEmailConfirmForm.hidden=!accountEmailAvailable||!accountEmailPending;
+}
+async function submitAccountEmail(form,action){
+ if(accountBusy||!profile||!accountEmailAvailable)return;
+ const payload=Object.fromEntries(new FormData(form));
+ if(action==='email-confirm'){
+   payload.code=payload.code.trim().replace(/[٠-٩]/g,digit=>'٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[۰-۹]/g,digit=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+   if(!/^\d{6}$/.test(payload.code)){
+     setFeedback(accountEmailStatus,'اكتب كود التأكيد المكوّن من ٦ أرقام.');
+     form.elements.code.focus();
+     return;
+   }
+ }
+ accountBusy=true;
+ const button=form.querySelector('[type=submit]');
+ button.disabled=accountEmailRetry.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ setFeedback(accountEmailStatus,action==='email-request'?'بنبعت كود التأكيد…':'بنتأكد من الكود…','info');
+ try{
+   const result=await accountAction({action,...payload});
+   if(action==='email-request'){
+     if(result.sent!==true)throw new GameReplyError('',502);
+     accountEmailPending=payload.email.trim();
+     accountEmailRequestForm.elements.currentPassword.value='';
+     accountEmailConfirmForm.reset();
+     renderAccountEmail();
+     setFeedback(accountEmailStatus,'');
+     if(accountPanel.open&&accountEmailEdit.open)accountEmailConfirmForm.elements.code.focus();
+   }else{
+     if(typeof result.profile?.email!=='string')throw new GameReplyError('',502);
+     profile={...profile,...result.profile};
+     accountEmailPending='';
+     accountEmailRequestForm.reset();
+     accountEmailConfirmForm.reset();
+     renderAccount();
+     setFeedback(accountEmailStatus,'الإيميل اتأكد واتربط بحسابك.','success');
+     if(accountPanel.open&&accountEmailEdit.open)accountEmailEdit.querySelector('summary').focus();
+   }
+ }catch(error){
+   setFeedback(accountEmailStatus,userFacingError(error));
+ }finally{
+   accountBusy=false;
+   button.disabled=accountEmailRetry.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+}
+for(const [form,action] of [[accountEmailRequestForm,'email-request'],[accountEmailConfirmForm,'email-confirm']]){
+ form.onsubmit=event=>{event.preventDefault();submitAccountEmail(form,action);};
+}
+accountEmailRetry.onclick=()=>{
+ accountEmailPending='';
+ accountEmailConfirmForm.reset();
+ setFeedback(accountEmailStatus,'');
+ renderAccountEmail();
+ accountEmailRequestForm.elements.email.focus();
+};
 async function changeAccount(payload){
  if(accountBusy)return;
  accountBusy=true;
@@ -1024,7 +1176,7 @@ async function saveAvatar(remove){
  accountBusy=true;
  const button=remove?avatarRemove:avatarSave;
  for(const control of avatarForm.elements)control.disabled=true;
- accountLogout.disabled=accountEditSubmit.disabled=true;
+ accountLogout.disabled=true;
  button.setAttribute('aria-busy','true');
  avatarStatus.dataset.kind='info';
  avatarStatus.textContent='بنحفظ الصورة…';
@@ -1047,7 +1199,7 @@ async function saveAvatar(remove){
    accountBusy=false;
    for(const control of avatarForm.elements)control.disabled=false;
    avatarSave.disabled=!avatarDraft;
-   accountLogout.disabled=accountEditSubmit.disabled=false;
+   accountLogout.disabled=false;
    button.removeAttribute('aria-busy');
  }
 }
@@ -1093,32 +1245,33 @@ legacyNameForm.onsubmit=async event=>{
    button.removeAttribute('aria-busy');
  }
 };
-accountEditForm.onsubmit=async event=>{
- event.preventDefault();
- if(accountBusy||!profile)return;
- const {gender,currentPassword,newPassword}=Object.fromEntries(new FormData(accountEditForm));
- if(Boolean(currentPassword)!==Boolean(newPassword)){
-   accountNotice.textContent='لو هتغيّر كلمة السر، اكتب الحالية والجديدة.';
-   return;
- }
- accountBusy=true;
- accountEditSubmit.disabled=accountLogout.disabled=true;
- accountEditSubmit.setAttribute('aria-busy','true');
- accountNotice.textContent='';
- try{
-   profile={...profile,...await accountRequest({action:'profile-edit',gender,currentPassword,newPassword})};
-   accountEditForm.reset();
-   accountEdit.open=false;
-   renderAccount();
-   accountNotice.dataset.kind='success';
-   accountNotice.textContent='اتحفظ تعديل بياناتك.';
- }catch(error){setFeedback(accountNotice,userFacingError(error));}
- finally{
-   accountBusy=false;
-   accountEditSubmit.disabled=accountLogout.disabled=false;
-   accountEditSubmit.removeAttribute('aria-busy');
- }
-};
+for(const [form,statusId,success] of [
+ [accountEditForm,'account-edit-status','الوصف اتحفظ.'],
+ [accountPasswordForm,'profile-password-status','كلمة السر اتغيّرت. استخدم الكلمة الجديدة في تسجيل الدخول.']
+]){
+ const status=document.querySelector('#'+statusId);
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   if(accountBusy||!profile)return;
+   const fields=Object.fromEntries(new FormData(form));
+   accountBusy=true;
+   const button=form.querySelector('[type=submit]');
+   button.disabled=accountLogout.disabled=true;
+   button.setAttribute('aria-busy','true');
+   setFeedback(status,'بنحفظ التعديل…','info');
+   try{
+     profile={...profile,...await accountRequest({action:'profile-edit',gender:profile.gender,...fields})};
+     if(form===accountPasswordForm)form.reset();
+     renderAccount();
+     setFeedback(status,success,'success');
+   }catch(error){setFeedback(status,userFacingError(error));}
+   finally{
+     accountBusy=false;
+     button.disabled=accountLogout.disabled=false;
+     button.removeAttribute('aria-busy');
+   }
+ };
+}
 window.addEventListener('pageshow',async()=>{
  if(accountBusy)return;
  try{

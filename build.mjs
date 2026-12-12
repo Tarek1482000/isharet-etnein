@@ -27,6 +27,7 @@ const multiplayerExtra = await readFile('multiplayer-extra.mjs','utf8');
 const sketch = await readFile('sketch.mjs','utf8');
 const social = await readFile('social.mjs','utf8');
 const accounts = await readFile('accounts.mjs','utf8');
+const accountEmail = await readFile('account-email.mjs','utf8');
 const supabaseQueries = await readFile('supabase-queries.mjs','utf8');
 const supabaseDb = await readFile('supabase-db.mjs','utf8');
 const paths = [
@@ -42,7 +43,7 @@ assets['/arcade']=['text/html; charset=utf-8',Buffer.from(arcade).toString('base
 assets['/arcade.mjs']=['text/javascript; charset=utf-8',await readFile('arcade.mjs','base64')];
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
 // The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
 const pagesBase='/isharet-etnein/';
 const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';

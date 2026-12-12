@@ -1,6 +1,7 @@
 // Pure game rules shared by the arcade UI and automated tests.
 export const W=600,H=420;
 export const tableStars=[7,14,21];
+export const pairDeckSizes=[4,8,12];
 function flipPanel(board,index){
  const x=index%4,y=Math.floor(index/4);
  for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
@@ -10,7 +11,7 @@ function flipPanel(board,index){
   }
  }
 }
-export function newTableGame(mode,players=1,seed){
+export function newTableGame(mode,players=1,seed,pairCount=8){
  const size=Number.isInteger(players)?Math.min(6,Math.max(1,players)):1;
  const rng=initialSeed(seed);
  const game={mode,seed:rng,rng,turn:0,moves:0,done:false,scores:Array(size).fill(0)};
@@ -19,12 +20,13 @@ export function newTableGame(mode,players=1,seed){
   for(let i=0;i<5;i++)flipPanel(game.board,Math.floor(random(game)*16));
   if(!game.board.some(Boolean))flipPanel(game.board,5);
  }else if(mode==='pairs'){
-  game.cards=Array.from({length:16},(_,i)=>i%8);
-  for(let i=15;i>0;i--){
+  const pairs=pairDeckSizes.includes(pairCount)?pairCount:8;
+  game.cards=Array.from({length:pairs*2},(_,i)=>i%pairs);
+  for(let i=game.cards.length-1;i>0;i--){
    const j=Math.floor(random(game)*(i+1));
    [game.cards[i],game.cards[j]]=[game.cards[j],game.cards[i]];
   }
-  game.open=[];game.matched=Array(16).fill(false);
+  game.open=[];game.matched=Array(game.cards.length).fill(false);
  }else if(mode==='stars'){
   game.position=0;
  }else throw new RangeError('Unknown table game');
@@ -50,7 +52,7 @@ export function moveTableGame(game,move){
   game.open=[];game.turn=(game.turn+1)%game.scores.length;
   return true;
  }
- if(!Number.isInteger(move)||move<0||move>=16||game.matched[move]||game.open.includes(move)||game.open.length===2)return false;
+ if(!Number.isInteger(move)||move<0||move>=game.cards.length||game.matched[move]||game.open.includes(move)||game.open.length===2)return false;
  game.open.push(move);
  if(game.open.length===2){
   game.moves++;
@@ -90,12 +92,12 @@ function collision(x,y,a,walls){
 export function driveStep(s,input,dt){
  if(s.done)return s;
  dt=clamp(dt,0,.05);s.time+=dt;s.stop=Math.max(0,s.stop-dt);
- const throttle=Number(Boolean(input.up))-Number(Boolean(input.down));
+ const throttle=input.up||input.down?Number(Boolean(input.up))-Number(Boolean(input.down)):clamp(input.throttle??0,-1,1);
  const topSpeed=s.mode==='parking'?78:95;
- const target=input.brake?0:throttle>0?topSpeed:throttle<0?-42:0;
+ const target=input.brake?0:throttle*(throttle<0?42:topSpeed);
  const rate=input.brake?260:!throttle||s.v*throttle<0?150:throttle>0?76:62;
  s.v=approach(s.v,target,rate,dt);
- const turn=Number(Boolean(input.right))-Number(Boolean(input.left));
+ const turn=input.right||input.left?Number(Boolean(input.right))-Number(Boolean(input.left)):clamp(input.steer??0,-1,1);
  const speed=Math.abs(s.v);
  const steering=Math.min(speed/22,1)*Math.max(.7,1-Math.max(0,speed-22)/160);
  const a=s.a+turn*2.65*dt*Math.sign(s.v)*steering;
@@ -126,10 +128,11 @@ export function driveScore(s){
 export function newRace(difficulty='normal'){return {lane:1,x:1,time:0,distance:0,bot:0,speed:0,hits:0,done:false,cool:0,flash:0,botLane:2,botX:2,botSpeed:0,botHits:0,botCool:0,difficulty,obstacles:Array.from({length:22},(_,i)=>({at:125+i*98,lane:(i*7+Math.floor(i/3))%3,hit:false,botHit:false}))};}
 export function raceStep(s,input,dt){
  if(s.done)return s;dt=clamp(dt,0,.05);s.time+=dt;s.cool=Math.max(0,s.cool-dt);
- const turn=Number(Boolean(input.right))-Number(Boolean(input.left));
+ const turn=input.right||input.left?Number(Boolean(input.right))-Number(Boolean(input.left)):Number.isInteger(input.lane)?Math.sign(input.lane-s.lane):0;
  if(!s.cool&&turn){s.lane=clamp(s.lane+turn,0,2);s.cool=.22;}
  s.x+=(s.lane-s.x)*Math.min(1,dt*15);
- const target=input.brake?32:input.up?168:108;
+ const throttle=clamp(input.throttle??0,-1,1);
+ const target=input.brake?32:input.up?168:108+throttle*(throttle<0?76:60);
  s.speed=approach(s.speed,target,input.brake?220:s.speed>target?145:92,dt);
  s.distance+=s.speed*dt;s.flash=Math.max(0,s.flash-dt);
  // The computer has its own car, look-ahead, lane changes and collision state.

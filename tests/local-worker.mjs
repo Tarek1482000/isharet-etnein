@@ -16,7 +16,10 @@ const DB={prepare,batch:async statements=>{
  sqlite.exec('BEGIN');try{const results=await Promise.all(statements.map(statement=>statement.run()));sqlite.exec('COMMIT');return results;}
  catch(error){sqlite.exec('ROLLBACK');throw error;}
 }};
-globalThis.fetch=async(input,init)=>worker.fetch(new Request(input,init),{DB,ACCOUNT_PASSWORD_PEPPER:'test-only-not-a-production-secret'},undefined);
+export function localWorkerFetch(input,init,bindings={}){
+ return worker.fetch(new Request(input,init),{DB,ACCOUNT_PASSWORD_PEPPER:'test-only-not-a-production-secret',...bindings},undefined);
+}
+globalThis.fetch=(input,init)=>localWorkerFetch(input,init);
 process.env.TEST_SOCIAL='1';
 
 export function seedLegacyAccount(username,source){

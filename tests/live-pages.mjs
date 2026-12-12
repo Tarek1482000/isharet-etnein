@@ -204,6 +204,18 @@ try {
   assert.equal(await result.locator('strong').textContent(),'نقطك: 1');
   assert.equal(await result.getAttribute('data-result'),'complete');
   assert.equal(await reaction.evaluate(()=>JSON.parse(localStorage.getItem('lamma:arcade:records')).reaction[0].score),1);
+  assert.equal(await result.locator('.score-record').textContent(),'أفضل نتيجة ليك: 1');
+  await reaction.locator('#restart').tap();
+  await reaction.locator('#pause').tap();
+  for(let i=0;i<40&&!(await reactionPad.evaluate(button=>button.classList.contains('go')));i++)await reaction.clock.runFor(80);
+  assert.equal(await reactionPad.evaluate(button=>button.classList.contains('go')),true);
+  await reactionPad.tap();
+  for(let round=1;round<5;round++){
+    await reaction.clock.runFor(900);
+    await reactionPad.tap();
+  }
+  await reaction.clock.runFor(900);
+  assert.match(await result.locator('.score-record').textContent(),/كسرت رقمك بـ [1-9][0-9]* نقطة/);
   await reaction.close();
   for(const viewport of [{width:320,height:568},{width:667,height:375}]){
     const controls=await browser.newPage({viewport,isMobile:true,hasTouch:true});
@@ -257,9 +269,30 @@ try {
     await controls.waitForFunction(()=>!document.querySelector('[data-key="up"]').classList.contains('active'));
     await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
       stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)===0));
-    await touch.detach();
     await controls.locator('#pause').tap();
     assert.equal(await brake.isDisabled(),true);
+    if(viewport.width===320){
+      const drag=controls.getByRole('button',{name:'التحكم بالسحب',exact:true});
+      assert.equal(await drag.getAttribute('aria-pressed'),'false');
+      await drag.tap();
+      assert.equal(await drag.getAttribute('aria-pressed'),'true');
+      await controls.locator('#pause').tap();
+      assert.equal(await forward.isEnabled(),true);
+      const box=await area.boundingBox();
+      const x=box.x+box.width/2,y=box.y+box.height*.65;
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+16,y:y-28}]});
+      await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
+        stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)>20));
+      assert.ok(Number(await speed.textContent())<40,'A short drag allows partial throttle');
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+16,y:y-55}]});
+      await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
+        stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)>50));
+      await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+      await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
+        stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)===0));
+    }
+    await touch.detach();
     await controls.close();
   }
   await page.goto(new URL('arcade/?game=connect4&opponent=local',base).href,{waitUntil:'domcontentloaded'});
@@ -375,19 +408,52 @@ try {
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
-  const profilePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const profilePage=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  let accountUsername='qa_profile',accountEmail='before@example.com',pendingEmail;
   await profilePage.route(worker.href,async route=>{
     const request=route.request();
     if(request.method()==='OPTIONS')return route.continue();
     const data=request.method()==='POST'?request.postDataJSON():null;
-    if(data)assert.equal(data.action,'profile-rename');
-    await route.fulfill({json:{profile:{username:data?.username??'qa_profile',gender:'unsure',avatar:null}},
-      headers:{'Access-Control-Allow-Origin':base.origin}});
+    const headers={'Access-Control-Allow-Origin':base.origin};
+    if(data?.action==='email-request'){
+      assert.equal(data.currentPassword,'qa-password');
+      pendingEmail=data.email;
+      return route.fulfill({json:{sent:true},headers});
+    }
+    if(data?.action==='email-confirm'){
+      if(data.code!=='123456')return route.fulfill({status:400,json:{error:'الكود غلط. جرّب تاني.'},headers});
+      accountEmail=pendingEmail;
+    }else if(data?.action==='profile-rename')accountUsername=data.username;
+    else if(data?.action==='profile-edit'){
+      assert.equal(data.currentPassword,'qa-password');
+      assert.equal(data.newPassword,'new-password');
+    }else assert.equal(data,null);
+    await route.fulfill({json:{profile:{username:accountUsername,gender:'unsure',avatar:null,email:accountEmail},emailLinkAvailable:true},headers});
   });
   await profilePage.goto(base.href,{waitUntil:'domcontentloaded'});
   await profilePage.getByRole('button',{name:'حسابي',exact:true}).tap();
   const settings=profilePage.locator('#account-panel');
-  await settings.getByText(/ربط الإيميل بالحساب لسه مش متاح/).waitFor();
+  const emailCard=settings.locator('#account-email-edit');
+  await emailCard.getByText('before@example.com',{exact:true}).waitFor();
+  assert.equal(await settings.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
+  await emailCard.locator('summary').tap();
+  await emailCard.getByLabel('الإيميل الجديد',{exact:true}).fill('updated@example.com');
+  await emailCard.getByLabel('كلمة السر الحالية',{exact:true}).fill('qa-password');
+  await emailCard.getByRole('button',{name:'ابعت كود التأكيد',exact:true}).press('Enter');
+  await emailCard.getByText('updated@example.com',{exact:true}).waitFor();
+  await emailCard.locator('#account-email-current').getByText('before@example.com',{exact:true}).waitFor();
+  const code=emailCard.getByLabel('كود التأكيد',{exact:true});
+  const confirm=emailCard.getByRole('button',{name:'أكّد الإيميل',exact:true});
+  await code.fill('000000');
+  await confirm.press('Enter');
+  await emailCard.getByText('الكود غلط. جرّب تاني.').waitFor();
+  await code.fill('١٢٣٤٥٦');
+  await confirm.press('Enter');
+  await emailCard.getByText('الإيميل اتأكد واتربط بحسابك.').waitFor();
+  await emailCard.locator('#account-email-current').getByText('updated@example.com',{exact:true}).waitFor();
+
+  await settings.getByText('صورة حسابك',{exact:true}).tap();
+  assert.equal(await emailCard.getAttribute('open'),null);
   const picture=await profilePage.evaluate(()=>{
     const canvas=document.createElement('canvas');
     canvas.width=16;canvas.height=10;
@@ -400,12 +466,19 @@ try {
   await profilePage.waitForFunction(()=>document.querySelector('#account-photo-preview').naturalWidth===10);
   assert.ok((await preview.boundingBox()).width>=140);
   assert.equal(await settings.getByRole('button',{name:'احفظ الصورة',exact:true}).isEnabled(),true);
-  await settings.getByText('غيّر اسم المستخدم',{exact:true}).click();
+
+  await settings.getByText('غيّر اسم المستخدم',{exact:true}).tap();
   await settings.getByLabel('اسم المستخدم الجديد',{exact:true}).fill('qa_renamed');
   await settings.locator('#legacy-current-password').fill('qa-password');
   await settings.getByRole('button',{name:'احفظ الاسم الجديد',exact:true}).press('Enter');
   await settings.getByText(/استخدم الاسم الجديد في تسجيل الدخول/).waitFor();
   assert.match(await settings.locator('#account-identity').textContent(),/qa_renamed/);
+
+  await settings.getByText('غيّر كلمة السر',{exact:true}).tap();
+  await settings.locator('#profile-current-password').fill('qa-password');
+  await settings.locator('#profile-new-password').fill('new-password');
+  await settings.getByRole('button',{name:'احفظ كلمة السر',exact:true}).press('Enter');
+  await settings.getByText('كلمة السر اتغيّرت. استخدم الكلمة الجديدة في تسجيل الدخول.').waitFor();
   await profilePage.close();
   console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four, order cards, drawing and chat.');
 } finally {

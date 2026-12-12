@@ -29,6 +29,23 @@ test('Pairs gives a matched pair to the current player and passes a miss to the 
  assert.equal(moveTableGame(g,'next'),true);
  assert.equal(g.turn,1);
 });
+test('Pairs supports quick, classic, and challenge decks and awards every pair once',()=>{
+ for(const count of [4,8,12]){
+   const g=newTableGame('pairs',1,42,count);
+   assert.equal(g.cards.length,count*2);
+   assert.deepEqual(g.cards,newTableGame('pairs',1,42,count).cards);
+   assert.equal(moveTableGame(g,count*2),false);
+   for(let card=0;card<count;card++){
+     const indices=g.cards.flatMap((value,index)=>value===card?[index]:[]);
+     assert.equal(indices.length,2);
+     for(const index of indices)assert.equal(moveTableGame(g,index),true);
+   }
+   assert.equal(g.done,true);
+   assert.equal(g.scores[0],count);
+   assert.equal(g.moves,count);
+ }
+ assert.equal(newTableGame('pairs',1,42,99).cards.length,16);
+});
 test('Stars rotates all four players and awards only exact landing tiles',()=>{
  const g=newTableGame('stars',4);
  for(let i=0;i<7;i++)assert.ok(moveTableGame(g,3));
@@ -58,6 +75,23 @@ test('Parking pedals build speed gradually, release coasts to a stop, and brake 
  step(s,{},30);step(brake,{up:true,brake:true},30);
  assert.equal(s.v,0);assert.equal(brake.v,0);assert.ok(s.y<y);assert.ok(brake.y>s.y);
  step(s,{down:true},60);assert.ok(s.v<0&&s.v>-50);assert.ok(s.y>y);
+});
+test('Driving drag can steer and meter speed independently of the pedals',()=>{
+ const s=newDrive('parking');
+ const startAngle=s.a;
+ for(let i=0;i<65;i++) driveStep(s,{throttle:.35,steer:.3},.02);
+ assert.ok(s.v>25&&s.v<30);
+ assert.ok(s.a>startAngle+.2);
+ for(let i=0;i<15;i++) driveStep(s,{throttle:1,brake:true},.02);
+ assert.equal(s.v,0);
+ const race=newRace();
+ race.obstacles=[];
+ for(let i=0;i<80;i++) raceStep(race,{lane:2,throttle:.5},.02);
+ assert.equal(race.lane,2);
+ assert.ok(race.speed>130&&race.speed<145);
+ for(let i=0;i<60;i++) raceStep(race,{lane:0,throttle:-.5},.02);
+ assert.equal(race.lane,0);
+ assert.ok(race.speed>65&&race.speed<75);
 });
 test('Holding the accelerator against one wall counts as one impact',()=>{
  const s=newDrive('parking');
