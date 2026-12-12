@@ -31,15 +31,15 @@ async function emailCodeHash(macKey,tokenHash,code){
  return new Uint8Array(tag).toHex();
 }
 
-async function sendAccountEmailCode(env,email,code){
+async function sendAccountEmailCode(env,email,code,purpose='تأكيد الإيميل'){
  try{
    const sent=await fetch('https://api.brevo.com/v3/smtp/email',{
      method:'POST',signal:AbortSignal.timeout(8000),
      headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},
      body:JSON.stringify({
        sender:{email:env.ACCOUNT_EMAIL_FROM.trim(),name:'لمّة لعب'},to:[{email}],
-       subject:'كود تأكيد الإيميل في لمّة لعب',
-       textContent:'كود تأكيد الإيميل هو '+code+'. الكود صالح لمدة ١٥ دقيقة. لو ما طلبتش الكود، تجاهل الرسالة.'
+       subject:'كود '+purpose+' في لمّة لعب',
+       textContent:'كود '+purpose+' هو '+code+'. الكود صالح لمدة ١٥ دقيقة. لو ما طلبتش الكود، تجاهل الرسالة.'
      })
    });
    return sent.status===201;
@@ -60,32 +60,33 @@ async function accountEmailRoute(request,env,body){
  if(body.action==='email-request'){
    const email=normalizedAccountEmail(body.email);
    if(!email)return json({error:'اكتب إيميل صحيح.'},400);
-   if(!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية.'},400);
-   if(!await accountAttempt(db,request,macKey,now))return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
-   const digest=await passwordHash(body.currentPassword,stored.salt,macKey);
-   if(!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'كلمة السر الحالية غلط.'},403);
+   if(!await accountAttempt(db,request,macKey,now,'email'))return accountRetry(now);
    const current=await db.prepare('SELECT email FROM account_emails WHERE username_key=?').bind(stored.username_key).first();
    if(current?.email===email)return json({error:'ده الإيميل المرتبط بحسابك بالفعل.'},409);
 
    const code=String(randomInt(1000000)).padStart(6,'0');
-   const codeHash=await emailCodeHash(macKey,tokenHash,code);
+   const previousCode=current?String(randomInt(1000000)).padStart(6,'0'):'';
+   const codeHash=await emailCodeHash(macKey,tokenHash,code+previousCode);
    const claimed=await db.prepare(`INSERT INTO account_email_checks (username_key,session_hash,password_hash,email,code_hash,attempts,issued_at,expires)
     SELECT a.username_key,s.token_hash,a.password_hash,?,?,0,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key
     WHERE s.token_hash=? AND s.expires>? AND a.password_hash=?
     ON CONFLICT(username_key) DO UPDATE SET session_hash=excluded.session_hash,password_hash=excluded.password_hash,email=excluded.email,
     code_hash=excluded.code_hash,attempts=0,issued_at=excluded.issued_at,expires=excluded.expires WHERE account_email_checks.issued_at<=?`)
      .bind(email,codeHash,now,now+emailCodeLife,tokenHash,now,stored.password_hash,now-emailCooldown).run();
-   if(!claimed.meta.changes)return json({error:'استنى دقيقة قبل ما تطلب كود جديد.'},429);
-   if(!await sendAccountEmailCode(env,email,code)){
+   if(!claimed.meta.changes)return json({error:'استنى دقيقة قبل ما تطلب كود جديد.',retryAfter:60},429);
+   if(!await sendAccountEmailCode(env,email,code)||(current&&!await sendAccountEmailCode(env,current.email,previousCode,'الموافقة على تغيير الإيميل'))){
      // Leave the cooldown in place so provider outages cannot cause unbounded retries.
      await db.prepare('UPDATE account_email_checks SET expires=? WHERE username_key=? AND code_hash=?').bind(now,stored.username_key,codeHash).run();
      return json({error:'كود التأكيد ما اتبعتش. جرّب تاني بعد دقيقة.'},503);
    }
-   return json({sent:true});
+   return json({sent:true,previousEmailConfirmation:Boolean(current)});
  }
 
  if(typeof body.code!=='string'||!/^\d{6}$/.test(body.code))return json({error:'اكتب كود التأكيد المكوّن من ٦ أرقام.'},400);
- const codeHash=await emailCodeHash(macKey,tokenHash,body.code);
+ const current=await db.prepare('SELECT email FROM account_emails WHERE username_key=?').bind(stored.username_key).first();
+ const previousCode=current?body.previousCode:'';
+ if(current&&(typeof previousCode!=='string'||!/^\d{6}$/.test(previousCode)))return json({error:'اكتب كود الموافقة اللي اتبعت لإيميلك الحالي.'},400);
+ const codeHash=await emailCodeHash(macKey,tokenHash,body.code+previousCode);
  const pending=await db.prepare(`UPDATE account_email_checks SET attempts=attempts+1
   WHERE username_key=? AND session_hash=? AND password_hash=? AND expires>? AND attempts<5 RETURNING code_hash`)
    .bind(stored.username_key,tokenHash,stored.password_hash,now).first();
@@ -104,4 +105,59 @@ async function accountEmailRoute(request,env,body){
  ]);
  if(!linked.meta.changes)return json({error:'الكود اتقفل أو الإيميل مرتبط بحساب تاني. اطلب كود جديد بإيميل متاح.'},409);
  return json(await accountEmailBody(env,publicAccount(await accountProfile(db,request)),stored.username_key));
+}
+
+const recoveryMessage='لو الاسم والإيميل متطابقين مع حساب عليه إيميل متأكد، هيوصلك كود خلال شوية.';
+const validRecoveryName=value=>typeof value==='string'&&/^[\p{Script=Arabic}\p{Script=Latin}\p{Nd}_-]{3,22}$/u.test(value);
+async function accountPasswordReset(request,env,ctx,body){
+ if(!canLinkAccountEmail(env))return json({error:'استرجاع كلمة السر مش متاح مؤقتًا.'},503);
+ const email=normalizedAccountEmail(body.email);
+ const username=typeof body.username==='string'?body.username.trim().normalize('NFKC').toLowerCase():'';
+ if(!email||!validRecoveryName(username))return json({error:'اكتب اسم المستخدم والإيميل المرتبط بحسابك.'},400);
+ const db=env.DB,now=Date.now(),key=await accountMacKey(env.ACCOUNT_PASSWORD_PEPPER);
+ const requesting=body.action==='password-reset-request';
+ if(!await accountAttempt(db,request,key,now,requesting?'recovery-send':'recovery-confirm'))return accountRetry(now);
+ const getAccount=()=>db.prepare(`SELECT a.username_key,a.password_hash FROM accounts a
+  JOIN account_emails e ON e.username_key=a.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key
+  WHERE e.email=? AND COALESCE(n.handle,a.username_key)=?`).bind(email,username).first();
+ if(requesting){
+   const send=async()=>{
+     const account=await getAccount();
+     if(!account)return;
+     const code=String(randomInt(100000000)).padStart(8,'0');
+     const hash=await emailCodeHash(key,'password-reset:'+email,code);
+     const claimed=await db.prepare(`INSERT INTO account_password_resets (username_key,email,password_hash,code_hash,attempts,issued_at,expires)
+      VALUES (?,?,?,?,0,?,?) ON CONFLICT(username_key) DO UPDATE SET email=excluded.email,password_hash=excluded.password_hash,
+      code_hash=excluded.code_hash,attempts=0,issued_at=excluded.issued_at,expires=excluded.expires WHERE account_password_resets.issued_at<=?`)
+       .bind(account.username_key,email,account.password_hash,hash,now,now+emailCodeLife,now-emailCooldown).run();
+     if(claimed.meta.changes&&!await sendAccountEmailCode(env,email,code,'استرجاع كلمة السر')){
+       await db.prepare('UPDATE account_password_resets SET expires=? WHERE username_key=? AND code_hash=?').bind(now,account.username_key,hash).run();
+     }
+   };
+   const delivery=send().catch(()=>{});
+   if(ctx?.waitUntil)ctx.waitUntil(delivery);
+   else await delivery;
+   return json({sent:true,message:recoveryMessage});
+ }
+ if(typeof body.code!=='string'||!/^\d{8}$/.test(body.code)||!validAccountPassword(body.newPassword))return json({error:'اكتب الكود من ٨ أرقام وكلمة سر من ٥ لـ١٢٨ خانة.'},400);
+ const invalid=()=>json({error:'الكود غلط أو انتهت صلاحيته. راجع الإيميل أو اطلب كود جديد.'},400);
+ const account=await getAccount();
+ if(!account)return invalid();
+ const pending=await db.prepare(`UPDATE account_password_resets SET attempts=attempts+1
+  WHERE username_key=? AND email=? AND password_hash=? AND expires>? AND attempts<5 RETURNING code_hash`)
+   .bind(account.username_key,email,account.password_hash,now).first();
+ const hash=await emailCodeHash(key,'password-reset:'+email,body.code);
+ if(!pending||!timingSafeEqual(Uint8Array.fromHex(hash),Uint8Array.fromHex(pending.code_hash)))return invalid();
+ const salt=hex(16),password=(await passwordHash(body.newPassword,salt,key)).toString('hex');
+ const [saved]=await db.batch([
+   db.prepare(`UPDATE accounts SET salt=?,password_hash=? WHERE username_key=? AND password_hash=?
+     AND EXISTS (SELECT 1 FROM account_password_resets WHERE username_key=? AND code_hash=? AND expires>?)
+     AND EXISTS (SELECT 1 FROM account_emails WHERE username_key=? AND email=?)`)
+     .bind(salt,password,account.username_key,account.password_hash,account.username_key,hash,Date.now(),account.username_key,email),
+   db.prepare('DELETE FROM account_sessions WHERE username_key=? AND EXISTS (SELECT 1 FROM accounts WHERE username_key=? AND password_hash=?)')
+     .bind(account.username_key,account.username_key,password),
+   db.prepare('DELETE FROM account_password_resets WHERE username_key=? AND code_hash=? AND EXISTS (SELECT 1 FROM accounts WHERE username_key=? AND password_hash=?)')
+     .bind(account.username_key,hash,account.username_key,password)
+ ]);
+ return saved.meta.changes?json({reset:true}):invalid();
 }

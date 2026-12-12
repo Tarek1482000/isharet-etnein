@@ -415,6 +415,55 @@ try {
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
+  const recoveryPage=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  let recoveryLoginCount=0;
+  await recoveryPage.route(worker.href,async route=>{
+    if(route.request().method()==='OPTIONS')return route.continue();
+    const body=route.request().method()==='POST'?route.request().postDataJSON():null;
+    const headers={'Access-Control-Allow-Origin':base.origin};
+    if(body?.action==='login'){
+      recoveryLoginCount++;
+      return route.fulfill({json:{error:'استنى لحد ما العداد يخلص.',retryAfter:2},status:429,headers});
+    }
+    if(body?.action==='password-reset-request'){
+      assert.equal(body.username,'qa-recovery');
+      assert.equal(body.email,'recovery@example.com');
+      return route.fulfill({json:{sent:true},headers});
+    }
+    if(body?.action==='password-reset-confirm'){
+      assert.equal(body.code,'12345678');
+      assert.equal(body.newPassword,'new-secret');
+      return route.fulfill({json:{reset:true},headers});
+    }
+    return route.fulfill({json:{profile:null,emailLinkAvailable:true},headers});
+  });
+  await recoveryPage.goto(base.href,{waitUntil:'domcontentloaded'});
+  await recoveryPage.getByRole('button',{name:'دخول',exact:true}).tap();
+  const login=recoveryPage.locator('#account-form');
+  await login.getByLabel('اسم المستخدم',{exact:true}).fill('qa-recovery');
+  await login.getByLabel('كلمة السر',{exact:true}).fill('wrong-secret');
+  const loginAction=login.getByRole('button',{name:'سجّل دخول',exact:true});
+  await loginAction.press('Enter');
+  const timer=recoveryPage.locator('#account-wait');
+  await timer.waitFor();
+  assert.match(await timer.getByRole('timer').textContent(),/^0:0[12]$/);
+  assert.equal(await loginAction.isDisabled(),true);
+  await timer.waitFor({state:'hidden'});
+  assert.equal(await loginAction.isEnabled(),true);
+  assert.equal(recoveryLoginCount,1);
+  await recoveryPage.getByRole('button',{name:'نسيت كلمة السر؟'}).tap();
+  const resetForm=recoveryPage.locator('#account-recovery-form');
+  assert.equal(await resetForm.getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-recovery');
+  await resetForm.getByLabel('الإيميل المرتبط بالحساب').fill('recovery@example.com');
+  await resetForm.getByRole('button',{name:'ابعت كود الاسترجاع'}).press('Enter');
+  await resetForm.getByLabel('كود الاسترجاع من ٨ أرقام').fill('١٢٣٤٥٦٧٨');
+  await resetForm.getByLabel('كلمة السر الجديدة',{exact:true}).fill('new-secret');
+  await resetForm.getByLabel('اكتب كلمة السر الجديدة تاني').fill('new-secret');
+  await resetForm.getByRole('button',{name:'احفظ كلمة السر الجديدة'}).press('Enter');
+  await recoveryPage.getByText('كلمة السر اتغيّرت. سجّل دخول بكلمة السر الجديدة.').waitFor();
+  assert.equal(await login.getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-recovery');
+  await recoveryPage.close();
+
   const profilePage=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
   let accountUsername='qa_profile',accountEmail='before@example.com',pendingEmail;
   await profilePage.route(worker.href,async route=>{
@@ -423,12 +472,13 @@ try {
     const data=request.method()==='POST'?request.postDataJSON():null;
     const headers={'Access-Control-Allow-Origin':base.origin};
     if(data?.action==='email-request'){
-      assert.equal(data.currentPassword,'qa-password');
+      assert.equal(data.currentPassword,undefined);
       pendingEmail=data.email;
       return route.fulfill({json:{sent:true},headers});
     }
     if(data?.action==='email-confirm'){
       if(data.code!=='123456')return route.fulfill({status:400,json:{error:'الكود غلط. جرّب تاني.'},headers});
+      assert.equal(data.previousCode,'654321');
       accountEmail=pendingEmail;
     }else if(data?.action==='profile-rename')accountUsername=data.username;
     else if(data?.action==='profile-edit'){
@@ -445,12 +495,12 @@ try {
   assert.equal(await settings.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth),true);
   await emailCard.locator('summary').tap();
   await emailCard.getByLabel('الإيميل الجديد',{exact:true}).fill('updated@example.com');
-  await emailCard.getByLabel('كلمة السر الحالية',{exact:true}).fill('qa-password');
   await emailCard.getByRole('button',{name:'ابعت كود التأكيد',exact:true}).press('Enter');
   await emailCard.getByText('updated@example.com',{exact:true}).waitFor();
   await emailCard.locator('#account-email-current').getByText('before@example.com',{exact:true}).waitFor();
   const code=emailCard.getByLabel('كود التأكيد',{exact:true});
   const confirmEmail=emailCard.getByRole('button',{name:'أكّد الإيميل',exact:true});
+  await emailCard.getByLabel('كود الموافقة من إيميلك الحالي').fill('٦٥٤٣٢١');
   await code.fill('000000');
   await confirmEmail.press('Enter');
   await emailCard.getByText('الكود غلط. جرّب تاني.').waitFor();
@@ -476,7 +526,6 @@ try {
 
   await settings.getByText('غيّر اسم المستخدم',{exact:true}).tap();
   await settings.getByLabel('اسم المستخدم الجديد',{exact:true}).fill('qa_renamed');
-  await settings.locator('#legacy-current-password').fill('qa-password');
   await settings.getByRole('button',{name:'احفظ الاسم الجديد',exact:true}).press('Enter');
   await settings.getByText(/استخدم الاسم الجديد في تسجيل الدخول/).waitFor();
   assert.match(await settings.locator('#account-identity').textContent(),/qa_renamed/);

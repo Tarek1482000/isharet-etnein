@@ -607,8 +607,8 @@ const worker={
    if(event.cron==='15 * * * *')ctx.waitUntil(env.DB.batch([
      env.DB.prepare('DELETE FROM rooms WHERE expires < ?').bind(now),
      env.DB.prepare('DELETE FROM account_sessions WHERE expires < ?').bind(now),
-     env.DB.prepare('DELETE FROM account_limits WHERE bucket < ?').bind(Math.floor(now/900000)-1),
-     ...(canLinkAccountEmail(env)?[env.DB.prepare('DELETE FROM account_email_checks WHERE expires < ?').bind(now-emailCooldown)]:[])
+     env.DB.prepare('DELETE FROM account_limits WHERE bucket < ?').bind(Math.floor(now/accountRateWindow)-1),
+     ...(canLinkAccountEmail(env)?[env.DB.prepare('DELETE FROM account_email_checks WHERE expires < ?').bind(now-emailCooldown),env.DB.prepare('DELETE FROM account_password_resets WHERE expires < ?').bind(now-emailCooldown)]:[])
    ]));
    else ctx.waitUntil(checkLateRooms(env,now));
  },
@@ -624,7 +624,7 @@ const worker={
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
    if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
    if(path==='/account/avatar')return accountAvatarRoute(request,env.DB);
-   if(path==='/account')return accountRoute(request,env);
+   if(path==='/account')return accountRoute(request,env,ctx);
    if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;

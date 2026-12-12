@@ -40,6 +40,7 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
 dialog::backdrop{background:#100921b8}
 .sheet-inner{display:grid;gap:10px;width:min(100%,620px);padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0}
 .account-field{display:grid;gap:5px}
+#recovery-fields{display:grid;gap:6px}#account-recovery>button{margin-block-start:8px}#account-wait{width:fit-content}
 .account-field p{margin:0 0 4px}
 .account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .account-password-row button{white-space:nowrap}
@@ -384,6 +385,28 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
   </form>
   <p class="feedback-box" id="account-notice" data-action-feedback role="status" aria-atomic="true"></p>
+  <button type="button" id="account-forgot">نسيت كلمة السر؟</button>
+  <section id="account-recovery" hidden aria-labelledby="account-title">
+    <form id="account-recovery-form">
+      <p class="field-hint">اكتب اسم المستخدم والإيميل اللي أكّدته على الحساب.</p>
+      <label for="recovery-username">اسم المستخدم</label>
+      <input id="recovery-username" name="username" minlength="3" maxlength="22" autocomplete="username" required>
+      <label for="recovery-email">الإيميل المرتبط بالحساب</label>
+      <input id="recovery-email" name="email" type="email" dir="ltr" autocomplete="email" maxlength="254" required>
+      <div id="recovery-fields" hidden>
+        <label for="recovery-code">كود الاسترجاع من ٨ أرقام</label>
+        <input id="recovery-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="8" maxlength="8">
+        <label for="recovery-password">كلمة السر الجديدة</label>
+        <input id="recovery-password" name="newPassword" type="password" autocomplete="new-password" minlength="5" maxlength="128">
+        <label for="recovery-repeat">اكتب كلمة السر الجديدة تاني</label>
+        <input id="recovery-repeat" name="repeatPassword" type="password" autocomplete="new-password" minlength="5" maxlength="128">
+      </div>
+      <button type="submit" id="recovery-submit" class="primary">ابعت كود الاسترجاع</button>
+    </form>
+    <button type="button" id="recovery-resend" hidden>ابعت كود جديد</button>
+    <button type="button" id="recovery-cancel">رجوع لتسجيل الدخول</button>
+  </section>
+  <p id="account-wait" class="tag" hidden><span>المحاولة متاحة بعد </span><span id="account-seconds" role="timer" dir="ltr">0:00</span></p>
   <button type="button" id="account-mode">اعمل حساب جديد</button>
   <div id="account-profile" hidden>
     <section class="account-hero" aria-label="بيانات حسابك">
@@ -399,14 +422,16 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
           <p class="field-hint" id="account-email-help">هنبعت كود تأكيد للإيميل الجديد. هنربطه بعد ما تدخل الكود.</p>
           <label for="account-email-address">الإيميل الجديد</label>
           <input id="account-email-address" name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" aria-describedby="account-email-help account-email-status" required>
-          <label for="account-email-password">كلمة السر الحالية</label>
-          <input id="account-email-password" name="currentPassword" type="password" autocomplete="current-password" aria-describedby="account-email-status" required>
           <button type="submit" class="primary">ابعت كود التأكيد</button>
         </form>
         <form id="account-email-confirm" hidden>
           <p class="field-hint">الكود اتبعت لـ <bdi id="account-email-pending"></bdi>.</p>
           <label for="account-email-code">كود التأكيد</label>
           <input id="account-email-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" aria-describedby="account-email-status" required>
+          <div id="previous-email-field" hidden>
+            <label for="previous-email-code">كود الموافقة من إيميلك الحالي</label>
+            <input id="previous-email-code" name="previousCode" dir="ltr" inputmode="numeric" maxlength="6" aria-describedby="account-email-status">
+          </div>
           <div class="account-actions">
             <button type="submit" class="primary">أكّد الإيميل</button>
             <button id="account-email-retry" type="button">غيّر الإيميل أو ابعت كود تاني</button>
@@ -421,8 +446,6 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
         <p class="field-hint" id="legacy-name-help">من ٣ لـ٢٢ حرف إنجليزي أو رقم. ينفع تستخدم _ أو -.</p>
         <label for="legacy-new-name">اسم المستخدم الجديد</label>
         <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help legacy-name-status" required>
-        <label for="legacy-current-password">كلمة السر الحالية</label>
-        <input id="legacy-current-password" name="currentPassword" type="password" autocomplete="current-password" aria-describedby="legacy-name-status" required>
         <button type="submit" class="primary">احفظ الاسم الجديد</button>
         <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
       </form>
@@ -959,6 +982,49 @@ const accountEmailConfirmForm=document.querySelector('#account-email-confirm');
 const accountEmailStatus=document.querySelector('#account-email-status');
 const accountEmailRetry=document.querySelector('#account-email-retry');
 let accountEmailAvailable=false,accountEmailPending='';
+const accountForgot=document.querySelector('#account-forgot');
+const recoveryPanel=document.querySelector('#account-recovery');
+const recoveryForm=document.querySelector('#account-recovery-form');
+const recoveryFields=document.querySelector('#recovery-fields');
+const recoverySubmit=document.querySelector('#recovery-submit');
+const recoveryResend=document.querySelector('#recovery-resend');
+const waitNotice=document.querySelector('#account-wait');
+const waitSeconds=document.querySelector('#account-seconds');
+let recovering=false,recoveryCodeSent=false,accountWaitUntil=0,accountWaitTimer;
+const normalizeCode=value=>value.trim().replace(/[٠-٩]/g,digit=>'٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[۰-۹]/g,digit=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+function renderAccountWait(){
+ const remaining=Math.max(0,Math.ceil((accountWaitUntil-Date.now())/1000));
+ const waiting=remaining>0;
+ waitNotice.hidden=!waiting;
+ waitSeconds.textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+ accountSubmit.disabled=recoverySubmit.disabled=recoveryResend.disabled=waiting||accountBusy;
+ if(!waiting)clearInterval(accountWaitTimer);
+}
+function startAccountWait(error){
+ if(error?.httpStatus!==429||!Number.isInteger(error.retryAfter)||error.retryAfter<1||error.retryAfter>60)return;
+ accountWaitUntil=Date.now()+1000*error.retryAfter;
+ clearInterval(accountWaitTimer);
+ renderAccountWait();
+ accountWaitTimer=setInterval(renderAccountWait,250);
+}
+function renderRecovery(){
+ recoveryPanel.hidden=!recovering;
+ recoveryFields.hidden=!recoveryCodeSent;
+ for(const field of recoveryFields.querySelectorAll('input')){
+   field.disabled=!recoveryCodeSent;
+   field.required=recoveryCodeSent;
+ }
+ recoveryForm.elements.username.readOnly=recoveryForm.elements.email.readOnly=recoveryCodeSent;
+ recoveryResend.hidden=!recoveryCodeSent;
+ recoverySubmit.textContent=recoveryCodeSent?'احفظ كلمة السر الجديدة':'ابعت كود الاسترجاع';
+ renderAccountWait();
+}
+function leaveRecovery(){
+ recovering=recoveryCodeSent=false;
+ recoveryForm.reset();
+ renderAccount();
+}
+
 const accountNameEdit=document.querySelector('#account-name-edit');
 const legacyNameForm=document.querySelector('#legacy-name-form');
 const legacyNameStatus=document.querySelector('#legacy-name-status');
@@ -996,13 +1062,16 @@ function showAccountPassword(visible){
 accountPasswordToggle.onclick=()=>showAccountPassword(accountPassword.type==='password');
 accountPanel.addEventListener('close',()=>{
  showAccountPassword(false);
+ if(recovering)leaveRecovery();
  for(const field of accountPanel.querySelectorAll('#account-profile input[type=password]'))field.value='';
 });
 showAccountPassword(false);
 function renderAccount(){
  resetSocial();
  accountButton.textContent=profile?'حسابي':'دخول';
- accountForm.hidden=accountMode.hidden=Boolean(profile);
+ accountForm.hidden=accountMode.hidden=Boolean(profile)||recovering;
+ accountForgot.hidden=Boolean(profile)||registering||recovering;
+ renderRecovery();
  document.querySelector('#account-profile').hidden=!profile;
  document.querySelector('#account-identity').innerHTML=profile?'<bdi>'+safe(profile.username)+'</bdi>':'';
  document.querySelector('#account-hero-avatar').innerHTML=profile?avatarMarkup(profile.avatar,profile.username):'';
@@ -1022,7 +1091,7 @@ function renderAccount(){
  document.querySelector('#account-gender-field').hidden=!registering;
  accountGender.disabled=!registering;
  accountGender.required=registering;
- document.querySelector('#account-title').textContent=profile?'حسابك':registering?'إنشاء حساب جديد':'تسجيل الدخول';
+ document.querySelector('#account-title').textContent=profile?'حسابك':recovering?'استرجاع كلمة السر':registering?'إنشاء حساب جديد':'تسجيل الدخول';
  document.querySelector('#account-register-note').hidden=!registering;
  document.querySelector('#username-help').textContent=registering
    ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف إنجليزي، أرقام 0–9، أو _ و -، من غير مسافات. الكابتل والسمول نفس الاسم. مثال: Tarek_7'
@@ -1063,12 +1132,17 @@ function renderAccountEmail(){
  document.querySelector('#account-email-pending').textContent=accountEmailPending;
  accountEmailRequestForm.hidden=!accountEmailAvailable||Boolean(accountEmailPending);
  accountEmailConfirmForm.hidden=!accountEmailAvailable||!accountEmailPending;
+ const previous=document.querySelector('#previous-email-field');
+ previous.hidden=!profile?.email;
+ previous.querySelector('input').disabled=previous.hidden;
+ previous.querySelector('input').required=!previous.hidden;
 }
 async function submitAccountEmail(form,action){
  if(accountBusy||!profile||!accountEmailAvailable)return;
  const payload=Object.fromEntries(new FormData(form));
  if(action==='email-confirm'){
-   payload.code=payload.code.trim().replace(/[٠-٩]/g,digit=>'٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[۰-۹]/g,digit=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+   payload.code=normalizeCode(payload.code);
+   if(payload.previousCode)payload.previousCode=normalizeCode(payload.previousCode);
    if(!/^\d{6}$/.test(payload.code)){
      setFeedback(accountEmailStatus,'اكتب كود التأكيد المكوّن من ٦ أرقام.');
      form.elements.code.focus();
@@ -1085,7 +1159,6 @@ async function submitAccountEmail(form,action){
    if(action==='email-request'){
      if(result.sent!==true)throw new GameReplyError('',502);
      accountEmailPending=payload.email.trim();
-     accountEmailRequestForm.elements.currentPassword.value='';
      accountEmailConfirmForm.reset();
      renderAccountEmail();
      setFeedback(accountEmailStatus,'');
@@ -1119,7 +1192,7 @@ accountEmailRetry.onclick=()=>{
  accountEmailRequestForm.elements.email.focus();
 };
 async function changeAccount(payload){
- if(accountBusy)return;
+ if(accountBusy||(payload.action!=='logout'&&Date.now()<accountWaitUntil))return;
  accountBusy=true;
  accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=true;
  const activeButton=payload.action==='logout'?accountLogout:accountSubmit;
@@ -1135,12 +1208,14 @@ async function changeAccount(payload){
      else legacyNameForm.elements.username.focus();
    }
  }catch(error){
+   startAccountWait(error);
    setFeedback(accountNotice,userFacingError(error,'حاول تاني من نفس الشاشة.'));
    if(openDialog===accountPanel)accountNotice.scrollIntoView({block:'nearest'});
  }finally{
    accountBusy=false;
    activeButton.removeAttribute('aria-busy');
-   accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=false;
+   accountLogout.disabled=accountMode.disabled=false;
+   renderAccountWait();
  }
 }
 accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel,accountButton);};
@@ -1152,6 +1227,57 @@ accountMode.onclick=()=>{
  renderAccount();
  accountForm.elements.username.focus();
 };
+accountForgot.onclick=()=>{
+ if(accountBusy)return;
+ recovering=true;
+ registering=false;
+ recoveryForm.elements.username.value=accountForm.elements.username.value;
+ accountNotice.textContent='';
+ accountForm.elements.password.value='';
+ renderAccount();
+ (recoveryForm.elements.username.value?recoveryForm.elements.email:recoveryForm.elements.username).focus();
+};
+document.querySelector('#recovery-cancel').onclick=()=>{
+ if(accountBusy)return;
+ leaveRecovery();
+ accountNotice.textContent='';
+ accountForgot.focus();
+};
+async function recoverPassword(resend=false){
+ if(!recovering||accountBusy||Date.now()<accountWaitUntil)return;
+ const {username,email,code,newPassword,repeatPassword}=Object.fromEntries(new FormData(recoveryForm));
+ const requestCode=resend||!recoveryCodeSent;
+ if(!requestCode&&newPassword!==repeatPassword){
+   setFeedback(accountNotice,'كلمتي السر مختلفتين. اكتب نفس كلمة السر في الخانتين.');
+   recoveryForm.elements.repeatPassword.focus();
+   return;
+ }
+ accountBusy=true;
+ renderAccountWait();
+ setFeedback(accountNotice,requestCode?'بنبعت كود الاسترجاع…':'بنتأكد من الكود…','info');
+ try{
+   const result=await accountAction(requestCode?{action:'password-reset-request',username,email}:{action:'password-reset-confirm',username,email,code:normalizeCode(code),newPassword});
+   if(!recovering)return;
+   if(requestCode&&result.sent===true){
+     recoveryCodeSent=true;
+     renderRecovery();
+     setFeedback(accountNotice,'لو الاسم والإيميل متطابقين مع حساب عليه إيميل متأكد، هيوصلك كود خلال شوية.','info');
+     recoveryForm.elements.code.focus();
+   }else if(!requestCode&&result.reset===true){
+     leaveRecovery();
+     accountForm.elements.username.value=username;
+     setFeedback(accountNotice,'كلمة السر اتغيّرت. سجّل دخول بكلمة السر الجديدة.','success');
+     accountPassword.focus();
+   }else throw new GameReplyError('',502);
+ }catch(error){
+   if(recovering){startAccountWait(error);setFeedback(accountNotice,userFacingError(error));}
+ }finally{
+   accountBusy=false;
+   renderAccountWait();
+ }
+}
+recoveryForm.onsubmit=event=>{event.preventDefault();recoverPassword();};
+recoveryResend.onclick=()=>recoverPassword(true);
 accountForm.onsubmit=event=>{
  event.preventDefault();
  changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
@@ -1591,13 +1717,15 @@ function showError(message='',kind='error',field=null,target=null){
  if(!message)for(const field of screen.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
 }
 class GameReplyError extends Error {
- constructor(message,httpStatus){
+ constructor(message,httpStatus,retryAfter){
    super(message);
    this.httpStatus=httpStatus;
+   this.retryAfter=retryAfter;
  }
 }
 function userFacingError(error,next='جرّب تاني من نفس الشاشة.'){
  if(navigator.onLine===false)return 'مفيش اتصال بالنت دلوقتي. ارجع اتصل وحاول تاني.';
+ if(error?.httpStatus===429&&error.retryAfter)return error.message;
  if(error?.httpStatus===429)return 'طلبات كتير في وقت قصير. استنى شوية وحاول تاني.';
  if(error?.httpStatus>=500)return 'في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.';
  if(error?.name==='AbortError'||error?.name==='TimeoutError')return 'الرد اتأخر. '+next;
@@ -1645,7 +1773,7 @@ async function readApiReply(response){
    if(error.name==='AbortError'||error.name==='TimeoutError')throw error;
    return null;
  });
- if(!response.ok)throw new GameReplyError(data?.error??'',response.status);
+ if(!response.ok)throw new GameReplyError(data?.error??'',response.status,data?.retryAfter);
  if(!data||typeof data!=='object'||Array.isArray(data))throw new GameReplyError('',502);
  return data;
 }

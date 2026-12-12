@@ -27,7 +27,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,63);
+ assert.equal(supabaseQueries.length,71);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -172,8 +172,8 @@ test('Legacy username changes reserve the new login and keep friendships and ses
  await send('/api',{action:'friend-request',username:fixture},oldSession);
  await send('/api',{action:'friend-accept',username:legacy},contact.sessionToken);
  await send('/account',{action:'profile-rename',username:fixture,currentPassword:password},oldSession,409);
- await send('/account',{action:'profile-rename',username:next,currentPassword:'wrong-pass'},oldSession,403);
- const changed=await send('/account',{action:'profile-rename',username:next,currentPassword:password},oldSession);
+ await send('/account',{action:'profile-rename',username:next},'f'.repeat(64),401);
+ const changed=await send('/account',{action:'profile-rename',username:next},oldSession);
  assert.equal(changed.profile.username,next);
  assert.equal(changed.profile.username_key,undefined);
  assert.equal((await send('/account',null,oldSession)).profile.username,next);
@@ -199,7 +199,7 @@ test('Legacy username changes reserve the new login and keep friendships and ses
  assert.match(existingOwner.profile.username,/^Updated_/);
 });
 
-test('Email linking is private, requires password and mailbox verification, and safely replaces a confirmed address',async()=>{
+test('Email linking requires an active session and confirms both mailboxes before replacement',async()=>{
  const bindings={BREVO_API_KEY:'test-mail-credential',ACCOUNT_EMAIL_FROM:'sender@example.test'};
  const realFetch=globalThis.fetch;
  const realNow=Date.now;
@@ -224,21 +224,20 @@ test('Email linking is private, requires password and mailbox verification, and 
    assert.equal(response.status,200);
    return (await response.json()).sessionToken;
  };
- const requestCode=(token,email,currentPassword=password)=>req({action:'email-request',email,currentPassword},token);
- const confirmCode=(token,code)=>req({action:'email-confirm',code},token);
+ const requestCode=(token,email)=>req({action:'email-request',email},token);
+ const confirmCode=(token,code,previousCode)=>req({action:'email-confirm',code,previousCode},token);
  try{
    const owner=await setup('email-owner');
    const other=await setup('email-other');
    assert.deepEqual(await (await req(null,null,false)).json(),{profile:null,emailLinkAvailable:false});
    assert.equal((await req({action:'email-request',email:'owner@example.test',currentPassword:password},owner,false)).status,503);
    assert.equal((await requestCode(null,'owner@example.test')).status,401);
-   assert.equal((await requestCode(owner,'owner@example.test','bad-pass')).status,403);
    assert.equal((await requestCode(owner,'owner@bad_domain')).status,400);
    assert.equal(deliveries.length,0);
 
    const sent=await requestCode(owner,' Owner@EXAMPLE.test ');
    assert.equal(sent.status,200);
-   assert.deepEqual(await sent.json(),{sent:true});
+   assert.deepEqual(await sent.json(),{sent:true,previousEmailConfirmation:false});
    assert.equal(deliveries.at(-1).email,'owner@example.test');
    const code=deliveries.at(-1).code;
    assert.equal((await requestCode(owner,'another@example.test')).status,429);
@@ -248,7 +247,7 @@ test('Email linking is private, requires password and mailbox verification, and 
    assert.equal((await confirmCode(other,code)).status,410);
    assert.equal((await confirmCode(owner,code==='000000'?'000001':'000000')).status,400);
    assert.equal((await (await confirmCode(owner,code)).json()).profile.email,'owner@example.test');
-   assert.equal((await confirmCode(owner,code)).status,410);
+   assert.equal((await confirmCode(owner,code,'123456')).status,410);
    assert.equal((await (await req({action:'profile-edit',gender:'male'},owner)).json()).profile.email,'owner@example.test');
 
    assert.equal((await requestCode(other,'owner@example.test')).status,200);
@@ -257,15 +256,17 @@ test('Email linking is private, requires password and mailbox verification, and 
 
    serviceReply=429;
    assert.equal((await requestCode(owner,'next@example.test')).status,503);
-   assert.equal((await confirmCode(owner,deliveries.at(-1).code)).status,410);
+   assert.equal((await confirmCode(owner,deliveries.at(-1).code,'123456')).status,410);
    assert.equal((await (await req(null,owner)).json()).profile.email,'owner@example.test');
 
    serviceReply=201;
    now+=16*60*1000;
    assert.equal((await requestCode(owner,'next@example.test')).status,200);
-   const newCode=deliveries.at(-1).code;
+   const newCode=deliveries.at(-2).code, previousCode=deliveries.at(-1).code;
+   assert.equal(deliveries.at(-1).email,'owner@example.test');
+   assert.equal((await confirmCode(owner,newCode)).status,400);
    assert.equal((await (await req(null,owner)).json()).profile.email,'owner@example.test');
-   assert.equal((await (await confirmCode(owner,newCode)).json()).profile.email,'next@example.test');
+   assert.equal((await (await confirmCode(owner,newCode,previousCode)).json()).profile.email,'next@example.test');
    assert.equal((await (await req(null,owner)).json()).profile.email,'next@example.test');
    assert.equal((await requestCode(other,'proof@example.test')).status,200);
    const challenge=deliveries.at(-1).code;
@@ -283,4 +284,63 @@ test('Email linking is private, requires password and mailbox verification, and 
    Date.now=realNow;
    globalThis.fetch=realFetch;
  }
+});
+
+test('Password recovery sends only to the linked mailbox, consumes the code, and revokes existing sessions',async()=>{
+ const bindings={BREVO_API_KEY:'test-credential',ACCOUNT_EMAIL_FROM:'sender@example.test'};
+ const fetchBefore=globalThis.fetch;
+ let out=[];
+ globalThis.fetch=async(url,init)=>{
+   assert.equal(String(url),'https://api.brevo.com/v3/smtp/email');
+   out.push(JSON.parse(init.body));
+   return new Response(null,{status:201});
+ };
+ const req=(body,token)=>localWorkerFetch(api+'/account',{
+   method:body?'POST':'GET',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.52','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+   ...(body?{body:JSON.stringify(body)}:{})
+ },bindings);
+ const username='recover-test',email='recovery@example.test',password='known-from-registration',newPassword='chosen-after-recovery';
+ try{
+   const registered=await req({action:'register',username,password,gender:'unsure'});
+   const {sessionToken}=await registered.json();
+   const request={action:'password-reset-request',username,email};
+   const invisible=await req(request);
+   assert.equal(invisible.status,200);
+   const reply=await invisible.json();
+   assert.equal(out.length,0);
+   assert.equal((await req({action:'email-request',email},sessionToken)).status,200);
+   assert.equal((await req({action:'email-confirm',code:out[0].textContent.match(/\b\d{6}\b/)[0]},sessionToken)).status,200);
+   assert.deepEqual(await (await req({...request,email:'different@example.test'})).json(),reply);
+   assert.equal(out.length,1);
+   assert.deepEqual(await (await req(request)).json(),reply);
+   assert.deepEqual(await (await req(request)).json(),reply);
+   assert.equal(out.length,2);
+   const code=out[1].textContent.match(/\b\d{8}\b/)[0];
+   const confirm={action:'password-reset-confirm',username,email,code,newPassword};
+   assert.equal((await req({...confirm,code:code==='00000000'?'00000001':'00000000'})).status,400);
+   assert.equal((await req(confirm)).status,200);
+   assert.equal((await req(confirm)).status,400);
+   assert.equal((await (await req(null,sessionToken)).json()).profile,null);
+   assert.equal((await req({action:'login',username,password})).status,401);
+   assert.equal((await req({action:'login',username,password:newPassword})).status,200);
+ }finally{globalThis.fetch=fetchBefore;}
+});
+
+test('Login rate limit expires at the next minute and reports the remaining seconds',async()=>{
+ const originalNow=Date.now;
+ let now=Math.floor(originalNow()/60000)*60000+3500;
+ Date.now=()=>now;
+ const attempt=()=>localWorkerFetch(api+'/account',{
+   method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.53','Content-Type':'application/json'},
+   body:JSON.stringify({action:'login',username:'not-registered',password:'bad-guess'})
+ });
+ try{
+   for(let i=0;i<15;i++)assert.equal((await attempt()).status,401);
+   const limited=await attempt();
+   assert.equal(limited.status,429);
+   assert.equal(limited.headers.get('Retry-After'),'57');
+   assert.equal((await limited.json()).retryAfter,57);
+   now+=57000;
+   assert.equal((await attempt()).status,401);
+ }finally{Date.now=originalNow;}
 });

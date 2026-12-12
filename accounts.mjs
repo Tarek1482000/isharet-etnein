@@ -76,9 +76,16 @@ function withAccountCookie(body,value,age){
 }
 const accountGenderValues=['male','female','unsure'];
 const validAccountPassword=value=>typeof value==='string'&&value.length>=5&&value.length<=128;
-async function accountAttempt(db,request,macKey,now){
- const bucket=Math.floor(now/900000);
- const limiter=new Uint8Array(await crypto.subtle.sign('HMAC',macKey,accountText.encode('rate:'+bucket+':'+(request.headers.get('CF-Connecting-IP')??'local')))).toHex();
+const accountRateWindow=60000;
+function accountRetry(now){
+ const retryAfter=Math.ceil((accountRateWindow-now%accountRateWindow)/1000);
+ const response=json({error:'محاولات كتير. استنى لحد ما العداد يخلص.',retryAfter},429);
+ response.headers.set('Retry-After',String(retryAfter));
+ return response;
+}
+async function accountAttempt(db,request,macKey,now,scope='login'){
+ const bucket=Math.floor(now/accountRateWindow);
+ const limiter=new Uint8Array(await crypto.subtle.sign('HMAC',macKey,accountText.encode('rate:'+scope+':'+bucket+':'+(request.headers.get('CF-Connecting-IP')??'local')))).toHex();
  return db.prepare('INSERT INTO account_limits (id,bucket,attempts) VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts').bind(limiter,bucket).first();
 }
 async function renameAccount(request,db,pepper,body,env){
@@ -87,18 +94,13 @@ async function renameAccount(request,db,pepper,body,env){
  const username=typeof body.username==='string'?body.username.trim():'';
  if(!validNewUsername(username))return json({error:'اختار اسم من ٣ لـ٢٢ خانة بحروف إنجليزي أو أرقام أو _ و -.'},400);
  if(username===profile.username)return json({error:'ده اسم المستخدم الحالي. اختار اسم مختلف.'},400);
- if(!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية.'},400);
  if(!pepper)return json({error:'تغيير الاسم مش متاح دلوقتي.'},503);
  const now=Date.now(), macKey=await accountMacKey(pepper);
- if(!await accountAttempt(db,request,macKey,now))return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
+ if(!await accountAttempt(db,request,macKey,now,'rename'))return accountRetry(now);
  const tokenHash=await accountHash(sessionToken(request));
- const stored=await db.prepare('SELECT a.username,a.username_key,a.salt,a.password_hash FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?').bind(tokenHash,now).first();
- if(!stored)return json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
- const digest=await passwordHash(body.currentPassword,stored.salt,macKey);
- if(!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'كلمة السر الحالية غلط.'},403);
  const handle=username.toLowerCase();
- const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE s.token_hash=? AND s.expires>? AND a.password_hash=? AND COALESCE(n.name,a.username)=? AND NOT EXISTS (SELECT 1 FROM accounts claimed WHERE claimed.username_key=? AND claimed.username_key<>a.username_key) AND NOT EXISTS (SELECT 1 FROM account_renames claimed WHERE claimed.handle=? AND claimed.username_key<>a.username_key) ON CONFLICT(username_key) DO UPDATE SET handle=excluded.handle,name=excluded.name')
-   .bind(handle,username,tokenHash,Date.now(),stored.password_hash,profile.username,handle,handle).run();
+ const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE s.token_hash=? AND s.expires>? AND COALESCE(n.name,a.username)=? AND NOT EXISTS (SELECT 1 FROM accounts claimed WHERE claimed.username_key=? AND claimed.username_key<>a.username_key) AND NOT EXISTS (SELECT 1 FROM account_renames claimed WHERE claimed.handle=? AND claimed.username_key<>a.username_key) ON CONFLICT(username_key) DO UPDATE SET handle=excluded.handle,name=excluded.name')
+   .bind(handle,username,tokenHash,now,profile.username,handle,handle).run();
  if(!saved.meta.changes)return json({error:'الاسم مستخدم أو بيانات الحساب اتغيّرت. جرّب اسم تاني أو سجّل دخول تاني.'},409);
  const updated=await accountProfile(db,request);
  return json(await accountEmailBody(env,publicAccount(updated),updated?.username_key));
@@ -119,7 +121,7 @@ async function updateAccountProfile(request,db,pepper,body,env){
  if(!validAccountPassword(body.newPassword)||!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية والجديدة. كل واحدة من ٥ لـ١٢٨ خانة.'},400);
  if(!pepper)return json({error:'تغيير كلمة السر مش متاح دلوقتي.'},503);
  const macKey=await accountMacKey(pepper);
- if(!await accountAttempt(db,request,macKey,now))return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
+ if(!await accountAttempt(db,request,macKey,now,'password'))return accountRetry(now);
  const stored=await db.prepare('SELECT a.username,a.username_key,a.salt,a.password_hash FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?').bind(tokenHash,now).first();
  if(!stored)return json({error:'دخولك انتهى. سجّل دخول تاني.'},401);
  const current=await passwordHash(body.currentPassword,stored.salt,macKey);
@@ -136,7 +138,7 @@ async function updateAccountProfile(request,db,pepper,body,env){
  const updated=await accountProfile(db,request);
  return json(await accountEmailBody(env,{username:updated?.username??stored.username,gender:body.gender},stored.username_key));
 }
-async function accountRoute(request,env){
+async function accountRoute(request,env,ctx){
  const {DB:db,ACCOUNT_PASSWORD_PEPPER:pepper}=env;
  if(request.method==='GET'){
    const owner=await accountProfile(db,request);
@@ -152,6 +154,7 @@ async function accountRoute(request,env){
  }catch{return json({error:'الطلب غير صالح.'},400);}
  if(body.action==='profile-rename')return renameAccount(request,db,pepper,body,env);
  if(body.action==='profile-edit')return updateAccountProfile(request,db,pepper,body,env);
+ if(body.action==='password-reset-request'||body.action==='password-reset-confirm')return accountPasswordReset(request,env,ctx,body);
  if(body.action==='email-request'||body.action==='email-confirm')return accountEmailRoute(request,env,body);
  if(body.action==='logout'){
    const token=sessionToken(request);
@@ -170,7 +173,7 @@ async function accountRoute(request,env){
  const macKey=await accountMacKey(pepper);
  const now=Date.now();
  const count=await accountAttempt(db,request,macKey,now);
- if(!count)return json({error:'محاولات كتير. جرّب تاني بعد شوية.'},429);
+ if(!count)return accountRetry(now);
  const handle=username.toLowerCase();
  let usernameKey=handle;
  let profile,verifiedHash;
