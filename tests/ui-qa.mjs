@@ -79,7 +79,7 @@ test('Arcade keeps independent touches held and clears cancelled or interrupted 
  }
  const up=target('up'),left=target('left'),window=target(),canvas=target(),document=target();
  const controls={querySelectorAll:()=>[up,left]};
- const api=vm.runInNewContext('let mode="breakout",s={},paused=false,keys={},pulse={};\n'+code+'\n;({keys:()=>keys, selectRace:()=>{mode="race";}, tapDrivingControls})',{
+ const api=vm.runInNewContext('let mode="breakout",s={},paused=false,keys={},pulse={};\n'+code+'\n;({keys:()=>keys, selectRace:()=>{mode="race";}})',{
   window,canvas,document,$:()=>controls,isCanvas:()=>true
  });
  const fire=(node,type,pointerId)=>node.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{pointerId,button:0}));
@@ -97,14 +97,17 @@ test('Arcade keeps independent touches held and clears cancelled or interrupted 
  assert.equal(left.classList.has('active'),false);
  api.selectRace();
  fire(up,'pointerdown',4);
+ fire(left,'pointerdown',5);
+ assert.equal(api.keys().up,true);
+ assert.equal(api.keys().left,true);
+ assert.equal(up.classList.has('active'),true);
+ fire(window,'pointercancel',5);
+ assert.equal(api.keys().left,undefined);
+ assert.equal(left.classList.has('active'),false);
+ assert.equal(api.keys().up,true);
+ fire(window,'pointerup',4);
  assert.equal(api.keys().up,undefined);
- up.dispatchEvent(new Event('click'));
- left.dispatchEvent(new Event('click'));
- assert.equal(api.tapDrivingControls(.2).left,true);
- assert.equal(api.tapDrivingControls(.01).left,undefined);
- assert.equal(api.tapDrivingControls(.01).up,true);
- window.dispatchEvent(new Event('blur'));
- assert.equal(api.tapDrivingControls(.01).up,undefined);
+ assert.equal(up.classList.has('active'),false);
 });
 
 test('Built home and arcade scripts compile, and UI integration has no unresolved placeholders',async()=>{
@@ -140,6 +143,22 @@ test('Every arcade game has its own illustrated vector logo',()=>{
  const ids=['parking','delivery','race','snake','breakout','reaction','xo','connect4'];
  const logos=ids.map(id=>api.gameLogo(id));assert.equal(new Set(logos).size,8);
  for(const logo of logos){assert.match(logo,/<svg\b/);assert.doesNotMatch(logo,/undefined|<script/);}
+});
+
+test('Every arcade game has a visual example with actionable steps',()=>{
+ const html=readFileSync(new URL('../arcade.html',import.meta.url),'utf8');
+ const games=html.slice(html.indexOf('const games={'),html.indexOf('// Game emblems'));
+ const examples=html.slice(html.indexOf('const demoExamples={'),html.indexOf('const demoSymbols='));
+ const api=vm.runInNewContext(games+examples+'\n;({games,demoExamples})');
+ assert.deepEqual(Object.keys(api.demoExamples).sort(),Object.keys(api.games).sort());
+ for(const frames of Object.values(api.demoExamples)){
+  assert.ok(frames.length>=2&&frames.length<=9);
+  for(const [index,[grid,caption,action]] of frames.entries()){
+   assert.deepEqual(grid.split('/').map(row=>row.length),[5,5,5]);
+   assert.ok(caption);
+   if(index<frames.length-1)assert.ok(action);
+  }
+ }
 });
 
 test('New-player entry points distinguish solo, creation, and joining',()=>{

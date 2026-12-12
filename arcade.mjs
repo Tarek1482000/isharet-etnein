@@ -65,6 +65,7 @@ export function moveTableGame(game,move){
  return true;
 }
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const approach=(value,target,rate,dt)=>value+clamp(target-value,-rate*dt,rate*dt);
 export const levels=[
  {start:[75,345,-Math.PI/2],target:[475,85,0],walls:[[120,100,75,165],[355,35,65,105],[355,180,65,115],[475,135,85,45]]},
  {start:[65,350,-Math.PI/2],target:[515,345,Math.PI/2],walls:[[100,35,115,100],[100,200,115,150],[300,80,70,210],[460,35,95,125],[465,250,45,55]]},
@@ -74,7 +75,7 @@ const deliveries=[[500,345],[285,75],[70,75]];
 export function newDrive(mode,level=0){
  const map=mode==='parking'?levels[level%levels.length]:{start:[65,345,-Math.PI/2],walls:[[130,100,85,150],[320,145,85,160],[450,40,100,155]],target:null};
  const [x,y,a]=map.start;
- return {mode,level,x,y,a,v:0,time:0,hits:0,stop:0,done:false,walls:map.walls,target:map.target,deliveries:mode==='delivery'?deliveries:[],checkpoint:0};
+ return {mode,level,x,y,a,v:0,time:0,hits:0,stop:0,blocked:null,done:false,walls:map.walls,target:map.target,deliveries:mode==='delivery'?deliveries:[],checkpoint:0};
 }
 function collision(x,y,a,walls){
  // Separating-axis test for a rotated rectangle against the garage walls.
@@ -90,14 +91,22 @@ export function driveStep(s,input,dt){
  if(s.done)return s;
  dt=clamp(dt,0,.05);s.time+=dt;s.stop=Math.max(0,s.stop-dt);
  const throttle=Number(Boolean(input.up))-Number(Boolean(input.down));
- s.v=clamp(s.v+throttle*145*dt,-78,160);
- if(!throttle)s.v*=Math.pow(.035,dt);
- if(input.brake)s.v*=Math.pow(.003,dt);
+ const topSpeed=s.mode==='parking'?78:95;
+ const target=input.brake?0:throttle>0?topSpeed:throttle<0?-42:0;
+ const rate=input.brake?260:!throttle||s.v*throttle<0?150:throttle>0?76:62;
+ s.v=approach(s.v,target,rate,dt);
  const turn=Number(Boolean(input.right))-Number(Boolean(input.left));
- const a=s.a+turn*2.75*dt*(s.v>=0?1:-1)*Math.min(1,Math.abs(s.v)/35);
+ const speed=Math.abs(s.v);
+ const steering=Math.min(speed/22,1)*Math.max(.7,1-Math.max(0,speed-22)/160);
+ const a=s.a+turn*2.65*dt*Math.sign(s.v)*steering;
  const x=s.x+Math.cos(a)*s.v*dt,y=s.y+Math.sin(a)*s.v*dt;
- if(collision(x,y,a,s.walls)){if(!s.stop){s.hits++;s.stop=.65;}s.v=0;}
- else{s.x=x;s.y=y;s.a=a;}
+ if(collision(x,y,a,s.walls)){
+   if(!s.blocked){s.hits++;s.stop=.65;s.blocked={x:s.x,y:s.y};}
+   s.v=0;
+ }else{
+   if(s.blocked&&(!throttle||Math.hypot(x-s.blocked.x,y-s.blocked.y)>4))s.blocked=null;
+   s.x=x;s.y=y;s.a=a;
+ }
  if(s.mode==='parking'){
    const [tx,ty,heading]=s.target;
    const aligned=Math.abs(Math.cos(s.a-heading))>.94;
@@ -109,25 +118,30 @@ export function driveStep(s,input,dt){
  }
  return s;
 }
-export function driveScore(s){return Math.max(0,Math.round((s.mode==='parking'?1200:2400)-s.time*10-s.hits*70));}
+export function driveScore(s){
+ const base=s.mode==='parking'?1200:2400;
+ const penalties=s.time*10+s.hits*70;
+ return Math.max(s.done?100:0,Math.round(base-penalties));
+}
 export function newRace(difficulty='normal'){return {lane:1,x:1,time:0,distance:0,bot:0,speed:0,hits:0,done:false,cool:0,flash:0,botLane:2,botX:2,botSpeed:0,botHits:0,botCool:0,difficulty,obstacles:Array.from({length:22},(_,i)=>({at:125+i*98,lane:(i*7+Math.floor(i/3))%3,hit:false,botHit:false}))};}
 export function raceStep(s,input,dt){
  if(s.done)return s;dt=clamp(dt,0,.05);s.time+=dt;s.cool=Math.max(0,s.cool-dt);
- if(!s.cool){if(input.left||input.right){s.lane=clamp(s.lane+(input.right?1:-1),0,2);s.cool=.19;}}
- s.x+=(s.lane-s.x)*Math.min(1,dt*12);
- const target=input.brake?45:input.up?205:158;
- s.speed=clamp(s.speed+clamp(target-s.speed,-220*dt,110*dt),45,205);
+ const turn=Number(Boolean(input.right))-Number(Boolean(input.left));
+ if(!s.cool&&turn){s.lane=clamp(s.lane+turn,0,2);s.cool=.22;}
+ s.x+=(s.lane-s.x)*Math.min(1,dt*15);
+ const target=input.brake?32:input.up?168:108;
+ s.speed=approach(s.speed,target,input.brake?220:s.speed>target?145:92,dt);
  s.distance+=s.speed*dt;s.flash=Math.max(0,s.flash-dt);
  // The computer has its own car, look-ahead, lane changes and collision state.
  s.botCool=Math.max(0,s.botCool-dt);
  if(!s.botCool){const threat=s.obstacles.find(o=>o.lane===s.botLane&&o.at>s.bot-12&&o.at<s.bot+105);
    if(threat){const lanes=[0,1,2].filter(v=>v!==s.botLane);lanes.sort((a,b)=>{const risk=lane=>Math.min(200,...s.obstacles.filter(o=>o.lane===lane&&o.at>s.bot-12).map(o=>o.at-s.bot));return risk(b)-risk(a);});s.botLane=lanes[0];s.botCool=.24;}}
  s.botX+=(s.botLane-s.botX)*Math.min(1,dt*10);
- const botTarget=s.difficulty==='easy'?120:s.difficulty==='hard'?178:153;
+ const botTarget=s.difficulty==='easy'?103:s.difficulty==='hard'?150:130;
  s.botSpeed=clamp(s.botSpeed+clamp(botTarget-s.botSpeed,-220*dt,90*dt),45,botTarget);
  s.bot+=s.botSpeed*dt;
  for(const o of s.obstacles){
-   if(!o.hit&&Math.abs(o.at-s.distance)<24&&Math.abs(s.x-o.lane)<.42){o.hit=true;s.hits++;s.speed=48;s.flash=.5;}
+   if(!o.hit&&Math.abs(o.at-s.distance)<24&&Math.abs(s.x-o.lane)<.42){o.hit=true;s.hits++;s.speed=Math.min(s.speed,48);s.flash=.5;}
    if(!o.botHit&&Math.abs(o.at-s.bot)<24&&Math.abs(s.botX-o.lane)<.42){o.botHit=true;s.botHits++;s.botSpeed=48;}
  }
  if(s.distance>=2400||s.bot>=2400){s.done=true;s.won=s.distance>=2400&&s.distance>=s.bot;}return s;
@@ -218,8 +232,17 @@ export function dailyChallenge(day=Math.floor(Date.now()/86400000)){
  return {game:choices[index],level:((Math.floor(day/choices.length)%3)+3)%3,difficulty:'normal',seed:Math.imul(day,2654435761)>>>0};
 }
 function reactionDelay(s){return .9+random(s)*2.2;}
-export function newReaction(seed){const rng=initialSeed(seed),s={seed:rng,rng,phase:'wait',elapsed:0,delay:0,round:1,results:[],falseStarts:0,misses:0,score:0,time:0,done:false,last:null};s.delay=reactionDelay(s);return s;}
-function reactionResult(s,ms,reason){s.results.push(ms);s.last={ms,reason};s.score+=reason==='hit'?Math.max(0,Math.round(1000-ms)):0;s.phase='result';s.elapsed=0;}
+export function newReaction(seed){const rng=initialSeed(seed),s={seed:rng,rng,phase:'wait',elapsed:0,delay:0,round:1,results:[],hitTimes:[],falseStarts:0,misses:0,score:0,time:0,done:false,last:null};s.delay=reactionDelay(s);return s;}
+function reactionResult(s,ms,reason){
+ s.results.push(ms);
+ s.last={ms,reason};
+ if(reason==='hit'){
+  s.hitTimes.push(ms);
+  s.score+=Math.max(1,Math.round(1000-ms));
+ }
+ s.phase='result';
+ s.elapsed=0;
+}
 export function reactionPress(s){if(s.done)return s;
  if(s.phase==='wait'){s.falseStarts++;reactionResult(s,2500,'early');}
  else if(s.phase==='go'){reactionResult(s,Math.max(1,Math.round(s.elapsed*1000)),'hit');}

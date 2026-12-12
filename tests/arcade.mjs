@@ -48,6 +48,36 @@ test('Driving accelerates, steers, reverses and brakes with bounded simulation s
  for(let i=0;i<60;i++)driveStep(state,{brake:true},.025);assert.ok(Math.abs(state.v)<1);
  const t=state.time;driveStep(state,{},10);assert.ok(state.time-t<=.051);
 });
+test('Parking pedals build speed gradually, release coasts to a stop, and brake beats gas',()=>{
+ const step=(state,input,frames)=>{for(let i=0;i<frames;i++) driveStep(state,input,.02);};
+ const s=newDrive('parking');
+ step(s,{up:true},10);assert.ok(s.v>5&&s.v<20);
+ step(s,{up:true},70);assert.ok(s.v>60&&s.v<85);
+ const brake={...s};
+ const y=s.y;
+ step(s,{},30);step(brake,{up:true,brake:true},30);
+ assert.equal(s.v,0);assert.equal(brake.v,0);assert.ok(s.y<y);assert.ok(brake.y>s.y);
+ step(s,{down:true},60);assert.ok(s.v<0&&s.v>-50);assert.ok(s.y>y);
+});
+test('Holding the accelerator against one wall counts as one impact',()=>{
+ const s=newDrive('parking');
+ s.x=104;s.y=195;s.a=0;s.v=75;
+ for(let i=0;i<100;i++) driveStep(s,{up:true},.02);
+ assert.equal(s.hits,1);
+ assert.equal(s.v,0);
+ for(let i=0;i<25;i++) driveStep(s,{down:true},.02);
+ assert.ok(s.x<104);
+ for(let i=0;i<100;i++) driveStep(s,{up:true},.02);
+ assert.equal(s.hits,2);
+});
+test('Race slows on pedal release and responds to braking without a speed boost',()=>{
+ const s=newRace();s.obstacles=[];
+ const step=(input,frames)=>{for(let i=0;i<frames;i++) raceStep(s,input,.025);};
+ step({},40);assert.ok(s.speed>60&&s.speed<120);
+ step({up:true},50);const fast=s.speed;assert.ok(fast>145&&fast<190);
+ step({},50);const cruise=s.speed;assert.ok(cruise<fast&&cruise>85);
+ step({up:true,brake:true},40);assert.ok(s.speed<cruise/2);
+});
 test('Parking detects collisions and requires a correct position, heading and stop',()=>{
  const state=newDrive('parking');state.x=110;state.y=195;state.a=0;state.v=70;driveStep(state,{up:true},.05);assert.equal(state.hits,1);assert.equal(state.x,110);
  for(let i=0;i<levels.length;i++){const s=newDrive('parking',i);[s.x,s.y,s.a]=s.target;s.a+=Math.PI/2;driveStep(s,{},.01);assert.equal(s.done,false);s.a-=Math.PI/2;driveStep(s,{},.01);assert.equal(s.done,true);}
@@ -56,6 +86,24 @@ test('Parking detects collisions and requires a correct position, heading and st
 test('Delivery requires checkpoints in order and completing all three',()=>{
  const s=newDrive('delivery');[s.x,s.y]=s.deliveries[2];driveStep(s,{},.01);assert.equal(s.checkpoint,0);
  for(const target of s.deliveries){[s.x,s.y]=target;driveStep(s,{},.01);}assert.equal(s.done,true);assert.equal(s.checkpoint,3);
+});
+test('Completed parking and delivery retain points after a long run with bumps',()=>{
+ for(const mode of ['parking','delivery']){
+  const state=newDrive(mode);
+  state.time=300;
+  state.hits=30;
+  if(mode==='parking'){
+   [state.x,state.y,state.a]=state.target;
+   driveStep(state,{},.01);
+  }else{
+   for(const target of state.deliveries){
+    [state.x,state.y]=target;
+    driveStep(state,{},.01);
+   }
+  }
+  assert.equal(state.done,true,mode);
+  assert.ok(driveScore(state)>0,mode+' must award points when completed');
+ }
 });
 test('Race has a finite finish, collision penalty and lane bounds',()=>{
  const s=newRace();s.distance=122;s.x=s.lane=0;s.speed=125;raceStep(s,{},.025);assert.equal(s.hits,1);assert.equal(s.speed,48);

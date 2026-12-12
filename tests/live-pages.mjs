@@ -183,10 +183,47 @@ try {
   await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
+  // Take one legal but slow reaction and four early taps. The result and saved record must agree.
+  const reaction = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  await reaction.clock.install();
+  await reaction.goto(new URL('arcade/?game=reaction&seed=99',base).href,{waitUntil:'domcontentloaded'});
+  const reactionPad=reaction.locator('#reaction-pad');
+  await reaction.locator('#pause').tap();
+  for(let i=0;i<40&&!(await reactionPad.evaluate(button=>button.classList.contains('go')));i++)await reaction.clock.runFor(80);
+  assert.equal(await reactionPad.evaluate(button=>button.classList.contains('go')),true);
+  await reaction.clock.runFor(1200);
+  await reactionPad.tap();
+  for(let round=1;round<5;round++){
+    await reaction.clock.runFor(900);
+    assert.equal(await reactionPad.textContent(),'استنى!');
+    await reactionPad.tap();
+  }
+  await reaction.clock.runFor(900);
+  const result=reaction.locator('#message');
+  assert.match(await result.textContent(),/عدد الضغطات الصح: 1 من 5/);
+  assert.equal(await result.locator('strong').textContent(),'نقطك: 1');
+  assert.equal(await result.getAttribute('data-result'),'complete');
+  assert.equal(await reaction.evaluate(()=>JSON.parse(localStorage.getItem('lamma:arcade:records')).reaction[0].score),1);
+  await reaction.close();
   for(const viewport of [{width:320,height:568},{width:667,height:375}]){
     const controls=await browser.newPage({viewport,isMobile:true,hasTouch:true});
     await controls.goto(new URL('arcade/?game=parking',base).href,{waitUntil:'domcontentloaded'});
-    const start=controls.locator('#pause');
+    const start=controls.getByRole('button',{name:'ابدأ اللعب',exact:true});
+    const startBox=await start.boundingBox();
+    const howTo=controls.locator('#game-help summary');
+    const guideBox=await howTo.boundingBox();
+    assert.ok(startBox.height>=54&&startBox.y+startBox.height<=guideBox.y&&startBox.y+startBox.height<viewport.height,'Start is prominent above help in the first viewport');
+    if(viewport.width===320){
+      await controls.emulateMedia({reducedMotion:'reduce'});
+      await howTo.tap();
+      await controls.getByText('١ من ٣',{exact:true}).waitFor();
+      await controls.getByRole('button',{name:'شغّل العرض',exact:true}).waitFor();
+      await controls.locator('#demo-next').tap();
+      await controls.getByText('٢ من ٣',{exact:true}).waitFor();
+      await controls.keyboard.press('Escape');
+      assert.equal(await howTo.evaluate(summary=>document.activeElement===summary),true);
+      await controls.locator('#demo-next').waitFor({state:'hidden'});
+    }
     await start.tap();
     const area=controls.locator('#canvas');
     const pad=controls.locator('#controls');
@@ -202,13 +239,26 @@ try {
     }
     const forward=pad.getByRole('button',{name:'قدّام',exact:true});
     const brake=pad.getByRole('button',{name:'فرامل',exact:true});
-    await forward.tap();
-    assert.equal(await forward.getAttribute('aria-pressed'),'true');
-    await pad.getByRole('button',{name:'شمال',exact:true}).tap();
-    await brake.tap();
-    assert.equal(await brake.getAttribute('aria-pressed'),'true');
-    assert.equal(await forward.getAttribute('aria-pressed'),'false');
-    await start.tap();
+    const steer=await pad.getByRole('button',{name:'شمال',exact:true}).boundingBox();
+    const forwardBox=await forward.boundingBox();
+    const brakeBox=await brake.boundingBox();
+    assert.ok(steer.x+steer.width<forwardBox.x && steer.height>forwardBox.height,'Steering is taller and separated from the pedals');
+    assert.ok(brakeBox.y>=forwardBox.y+forwardBox.height,'The brake stays below the accelerator');
+    const touch=await controls.context().newCDPSession(controls);
+    await touch.send('Input.dispatchTouchEvent',{
+      type:'touchStart',touchPoints:[{x:forwardBox.x+forwardBox.width/2,y:forwardBox.y+forwardBox.height/2}]
+    });
+    await controls.waitForFunction(()=>document.querySelector('[data-key="up"]').classList.contains('active'));
+    const speed=controls.locator('#stats .stat').filter({hasText:'السرعة'}).locator('b');
+    await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
+      stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)>25));
+    assert.ok(Number(await speed.textContent())>25);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await controls.waitForFunction(()=>!document.querySelector('[data-key="up"]').classList.contains('active'));
+    await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
+      stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)===0));
+    await touch.detach();
+    await controls.locator('#pause').tap();
     assert.equal(await brake.isDisabled(),true);
     await controls.close();
   }

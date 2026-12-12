@@ -182,3 +182,46 @@ test('Reaction challenge penalizes early taps, measures valid response, ignores 
  advanceTo('finished');assert.ok(s.done);assert.equal(s.results.length,arcade.REACTION_ROUNDS);
  const frozen=local(s);arcade.reactionStep(s,1);arcade.reactionPress(s);assert.deepEqual(s,frozen);
 });
+
+
+test('Reaction gives a slow valid tap points while excluding misses and early taps from reaction times',()=>{
+ const state=arcade.newReaction(99);
+ arcade.reactionPress(state);
+ assert.equal(state.score,0);
+ assert.deepEqual(state.hitTimes,[]);
+ function advanceTo(phase){
+  for(let i=0;i<1000&&state.phase!==phase;i++)arcade.reactionStep(state,.01);
+  assert.equal(state.phase,phase);
+ }
+ advanceTo('go');
+ advanceTo('result');
+ assert.equal(state.misses,1);
+ assert.equal(state.score,0);
+ assert.deepEqual(state.hitTimes,[]);
+ advanceTo('go');
+ for(let i=0;i<150;i++)arcade.reactionStep(state,.01);
+ arcade.reactionPress(state);
+ assert.equal(state.last.reason,'hit');
+ assert.ok(state.last.ms>=1500);
+ assert.deepEqual(state.hitTimes,[state.last.ms]);
+ assert.ok(state.score>0);
+});
+
+test('Duel match summary counts actual wins and labels ties without awarding team points',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const source=html.slice(html.indexOf('function matchRecap(s)'),html.indexOf('__HOME_CLIENT__'));
+ const {finalScoreMarkup,matchRecap}=vm.runInNewContext(source+'\n;({finalScoreMarkup,matchRecap})',{
+  safe:String,digit:String,modeTitles:{xo:'إكس أو'},classicRoundTitles:{}
+ });
+ const s={mode:'xo',names:['نور','عمر','مازن'],recap:[
+  {kind:'xo',players:[0,1],points:2,winner:0,outcome:'win'},
+  {kind:'xo',players:[1,2],points:2,winner:null,outcome:'draw'},
+  {kind:'xo',players:[0,2],points:0,winner:null,outcome:'closed'}
+ ]};
+ assert.match(finalScoreMarkup(s),/الفايز بالماتش نور.*نور<\/strong><span>1 فوز.*عمر<\/strong><span>0 فوز/);
+ assert.doesNotMatch(matchRecap(s),/جولات الفريق/);
+ const mixed={...s,mode:'surprise',total:4,score:4,recap:[...s.recap,{kind:'quiz',points:0}]};
+ assert.match(finalScoreMarkup(mixed),/رصيد الفريق في الجولات الجماعية .*0 من 2.*أكتر لاعب كسب مواجهات نور/);
+ s.recap.push({kind:'xo',players:[0,1],points:2,winner:1,outcome:'win'});
+ assert.match(finalScoreMarkup(s),/الماتش انتهى بالتعادل بين نور وعمر/);
+});

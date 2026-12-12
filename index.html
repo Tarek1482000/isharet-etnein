@@ -90,6 +90,7 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .hero{margin-bottom:18px}.hero h1{font-size:clamp(2rem,8vw,3.3rem);margin:8px 0}.hero p{margin:6px auto;max-width:22em}
 .art{height:115px}.art img{border-radius:23px;box-shadow:0 7px 22px #11091c90}
 .lobby-title{margin:0;font-size:1.55rem}
+.lobby-start{display:block;width:100%;min-height:52px;margin-block:12px 0;font-weight:800}
 .mode-label{display:inline-block;font-weight:800;border:1px solid #7a6795;background:#35284c;color:var(--mint);padding:4px 9px;border-radius:10px;margin-bottom:2px}
 .player-list{list-style:none;padding:0;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:7px}
 .player-list li{padding:4px 9px;border-radius:9px;background:#3b2a52;font-size:.88rem;overflow-wrap:anywhere;max-width:100%}
@@ -1385,8 +1386,10 @@ function soundFor(s){
  const previous=soundState;
  soundState={round:s.round,phase:s.phase,stage:s.stage,latest,tries:s.guesses.length,hasArt:Boolean(s.art)};
  if(!previous)return;
- if(s.phase==='reveal'&&previous.phase!=='reveal')localTransition(s.earned?'win':'result',s);
- else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))localTransition('round',s);
+ if(s.phase==='reveal'&&previous.phase!=='reveal'){
+   const success=isDuel(s)?s.winner===s.i:s.kind==='bluff'?(s.results?.[s.i]?.points??0)>0:s.earned>0;
+   localTransition(success?'win':'result',s);
+ }else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))localTransition('round',s);
  else if(s.phase==='end'&&previous.phase!=='end')localTransition('win',s);
  else if(s.kind==='bluff'&&s.phase==='play'&&previous.stage==='write'&&s.stage==='vote')localTransition('round',s);
  else if(s.kind==='sketch'&&s.phase==='play'&&s.art&&!previous.hasArt)localTransition('message',s);
@@ -1690,22 +1693,29 @@ function matchRecap(s){
  let streak=0,best=0,scored=0;
  const entries=s.recap.map((round,i)=>{
    if(!round){streak=0;return '';}
-   if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
    const title=modeTitles[round.kind]??classicRoundTitles[round.kind];
    if(Array.isArray(round.players)){
+     streak=0;
      const result=round.outcome==='win'?'الفائز: '+(s.names[round.winner]??'لاعب'):round.outcome==='draw'?'تعادل':'الجولة اتقفلت من غير فائز';
      return '<li class="recap-duel"><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+safe(round.players.map(id=>s.names[id]??'لاعب').join(' ضد '))+'</span><b>'+safe(result)+'</b></li>';
    }
-   return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢</span></li>';
+   if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
+   return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢ للفريق</span></li>';
  }).join('');
- return '<div class="match-highlights"><span class="tag">جولات جبتوا فيها نقط '+digit(scored)+'</span>'+
-   (best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+
-   '</div><details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
+ const highlights=s.recap.some(round=>round&&!Array.isArray(round.players))
+  ?'<div class="match-highlights"><span class="tag">جولات الفريق جاب فيها نقط '+digit(scored)+'</span>'+(best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+'</div>'
+  :'';
+ return highlights+'<details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
 }
 function finalScoreMarkup(s){
- if(!['xo','connect4'].includes(s.mode))return '<p>لعبتوا كفريق واحد وجمعتوا <strong class="good">'+digit(s.score)+' من '+digit(s.total*2)+'</strong> نقطة.</p>';
- const duels=(s.recap??[]).filter(round=>Array.isArray(round?.players));
- if(!duels.length)return '<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>';
+ const duelMatch=['xo','connect4'].includes(s.mode);
+ const rounds=(s.recap??[]).filter(Boolean);
+ const duels=rounds.filter(round=>Array.isArray(round.players));
+ const teamRounds=rounds.filter(round=>!Array.isArray(round.players));
+ const teamPoints=duels.length?teamRounds.reduce((total,round)=>total+round.points,0):s.score;
+ const teamMax=(duels.length?teamRounds.length:s.total)*2;
+ const teamScore=!duelMatch&&teamMax?'<p>رصيد الفريق في الجولات الجماعية <strong class="good">'+digit(teamPoints)+' من '+digit(teamMax)+'</strong> نقطة.</p>':'';
+ if(!duels.length)return duelMatch?'<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>':teamScore;
  const wins=new Map();
  let draws=0;
  for(const round of duels){
@@ -1714,7 +1724,10 @@ function finalScoreMarkup(s){
   if(round.outcome==='draw')draws++;
  }
  const ranked=[...wins].sort((a,b)=>b[1]-a[1]);
- return '<h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
+ const highest=ranked[0]?.[1]??0;
+ const leaders=ranked.filter(([,count])=>count===highest).map(([id])=>s.names[id]??'لاعب');
+ const outcome=!highest?'المواجهات خلصت من غير فايز.':leaders.length===1?(duelMatch?'الفايز بالماتش ':'أكتر لاعب كسب مواجهات ')+leaders[0]:(duelMatch?'الماتش انتهى بالتعادل بين ':'تعادل في عدد المواجهات اللي كسبها ')+leaders.join(' و');
+ return teamScore+'<p class="clue"><strong>'+safe(outcome)+'</strong></p><h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
 }
 __HOME_CLIENT__
 function draw(){
@@ -1735,20 +1748,26 @@ function draw(){
  }else if(s.phase==='wait'){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
-   markup='<p class="lobby-eyebrow">أوضة اللعب · مستنيين البداية</p><h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2><ol class="lobby-steps" aria-label="خطوات بداية اللعب"><li class="is-complete"><span class="step-marker" aria-hidden="true">✓</span>دخلت الأوضة</li><li '+(s.names.length<2?'aria-current="step"':'class="is-complete"')+'><span class="step-marker" aria-hidden="true">٢</span>اتجمعوا مع أصحابكم</li><li '+(s.names.length>=2?'aria-current="step"':'')+'><span class="step-marker" aria-hidden="true">٣</span>صاحب الأوضة يبدأ اللعبة</li></ol><div class="lobby-player-count"><span>اللاعبين الموجودين</span><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+'</span></div>'+playerList(s)+'<p class="tag">'+digit(s.total)+' جولات</p>'+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
+   markup='<p class="lobby-eyebrow">أوضة اللعب · مستنيين البداية</p><h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2>'+
+   (s.i===0&&s.names.length>=2?'<button class="primary lobby-start" data-action="start">ابدأ اللعب</button>':'')+
+   '<ol class="lobby-steps" aria-label="خطوات بداية اللعب"><li class="is-complete"><span class="step-marker" aria-hidden="true">✓</span>دخلت الأوضة</li><li '+(s.names.length<2?'aria-current="step"':'class="is-complete"')+'><span class="step-marker" aria-hidden="true">٢</span>اتجمعوا مع أصحابكم</li><li '+(s.names.length>=2?'aria-current="step"':'')+'><span class="step-marker" aria-hidden="true">٣</span>صاحب الأوضة يبدأ اللعبة</li></ol><div class="lobby-player-count"><span>اللاعبين الموجودين</span><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+'</span></div>'+playerList(s)+'<p class="tag">'+digit(s.total)+' جولات</p>'+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<section class="round-guide" role="status"><strong>إنت جوه الأوضة</strong><p>خليك هنا. أول جولة هتفتح تلقائي لما '+safe(s.names[0])+' يضغط «ابدأ اللعب».</p></section>')+
-   (s.i===0&&s.names.length>=2?'<button class="primary" data-action="start">ابدأ اللعب</button>':'')+
    (s.i===0&&s.canInviteFriends&&profile?'<button type="button" class="spaced" data-action="invite-friends">ادعُ أصحابك</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
    (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
  }else if(s.phase==='end'){
-   markup='<h2 class="spaced">نتيجة الماتش</h2>'+finalScoreMarkup(s)+matchRecap(s)+bluffMatchMarkup(s)+
+   const rankings=bluffMatchMarkup(s);
+   const scoreboard=s.mode==='bluff'?rankings+finalScoreMarkup(s):finalScoreMarkup(s)+rankings;
+   markup='<h2 class="spaced">نتيجة الماتش</h2>'+scoreboard+matchRecap(s)+
      (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?invite+':'+s.match+':'+s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
-   markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+(isDuel(s)?'<span class="tag">مواجهة فردية</span>':'<span class="score">'+digit(s.score)+' نقطة للفريق</span>')+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
+   const scoreBadge=isDuel(s)?'<span class="tag">مواجهة فردية</span>':s.kind==='bluff'
+    ?'<span class="tag">منافسة على النقاط الشخصية</span>'
+    :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
+   markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
    markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
@@ -1775,7 +1794,7 @@ function draw(){
          const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&closest<=s.margin&&Math.abs(value-s.target)===closest);
          return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
        });
-       markup+='<p class="tag">'+(s.earned===0?'ما جمعتوش نقط في الجولة دي.':'كسبتوا '+digit(s.earned)+' نقطة في الجولة دي.')+'</p><details class="answer-review"><summary>'+ (s.kind==='vote'?'شوف الأصوات':'شوف إجابات اللاعبين')+'</summary><ul class="answers">'+answers.join('')+'</ul></details>';
+       markup+='<p class="tag">'+(s.earned===0?'الفريق ما جمعش نقط في الجولة دي.':'الفريق جاب '+digit(s.earned)+' من ٢ في الجولة دي.')+'</p><details class="answer-review"><summary>'+ (s.kind==='vote'?'شوف الأصوات':'شوف إجابات اللاعبين')+'</summary><ul class="answers">'+answers.join('')+'</ul></details>';
      }else{
        if(s.kind==='estimate'&&s.selected===null)markup+='<p>التخمين يتحسب قريب لو الفرق في حدود '+digit(s.margin)+'.</p>';
        markup+='<p class="tag" id="response-count" aria-live="polite"></p>';

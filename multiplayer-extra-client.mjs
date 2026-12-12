@@ -11,7 +11,7 @@ function bluffMatchMarkup(s){
  if(!rounds.length)return '';
  const rows=s.names.map((_,player)=>({player,points:rounds.reduce((sum,round)=>sum+(round.bluffScores[player]??0),0)}))
    .sort((a,b)=>b.points-a.points||a.player-b.player);
- return bluffRankingMarkup(s,rows,'🎭 ترتيب أبطال الخداع في الماتش');
+ return bluffRankingMarkup(s,rows,'🎭 ترتيب اللاعبين بالنقاط الشخصية');
 }
 
 function bluffMarkup(s){
@@ -25,10 +25,12 @@ function bluffMarkup(s){
      return '<li'+(option.truth?' class="good"':'')+'><div><strong>'+safe(option.text)+'</strong><p>'+safe(attribution)+' · '+digit(votes)+' صوت</p></div></li>';
    }).join('');
    const results=s.results.map((row,player)=>'<li'+(row.correct?' class="good"':'')+'><div><strong>'+safe(s.names[player])+'</strong><p>اختار '+safe(row.pick===null?'ما جاوبش':s.answers[row.pick]?.text??'')+(row.correct?' ✓':'')+' · ضحك على '+digit(row.fooled)+' لاعب</p></div><span>'+digit(row.points)+' نقطة</span></li>').join('');
-   return header+'<p class="clue">الحقيقة: <strong>'+safe(truth.text)+'</strong>.<br>'+safe(s.explanation)+'</p><p class="tag">'+digit(count)+' من '+digit(s.names.length)+' عرفوا الحقيقة · '+digit(s.earned)+' نقطة للفريق</p>'+
+   const personal=s.results[s.i].points;
+   return header+'<p class="tag">نقاطك الشخصية في الجولة: <strong>'+digit(personal)+'</strong></p>'+
+     '<p class="clue">الحقيقة: <strong>'+safe(truth.text)+'</strong>.<br>'+safe(s.explanation)+'</p><p>الفريق جاب '+digit(s.earned)+' من ٢ · '+digit(count)+' من '+digit(s.names.length)+' عرفوا الحقيقة.</p>'+
      '<details class="answer-review" open><summary>مين اخترع أنهي إجابة؟</summary><ul class="answers prediction-results">'+responses+'</ul></details>'+
-     '<details class="answer-review"><summary>اختيارات اللاعبين ونقاط الجولة</summary><ul class="answers prediction-results">'+results+'</ul></details>'+
-     bluffRankingMarkup(s,s.leaderboard,'🏆 ترتيب الخداع حتى دلوقتي');
+     '<details class="answer-review"><summary>اختيارات اللاعبين ونقاطهم الشخصية</summary><ul class="answers prediction-results">'+results+'</ul></details>'+
+     bluffRankingMarkup(s,s.leaderboard,'🏆 الترتيب بالنقاط الشخصية حتى دلوقتي');
  }
  const counter='<p class="tag" id="response-count" aria-live="polite"></p>';
  if(s.stage==='write'){
