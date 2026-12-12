@@ -51,7 +51,7 @@ try {
   assert.equal(await password.getAttribute('type'), 'text');
   await signup.getByRole('button', {name: 'إخفاء كلمة السر'}).tap();
   assert.equal(await password.getAttribute('type'), 'password');
-  await signup.getByLabel('اسم المستخدم',{exact:true}).fill('qa-draft');
+  await signup.locator('#account-form').getByLabel('اسم المستخدم',{exact:true}).fill('qa-draft');
   await password.fill('draft-password');
   await gender.selectOption('unsure');
   await page.route(worker.href,async route=>{
@@ -63,7 +63,7 @@ try {
   });
   await signup.getByRole('button',{name:'اعمل الحساب',exact:true}).tap();
   await signup.getByText('في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.').waitFor();
-  assert.equal(await signup.getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-draft');
+  assert.equal(await signup.locator('#account-form').getByLabel('اسم المستخدم',{exact:true}).inputValue(),'qa-draft');
   assert.equal(await password.inputValue(),'draft-password');
   await page.unroute(worker.href);
   await signup.getByRole('heading').tap();
