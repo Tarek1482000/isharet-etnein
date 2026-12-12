@@ -169,7 +169,7 @@ try {
 
   await page.getByRole('link', {name: /نفس الجهاز/}).tap();
   await page.getByRole('heading', {name: 'X O مع صاحبك'}).waitFor();
-  await page.locator('#game-help').getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
+  await page.locator('#game-help').getByText('شوف طريقة اللعب', {exact: true}).waitFor();
   for (const cell of [1, 4, 2, 5, 3]) {
     await page.getByRole('button', {name: 'خانة ' + cell + '، فاضية', exact: true}).tap();
   }
