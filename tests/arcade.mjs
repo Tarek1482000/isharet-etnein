@@ -76,6 +76,23 @@ test('Parking pedals build speed gradually, release coasts to a stop, and brake 
  assert.equal(s.v,0);assert.equal(brake.v,0);assert.ok(s.y<y);assert.ok(brake.y>s.y);
  step(s,{down:true},60);assert.ok(s.v<0&&s.v>-50);assert.ok(s.y>y);
 });
+test('Steering alone turns stationary cars in both directions without accelerating',()=>{
+ for(const mode of ['parking','delivery']){
+   for(const direction of ['right','left']){
+     const state=newDrive(mode);
+     const {a,x,y}=state;
+     for(let frame=0;frame<12;frame++)driveStep(state,{[direction]:true},.02);
+     assert.ok(direction==='right'?state.a>a:state.a<a);
+     assert.deepEqual([state.x,state.y,state.v,state.hits],[x,y,0,0]);
+   }
+ }
+ const state=newDrive('parking');
+ const {a,x,y}=state;
+ driveStep(state,{steer:.5},.05);
+ assert.ok(state.a>a);
+ assert.deepEqual([state.x,state.y],[x,y]);
+});
+
 test('Driving drag can steer and meter speed independently of the pedals',()=>{
  const s=newDrive('parking');
  const startAngle=s.a;

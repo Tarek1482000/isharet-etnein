@@ -27,7 +27,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,83);
+ assert.equal(supabaseQueries.length,89);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -446,4 +446,47 @@ test('Online signup requires an email, sends one code automatically, and keeps i
    assert.ok(retry.sessionToken);
    assert.equal(retry.profile.email,undefined);
  }finally{globalThis.fetch=normalFetch;}
+});
+
+test('Account deletion requires fresh consent and password, then erases social identity and room contributions',async()=>{
+ const req=(path,body,token)=>localWorkerFetch(api+path,{
+   method:body?'POST':'GET',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.63','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+   ...(body?{body:JSON.stringify(body)}:{})
+ });
+ const password='deletion-fixture-123',left='delete-fixture',right='delete-observer';
+ const create=async username=>{
+   const response=await req('/account',{action:'register',username,password,gender:'unsure'});
+   assert.equal(response.status,200);
+   return (await response.json()).sessionToken;
+ };
+ const deleted=await create(left),other=await create(right);
+ const old=await (await req('/account',{action:'login',username:left,password})).json();
+ assert.ok(old.sessionToken);
+ assert.equal((await req('/api',{action:'friend-request',username:right},deleted)).status,200);
+ assert.equal((await req('/api',{action:'friend-accept',username:left},other)).status,200);
+ const host=await (await req('/api',{action:'create',mode:'xo',rounds:3},other)).json();
+ const guest=await (await req('/api',{action:'join',id:host.id,code:host.state.inviteCode},deleted)).json();
+ assert.ok(guest.token);
+ assert.equal((await req('/api',{action:'say',id:host.id,token:guest.token,text:'رسالة لازم تختفي'},deleted)).status,200);
+ const roomState=async()=> (await req('/api',{action:'state',id:host.id,token:host.token},other)).json();
+ assert.deepEqual((await roomState()).state.names,[right,left]);
+ const action={action:'account-delete',confirm:true,currentPassword:password};
+ assert.equal((await req('/account',{...action,confirm:false},deleted)).status,400);
+ assert.equal((await req('/account',{...action,currentPassword:'wrong-fixture'},deleted)).status,403);
+ assert.equal((await req('/account',action)).status,401);
+ assert.equal((await req('/account',null,deleted).then(r=>r.json())).profile.username,left);
+ const result=await req('/account',action,deleted);
+ assert.equal(result.status,200);
+ assert.deepEqual(await result.json(),{profile:null,deleted:true});
+ for(const session of [deleted,old.sessionToken])assert.equal((await req('/account',null,session).then(r=>r.json())).profile,null);
+ assert.equal((await req('/account',{action:'login',username:left,password})).status,401);
+ assert.equal((await req('/api',{action:'social-list'},other).then(r=>r.json())).contacts.length,0);
+ assert.equal((await req('/api',{action:'state',id:host.id,token:guest.token})).status,403);
+ const after=(await roomState()).state;
+ assert.deepEqual(after.names,[right,'حساب محذوف']);
+ assert.equal(after.chat.length,0);
+ const replacement=await create(left);
+ assert.ok(replacement);
+ assert.deepEqual((await roomState()).state.names,[right,'حساب محذوف']);
+ assert.equal((await req('/api',{action:'social-list'},other).then(r=>r.json())).contacts.length,0);
 });

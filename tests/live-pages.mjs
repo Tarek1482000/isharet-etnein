@@ -572,8 +572,11 @@ try {
     }else if(data?.action==='profile-rename'){
       if(data.username==='already_taken')return route.fulfill({status:409,json:{error:'اسم المستخدم ده مستخدم بالفعل. اختار اسم تاني.',code:'username-taken'},headers});
       accountUsername=data.username;
-    }
-    else if(data?.action==='profile-edit'){
+    }else if(data?.action==='account-delete'){
+      assert.equal(data.confirm,true);
+      if(data.currentPassword!=='new-password')return route.fulfill({status:403,json:{error:'كلمة السر الحالية غلط.',code:'wrong-password'},headers});
+      return route.fulfill({json:{profile:null,deleted:true},headers});
+    }else if(data?.action==='profile-edit'){
       assert.equal(data.currentPassword,'qa-password');
       assert.equal(data.newPassword,'new-password');
     }else assert.equal(data,null);
@@ -633,6 +636,17 @@ try {
   await settings.locator('#profile-new-password').fill('new-password');
   await settings.getByRole('button',{name:'احفظ كلمة السر',exact:true}).press('Enter');
   await settings.getByText('كلمة السر اتغيّرت. استخدم الكلمة الجديدة في تسجيل الدخول.').waitFor();
+  await settings.getByText('حذف الحساب',{exact:true}).tap();
+  const removeAccount=settings.locator('#account-delete-form');
+  const deletePassword=removeAccount.getByLabel('كلمة السر الحالية',{exact:true});
+  await deletePassword.fill('wrong-password');
+  await removeAccount.getByRole('checkbox').check();
+  await removeAccount.getByRole('button',{name:'احذف حسابي نهائي'}).press('Enter');
+  await removeAccount.getByText('كلمة السر الحالية غلط.',{exact:true}).waitFor();
+  await deletePassword.fill('new-password');
+  await removeAccount.getByRole('button',{name:'احذف حسابي نهائي'}).press('Enter');
+  await settings.getByText('حسابك اتحذف واتقفلت جلساتك.',{exact:true}).waitFor();
+  await settings.getByRole('button',{name:'سجّل دخول',exact:true}).waitFor();
   await profilePage.close();
   console.log('Live checks passed: Pages, Worker CORS, backdrop and keyboard dismissal, signup recovery, offline feedback, invites, online code, local play, portrait and landscape driving, Connect Four, order cards, drawing and chat.');
 } finally {

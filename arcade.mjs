@@ -99,11 +99,11 @@ export function driveStep(s,input,dt){
  s.v=approach(s.v,target,rate,dt);
  const turn=input.right||input.left?Number(Boolean(input.right))-Number(Boolean(input.left)):clamp(input.steer??0,-1,1);
  const speed=Math.abs(s.v);
- const steering=Math.min(speed/22,1)*Math.max(.7,1-Math.max(0,speed-22)/160);
- const a=s.a+turn*2.65*dt*Math.sign(s.v)*steering;
+ const steering=speed===0?.72:Math.min(speed/22,1)*Math.max(.7,1-Math.max(0,speed-22)/160);
+ const a=s.a+turn*2.65*dt*(s.v<0?-1:1)*steering;
  const x=s.x+Math.cos(a)*s.v*dt,y=s.y+Math.sin(a)*s.v*dt;
  if(collision(x,y,a,s.walls)){
-   if(!s.blocked){s.hits++;s.stop=.65;s.blocked={x:s.x,y:s.y};}
+   if(speed>0&&!s.blocked){s.hits++;s.stop=.65;s.blocked={x:s.x,y:s.y};}
    s.v=0;
  }else{
    if(s.blocked&&(!throttle||Math.hypot(x-s.blocked.x,y-s.blocked.y)>4))s.blocked=null;

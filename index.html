@@ -41,6 +41,10 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
 dialog::backdrop{background:#100921b8}
 .sheet-inner{display:grid;gap:10px;width:min(100%,620px);padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0}
 .account-field{display:grid;gap:5px}
+#account-delete-card>summary{color:#ffbfc9}
+#account-delete-form .danger{background:#702836;color:#fff4f5;border-color:#e691a0}
+#account-delete-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
+#account-delete-form input[type=checkbox]{width:20px;height:20px;flex:0 0 20px}
 #recovery-no-email[open] ~ :is(#account-recovery-form,.account-actions){display:none!important}
 #recovery-fields{display:grid;gap:6px}#account-recovery>button{margin-block-start:8px}#account-wait{width:fit-content}
 .account-field p{margin:0 0 4px}
@@ -515,6 +519,17 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
         <select id="profile-gender" name="gender" aria-describedby="account-edit-status" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
         <button id="account-edit-submit" class="primary" type="submit">احفظ الوصف</button>
         <p class="feedback-box" id="account-edit-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details class="account-card" id="account-delete-card" name="account-settings">
+      <summary>حذف الحساب</summary>
+      <form id="account-delete-form" class="account-card-body">
+        <p>الحساب هيتحذف نهائي، وهتتقفل جلساتك. اسمك وصورتك وقائمة الأصحاب هيتشالوا، ورسايلك في الأوض هتتحذف.</p>
+        <label for="delete-password">كلمة السر الحالية</label>
+        <input id="delete-password" name="currentPassword" type="password" autocomplete="current-password" minlength="5" maxlength="128" aria-describedby="account-delete-status" required>
+        <label><input name="confirm" type="checkbox" required>فاهم إن حذف الحساب نهائي وعايز أكمل.</label>
+        <button type="submit" class="danger">احذف حسابي نهائي</button>
+        <p id="account-delete-status" class="feedback-box" role="status" aria-atomic="true"></p>
       </form>
     </details>
     <button type="button" id="account-logout">سجّل خروج</button>
@@ -1009,6 +1024,8 @@ const accountPassword=accountForm.elements.password;
 const accountPasswordToggle=document.querySelector('#account-password-toggle');
 const accountNotice=document.querySelector('#account-notice');
 const accountLogout=document.querySelector('#account-logout');
+const accountDeleteForm=document.querySelector('#account-delete-form');
+const accountDeleteStatus=document.querySelector('#account-delete-status');
 const accountEdit=document.querySelector('#account-edit');
 const accountEditForm=document.querySelector('#account-edit-form');
 const accountPictureEdit=document.querySelector('#account-picture-edit');
@@ -1137,8 +1154,8 @@ function renderAccount(){
  avatarRemove.hidden=!profile?.avatar;
  if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
  if(!profile){
-   for(const section of [accountNameEdit,accountPictureEdit,accountEdit,accountPasswordEdit,accountEmailEdit])section.open=false;
-   for(const form of [legacyNameForm,avatarForm,accountEditForm,accountPasswordForm,accountEmailRequestForm,accountEmailConfirmForm])form.reset();
+   for(const section of [accountNameEdit,accountPictureEdit,accountEdit,accountPasswordEdit,accountEmailEdit,accountDeleteForm.closest('details')])section.open=false;
+   for(const form of [legacyNameForm,avatarForm,accountEditForm,accountPasswordForm,accountEmailRequestForm,accountEmailConfirmForm,accountDeleteForm])form.reset();
    for(const status of document.querySelectorAll('#account-profile .feedback-box'))status.textContent='';
    accountEmailPending='';
    clearAvatarDraft();
@@ -1176,7 +1193,7 @@ async function accountAction(body){
 function acceptAccountReply(result,action){
  if(!Object.hasOwn(result,'profile'))throw new GameReplyError('',502);
  if(typeof result.emailLinkAvailable==='boolean')accountEmailAvailable=result.emailLinkAvailable;
- if(pagesApiOrigin&&['register','login','logout'].includes(action))pagesSession=result.sessionToken??null;
+ if(pagesApiOrigin&&['register','login','logout','account-delete'].includes(action))pagesSession=result.sessionToken??null;
  return result.profile;
 }
 async function accountRequest(body){
@@ -1381,6 +1398,39 @@ accountForm.onsubmit=event=>{
  changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
 };
 accountLogout.onclick=()=>changeAccount({action:'logout'});
+accountDeleteForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(accountBusy||!profile)return;
+ accountBusy=true;
+ const button=accountDeleteForm.querySelector('[type=submit]');
+ button.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ setFeedback(accountDeleteStatus,'بنحذف الحساب…','info');
+ try{
+   const result=await accountAction({action:'account-delete',currentPassword:accountDeleteForm.elements.currentPassword.value,confirm:accountDeleteForm.elements.confirm.checked});
+   if(result.deleted!==true||result.profile!==null)throw new GameReplyError('',502);
+   profile=acceptAccountReply(result,'account-delete');
+   try{
+     if(invite){localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());}
+     localStorage.removeItem('eshara:last-room');
+   }catch{}
+   invite='';key=null;state=null;lastRoom='';
+   history.replaceState(history.state,'',location.pathname);
+   accountDeleteForm.reset();
+   renderAccount();
+   draw();
+   setFeedback(accountNotice,'حسابك اتحذف واتقفلت جلساتك.','success');
+ }catch(error){
+   startAccountWait(error);
+   setFeedback(accountDeleteStatus,userFacingError(error));
+ }finally{
+   accountBusy=false;
+   button.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+   renderAccountWait();
+ }
+};
+
 async function avatarJpeg(file){
  if(!file)throw new GameReplyError('اختار صورة الأول.',400);
  if(file.size>10*1024*1024)throw new GameReplyError('اختار صورة أصغر من ١٠ ميجابايت.',413);

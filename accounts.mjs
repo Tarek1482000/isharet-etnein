@@ -147,6 +147,48 @@ async function updateAccountProfile(request,db,pepper,body,env){
  const updated=await accountProfile(db,request);
  return json(await accountEmailBody(env,{username:updated?.username??stored.username,gender:body.gender},stored.username_key));
 }
+async function deleteAccount(request,env,body){
+ const db=env.DB,token=sessionToken(request);
+ if(!token)return json({error:'سجّل دخول عشان تحذف حسابك.'},401);
+ if(body.confirm!==true||!validAccountPassword(body.currentPassword))return json({error:'اكتب كلمة السر الحالية وأكّد إنك عايز تحذف الحساب نهائي.',code:'delete-confirmation'},400);
+ if(!env.ACCOUNT_PASSWORD_PEPPER)return json({error:'حذف الحساب مش متاح دلوقتي.',code:'account-unavailable'},503);
+ const key=await accountMacKey(env.ACCOUNT_PASSWORD_PEPPER),now=Date.now();
+ if(!await accountAttempt(db,request,key,now,'delete'))return accountRetry(now);
+ const hash=await accountHash(token);
+ const stored=await db.prepare('SELECT a.username,a.username_key,a.salt,a.password_hash FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key WHERE s.token_hash=? AND s.expires>?').bind(hash,now).first();
+ if(!stored)return json({error:'جلسة الدخول انتهت. سجّل دخول تاني قبل الحذف.'},401);
+ const digest=await passwordHash(body.currentPassword,stored.salt,key);
+ if(!timingSafeEqual(digest,Uint8Array.fromHex(stored.password_hash)))return json({error:'كلمة السر الحالية غلط.',code:'wrong-password'},403);
+ const id=stored.username_key;
+ const [removed]=await db.batch([
+  db.prepare('DELETE FROM accounts WHERE username_key=? AND password_hash=? AND EXISTS (SELECT 1 FROM account_sessions WHERE username_key=? AND token_hash=? AND expires>?)')
+   .bind(id,stored.password_hash,id,hash,Date.now()),
+  db.prepare(`DELETE FROM room_stickers WHERE EXISTS (SELECT 1 FROM rooms r, json_each(r.data,'$.accounts') AS seat
+   WHERE r.id=room_stickers.room_id AND seat.value=? AND (seat.key=room_stickers.sender OR seat.key=room_stickers.recipient))
+   AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?)`).bind(id,id),
+  db.prepare(`DELETE FROM room_media WHERE EXISTS (SELECT 1 FROM rooms r, json_each(r.data,'$.accounts') AS seat
+   WHERE r.id=room_media.room_id AND seat.value=? AND seat.key=room_media.sender)
+   AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?)`).bind(id,id),
+  db.prepare(`DELETE FROM room_push WHERE EXISTS (SELECT 1 FROM rooms r, json_each(r.data,'$.accounts') AS seat
+   WHERE r.id=room_push.room_id AND seat.value=? AND seat.key=room_push.player)
+   AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?)`).bind(id,id),
+  db.prepare(`UPDATE rooms SET version=version+1,data=json_set(data,
+   '$.names',json((SELECT json_group_array(CASE WHEN json_extract(rooms.data,'$.accounts['||item.key||']')=? THEN 'حساب محذوف' ELSE item.value END) FROM json_each(rooms.data,'$.names') item)),
+   '$.keys',json((SELECT json_group_array(CASE WHEN json_extract(rooms.data,'$.accounts['||item.key||']')=? THEN NULL ELSE item.value END) FROM json_each(rooms.data,'$.keys') item)),
+   '$.lastSeen',json((SELECT json_group_array(CASE WHEN json_extract(rooms.data,'$.accounts['||item.key||']')=? THEN NULL ELSE item.value END) FROM json_each(rooms.data,'$.lastSeen') item)),
+   '$.accounts',json((SELECT json_group_array(CASE WHEN seat.value=? THEN NULL ELSE seat.value END) FROM json_each(rooms.data,'$.accounts') seat)),
+   '$.chat',json((SELECT json_group_array(json(message.value)) FROM json_each(rooms.data,'$.chat') message WHERE NOT EXISTS (
+    SELECT 1 FROM json_each(rooms.data,'$.accounts') seat WHERE seat.value=? AND (seat.key=json_extract(message.value,'$.i') OR seat.key=json_extract(message.value,'$.to'))
+   ))))
+   WHERE EXISTS(SELECT 1 FROM json_each(rooms.data,'$.accounts') seat WHERE seat.value=?)
+   AND NOT EXISTS(SELECT 1 FROM accounts WHERE username_key=?)`).bind(id,id,id,id,id,id,id),
+  db.prepare(`UPDATE admin_audit SET actor=CASE WHEN actor=? THEN 'حساب محذوف' ELSE actor END,target=CASE WHEN target=? THEN 'حساب محذوف' ELSE target END
+   WHERE (actor=? OR target=?) AND NOT EXISTS (SELECT 1 FROM accounts WHERE username_key=?)`).bind(id,id,id,id,id)
+ ]);
+ if(!removed.meta.changes)return json({error:'الجلسة أو كلمة السر اتغيّرت أثناء الطلب. سجّل دخول تاني قبل الحذف.',code:'session-changed'},409);
+ const result={profile:null,deleted:true};
+ return isPagesRequest(request)?json(result):withAccountCookie(result,'',0);
+}
 async function accountRoute(request,env,ctx){
  const {DB:db,ACCOUNT_PASSWORD_PEPPER:pepper}=env;
  if(request.method==='GET'){
@@ -161,6 +203,7 @@ async function accountRoute(request,env,ctx){
    body=await request.json();
    if(!body||typeof body!=='object')throw new Error();
  }catch{return json({error:'الطلب غير صالح.'},400);}
+ if(body.action==='account-delete')return deleteAccount(request,env,body);
  if(body.action==='profile-rename')return renameAccount(request,db,pepper,body,env);
  if(body.action==='profile-edit')return updateAccountProfile(request,db,pepper,body,env);
  if(body.action==='password-reset-request'||body.action==='password-reset-confirm')return accountPasswordReset(request,env,ctx,body);
