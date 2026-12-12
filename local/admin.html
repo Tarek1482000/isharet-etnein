@@ -24,7 +24,7 @@
 <dialog id="confirmation"><form method="dialog"><p id="confirmMessage"></p><button value="cancel" autofocus>إلغاء</button><button value="submit" class="danger">تأكيد</button></form></dialog>
 <script>
 const byId=id=>document.getElementById(id);
-const labels={accounts:'حساب',rooms:'أوضة مفتوحة',sessions:'جلسة دخول',revoke:'خروج من الأجهزة',gender:'تعديل الوصف',backup:'نسخة احتياطية','close-room':'قفل أوضة'};
+const labels={'owner-enrollment':'ربط حساب المالك ومنح الصلاحية',accounts:'حساب',rooms:'أوضة مفتوحة',sessions:'جلسة دخول',revoke:'خروج من الأجهزة',gender:'تعديل الوصف',backup:'نسخة احتياطية','close-room':'قفل أوضة'};
 const descriptions={male:'ذكر',female:'أنثى',unsure:'مش متأكد'};
 const nf=new Intl.NumberFormat('ar-EG');
 let page=1,search='',requestCount=0,pending=null;
@@ -69,12 +69,12 @@ async function load(){
    select.value=a.gender;
    const actions=node('div');actions.className='actions';
    actions.append(button('احفظ',()=>change({action:'gender',id:a.id,gender:select.value})),button('خرّج الأجهزة',()=>confirmAction('هتتقفل جلسات الدخول لحساب '+a.name+'.','revoke',a.id),true));
-   return row(a.name,a.active?'جلسة مفتوحة':'مفيش جلسة',select,actions);
+   return row(a.name+(a.verified===undefined?'':a.verified?' · إيميل مؤكد':' · من غير إيميل مؤكد'),a.active?'جلسة مفتوحة':'مفيش جلسة',select,actions);
   });
   byId('accountRows').replaceChildren(...(accounts.length?accounts:[empty(4,'مفيش حسابات في الصفحة دي.')]));
   const rooms=state.rooms.map(r=>row(node('bdi',r.id),r.mode||'لمّة لعب',nf.format(r.players),button('اقفل الأوضة',()=>confirmAction('اللاعبين في الأوضة دي هيفقدوا الاتصال.','close-room',r.id),true)));
   byId('roomRows').replaceChildren(...(rooms.length?rooms:[empty(4,'مفيش أوض مفتوحة في الصفحة دي.')]));
-  const log=state.audit.map(entry=>row(new Date(entry.at).toLocaleString('ar-EG'),labels[entry.action]||entry.action,node('bdi',entry.target)));
+  const log=state.audit.map(entry=>row(new Date(entry.at).toLocaleString('ar-EG'),(labels[entry.action]||entry.action)+(entry.actor?' · '+entry.actor:''),node('bdi',entry.target)));
   byId('auditRows').replaceChildren(...(log.length?log:[empty(3,'لسه مفيش تعديلات.')]));
   byId('pageIndex').textContent='صفحة '+nf.format(page);byId('prev').disabled=page===1;byId('next').disabled=!state.more;
  }catch(error){if(generation===requestCount)note(error.message,true);}

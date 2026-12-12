@@ -28,6 +28,11 @@ const sketch = await readFile('sketch.mjs','utf8');
 const social = await readFile('social.mjs','utf8');
 const accounts = await readFile('accounts.mjs','utf8');
 const accountEmail = await readFile('account-email.mjs','utf8');
+const onlineAdmin=await readFile('admin.mjs','utf8');
+const onlineAdminPage=(await readFile('local/admin.html','utf8'))
+ .replaceAll('إدارة لمّة لعب اللوكال','إدارة لمّة لعب')
+ .replace('بيانات النسخة اللي شغالة على الجهاز ده','حسابات وأوض الموقع الأونلاين')
+ .replace('<button type="button" id="backup" class="primary">احفظ نسخة احتياطية</button>','<button type="button" id="backup" hidden>النسخ الاحتياطي</button>');
 const supabaseQueries = await readFile('supabase-queries.mjs','utf8');
 const supabaseDb = await readFile('supabase-db.mjs','utf8');
 const paths = [
@@ -45,8 +50,8 @@ assets['/arcade.mjs']=['text/javascript; charset=utf-8',arcadeEngine];
 const standalone=arcade.replace('<html ', '<html data-offline ').replace("from '/arcade.mjs'", "from 'data:text/javascript;base64,"+arcadeEngine+"'");
 assets['/lamma-offline.html']=['text/html; charset=utf-8',Buffer.from(standalone).toString('base64')];
 await mkdir('dist/server',{recursive:true});
-const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
+await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
 // The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
 const pagesBase='/isharet-etnein/';
 const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';

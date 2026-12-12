@@ -41,6 +41,7 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
 dialog::backdrop{background:#100921b8}
 .sheet-inner{display:grid;gap:10px;width:min(100%,620px);padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0}
 .account-field{display:grid;gap:5px}
+#recovery-no-email[open] ~ :is(#account-recovery-form,.account-actions){display:none!important}
 #recovery-fields{display:grid;gap:6px}#account-recovery>button{margin-block-start:8px}#account-wait{width:fit-content}
 .account-field p{margin:0 0 4px}
 .account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -364,7 +365,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
   <form id="account-form">
-    <p class="field-hint" id="account-register-note" hidden>كل الخانات مطلوبة. التسجيل من غير إيميل أو رقم موبايل.</p>
+    <p class="field-hint" id="account-register-note" hidden>اعمل حساب باسم مستخدم وكلمة سر. بعد التسجيل تقدر تربط إيميل عشان تسترجع الحساب لو نسيت كلمة السر.</p>
     <div class="account-field">
       <label for="account-username">اسم المستخدم</label>
       <p class="field-hint" id="username-help">اكتب اسم المستخدم اللي سجلت بيه.</p>
@@ -386,15 +387,25 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
   </form>
   <p class="feedback-box" id="account-notice" data-action-feedback role="status" aria-atomic="true"></p>
-  <button type="button" id="account-forgot">نسيت كلمة السر؟</button>
+  <button type="button" id="account-forgot" aria-describedby="forgot-email-note">نسيت كلمة السر؟</button>
+  <p id="forgot-email-note" class="field-hint">دخولك العادي باسم المستخدم وكلمة السر. كود الاسترجاع للإيميل اللي أكّدته على حسابك قبل كده.</p>
   <section id="account-recovery" hidden aria-labelledby="account-title">
-    <form id="account-recovery-form">
-      <p class="field-hint">اكتب اسم المستخدم والإيميل اللي أكّدته على الحساب.</p>
+    <p class="field-hint" id="recovery-linked-note">كود الاسترجاع بيتبعت بس للإيميل اللي أكّدته على حسابك قبل كده.</p>
+    <details class="account-card" id="recovery-no-email">
+      <summary>حسابي من غير إيميل مؤكد</summary>
+      <div class="account-card-body">
+        <p>لو فاكر كلمة السر، سجّل باسم المستخدم وكلمة السر. لو حسابك لسه مفتوح على جهاز تاني، اربط إيميل من «حسابي» هناك.</p>
+        <p>لو نسيت كلمة السر ومفيش جلسة مفتوحة، استرجاع الحساب محتاج تحقق إداري من ملكيته.</p>
+        <button type="button" id="recovery-login">رجوع لتسجيل الدخول</button>
+      </div>
+    </details>
+    <form id="account-recovery-form" aria-describedby="recovery-linked-note">
       <label for="recovery-username">اسم المستخدم</label>
       <input id="recovery-username" name="username" minlength="3" maxlength="22" autocomplete="username" required>
       <label for="recovery-email">الإيميل المرتبط بالحساب</label>
       <input id="recovery-email" name="email" type="email" dir="ltr" autocomplete="email" maxlength="254" required>
       <div id="recovery-fields" hidden>
+        <p class="field-hint">دور على «كود استرجاع كلمة السر في لمّة لعب» في الوارد أو الرسائل غير المرغوب فيها.</p>
         <label for="recovery-code">كود الاسترجاع من ٨ أرقام</label>
         <input id="recovery-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="8" maxlength="8">
         <label for="recovery-password">كلمة السر الجديدة</label>
@@ -404,7 +415,10 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
       </div>
       <button type="submit" id="recovery-submit" class="primary">ابعت كود الاسترجاع</button>
     </form>
-    <button type="button" id="recovery-resend" hidden>ابعت كود جديد</button>
+    <div class="account-actions">
+      <button type="button" id="recovery-resend" hidden>ابعت كود جديد</button>
+      <button type="button" id="recovery-edit" hidden>صحّح الاسم أو الإيميل</button>
+    </div>
     <button type="button" id="recovery-cancel">رجوع لتسجيل الدخول</button>
   </section>
   <p id="account-wait" class="tag" hidden><span>المحاولة متاحة بعد </span><span id="account-seconds" role="timer" dir="ltr">0:00</span></p>
@@ -413,6 +427,14 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <section class="account-hero" aria-label="بيانات حسابك">
       <span id="account-hero-avatar" class="account-hero-avatar" aria-hidden="true"></span>
       <div><p class="field-hint">اسم المستخدم</p><p id="account-identity"></p></div>
+    </section>
+    <section id="account-email-nudge" class="account-card account-card-body" aria-labelledby="email-nudge-title" hidden>
+      <strong id="email-nudge-title">اربط إيميل لاسترجاع الحساب</strong>
+      <p class="field-hint">بعد تأكيد الإيميل، هنقدر نبعت لك عليه كود لو نسيت كلمة السر.</p>
+      <div class="account-actions">
+        <button type="button" id="account-email-begin" class="primary">اربط إيميلك</button>
+        <button type="button" id="account-email-later">العب كضيف</button>
+      </div>
     </section>
     <h3 class="account-heading">الدخول والأمان</h3>
     <details id="account-email-edit" class="account-card" name="account-settings">
@@ -880,6 +902,10 @@ function openSheet(dialog,opener=document.activeElement){
 function dismissSheet(fromHistory=false){
  if(!openDialog)return;
  const dialog=openDialog;
+ if(dialog===accountPanel&&emailRequired()&&!fromHistory){
+   setFeedback(accountNotice,'أكّد إيميلك عشان تكمّل، أو سجّل خروج والعب كضيف.','info');
+   return;
+ }
  openDialog=null;
  dialog.close();
  if(sheetOpener?.isConnected&&!sheetOpener.closest('[hidden]')&&!sheetOpener.disabled)sheetOpener.focus({preventScroll:true});
@@ -900,7 +926,10 @@ for(const dialog of document.querySelectorAll('dialog')){
  connection.dataset.sheetConnection='';
  connection.setAttribute('role','status');
  dialog.querySelector('.sheet-head').after(connection);
- dialog.querySelector('[data-close]').onclick=()=>dismissSheet();
+ dialog.querySelector('[data-close]').onclick=()=>{
+   if(dialog===accountPanel&&emailRequired())changeAccount({action:'logout'});
+   else dismissSheet();
+ };
  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
  const surface=dialog.querySelector('.sheet-inner');
  const outsideSheet=event=>{
@@ -989,6 +1018,18 @@ const recoveryForm=document.querySelector('#account-recovery-form');
 const recoveryFields=document.querySelector('#recovery-fields');
 const recoverySubmit=document.querySelector('#recovery-submit');
 const recoveryResend=document.querySelector('#recovery-resend');
+const recoveryEdit=document.querySelector('#recovery-edit');
+const recoveryNoEmail=document.querySelector('#recovery-no-email');
+const emailNudge=document.querySelector('#account-email-nudge');
+const emailBegin=document.querySelector('#account-email-begin');
+const emailRequired=()=>Boolean(profile&&!profile.email&&accountEmailAvailable);
+const adminIntent=!pagesApiOrigin&&query.get('admin')==='1';
+function promptForEmail(){
+ if(!emailRequired())return false;
+ openSheet(accountPanel,accountButton);
+ setFeedback(accountNotice,'أكّد إيميلك عشان تكمّل، أو سجّل خروج والعب كضيف.','info');
+ return true;
+}
 const waitNotice=document.querySelector('#account-wait');
 const waitSeconds=document.querySelector('#account-seconds');
 let recovering=false,recoveryCodeSent=false,accountWaitUntil=0,accountWaitTimer;
@@ -1016,13 +1057,14 @@ function renderRecovery(){
    field.required=recoveryCodeSent;
  }
  recoveryForm.elements.username.readOnly=recoveryForm.elements.email.readOnly=recoveryCodeSent;
- recoveryResend.hidden=!recoveryCodeSent;
+ recoveryResend.hidden=recoveryEdit.hidden=!recoveryCodeSent;
  recoverySubmit.textContent=recoveryCodeSent?'احفظ كلمة السر الجديدة':'ابعت كود الاسترجاع';
  renderAccountWait();
 }
 function leaveRecovery(){
  recovering=recoveryCodeSent=false;
  recoveryForm.reset();
+ recoveryNoEmail.open=false;
  renderAccount();
 }
 
@@ -1072,6 +1114,8 @@ function renderAccount(){
  accountButton.textContent=profile?'حسابي':'دخول';
  accountForm.hidden=accountMode.hidden=Boolean(profile)||recovering;
  accountForgot.hidden=Boolean(profile)||registering||recovering;
+ document.querySelector('#forgot-email-note').hidden=accountForgot.hidden;
+ accountPanel.querySelector('[data-close]').textContent=emailRequired()?'سجّل خروج':'رجوع';
  renderRecovery();
  document.querySelector('#account-profile').hidden=!profile;
  document.querySelector('#account-identity').innerHTML=profile?'<bdi>'+safe(profile.username)+'</bdi>':'';
@@ -1123,6 +1167,7 @@ async function accountRequest(body){
 }
 function renderAccountEmail(){
  const current=document.querySelector('#account-email-current');
+ emailNudge.hidden=!profile||Boolean(profile.email)||!accountEmailAvailable||accountEmailEdit.open;
  if(profile?.email){
    const address=document.createElement('bdi');
    address.dir='ltr';
@@ -1172,6 +1217,7 @@ async function submitAccountEmail(form,action){
      accountEmailConfirmForm.reset();
      renderAccount();
      setFeedback(accountEmailStatus,'الإيميل اتأكد واتربط بحسابك.','success');
+     if(adminIntent){location.assign('/admin');return;}
      if(accountPanel.open&&accountEmailEdit.open)accountEmailEdit.querySelector('summary').focus();
    }
  }catch(error){
@@ -1204,9 +1250,15 @@ async function changeAccount(payload){
    accountForm.reset();
    registering=false;
    renderAccount();
+   if(adminIntent&&payload.action==='login'&&profile&&!emailRequired()){
+     location.assign('/admin');
+     return;
+   }
    if(openDialog===accountPanel){
-     if(!needsNewUsername())dismissSheet();
-     else legacyNameForm.elements.username.focus();
+     if(promptForEmail())emailBegin.focus();
+     else if(adminIntent&&payload.action==='logout')accountForm.elements.username.focus();
+     else if(needsNewUsername())legacyNameForm.elements.username.focus();
+     else dismissSheet();
    }
  }catch(error){
    startAccountWait(error);
@@ -1228,6 +1280,14 @@ accountMode.onclick=()=>{
  renderAccount();
  accountForm.elements.username.focus();
 };
+emailBegin.onclick=()=>{
+ accountEmailEdit.open=true;
+ renderAccountEmail();
+ const field=accountEmailPending?accountEmailConfirmForm.elements.code:accountEmailRequestForm.elements.email;
+ field.focus();
+};
+accountEmailEdit.addEventListener('toggle',renderAccountEmail);
+document.querySelector('#account-email-later').onclick=()=>changeAccount({action:'logout'});
 accountForgot.onclick=()=>{
  if(accountBusy)return;
  recovering=true;
@@ -1238,11 +1298,20 @@ accountForgot.onclick=()=>{
  renderAccount();
  (recoveryForm.elements.username.value?recoveryForm.elements.email:recoveryForm.elements.username).focus();
 };
-document.querySelector('#recovery-cancel').onclick=()=>{
+function backToAccountLogin(){
  if(accountBusy)return;
  leaveRecovery();
  accountNotice.textContent='';
  accountForgot.focus();
+}
+for(const id of ['recovery-cancel','recovery-login'])document.querySelector('#'+id).onclick=backToAccountLogin;
+recoveryEdit.onclick=()=>{
+ if(accountBusy)return;
+ recoveryCodeSent=false;
+ for(const name of ['code','newPassword','repeatPassword'])recoveryForm.elements[name].value='';
+ setFeedback(accountNotice,'');
+ renderRecovery();
+ recoveryForm.elements.username.focus();
 };
 async function recoverPassword(resend=false){
  if(!recovering||accountBusy||Date.now()<accountWaitUntil)return;
@@ -1262,7 +1331,7 @@ async function recoverPassword(resend=false){
    if(requestCode&&result.sent===true){
      recoveryCodeSent=true;
      renderRecovery();
-     setFeedback(accountNotice,'لو الاسم والإيميل متطابقين مع حساب عليه إيميل متأكد، هيوصلك كود خلال شوية.','info');
+     setFeedback(accountNotice,'الكود هيوصل لو الاسم والإيميل متطابقين مع حساب مؤكد. لو البيانات مختلفة، اختار «صحّح الاسم أو الإيميل».','info');
      recoveryForm.elements.code.focus();
    }else if(!requestCode&&result.reset===true){
      leaveRecovery();
@@ -1370,6 +1439,10 @@ legacyNameForm.onsubmit=async event=>{
    accountNotice.textContent='اسم المستخدم اتحدّث. استخدم الاسم الجديد في تسجيل الدخول.';
  }catch(error){
    setFeedback(legacyNameStatus,userFacingError(error));
+   if(error.code==='username-taken'){
+     legacyNameForm.elements.username.setAttribute('aria-invalid','true');
+     legacyNameForm.elements.username.focus({preventScroll:true});
+   }
  }finally{
    accountBusy=false;
    button.disabled=accountLogout.disabled=false;
@@ -1407,7 +1480,14 @@ window.addEventListener('pageshow',async()=>{
  if(accountBusy)return;
  try{
    const found=await accountRequest();
-   if(!accountBusy){profile=found;renderAccount();}
+   if(!accountBusy){
+     profile=found;
+     renderAccount();
+     if(!promptForEmail()&&adminIntent){
+       openSheet(accountPanel,accountButton);
+       if(profile)setFeedback(accountNotice,'لوحة الإدارة محتاجة تسجيل دخول حديث بحساب المدير. سجّل خروج وادخل تاني.','info');
+     }
+   }
  }catch{}
 });
 __SOCIAL_CLIENT__
@@ -1718,10 +1798,11 @@ function showError(message='',kind='error',field=null,target=null){
  if(!message)for(const field of screen.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
 }
 class GameReplyError extends Error {
- constructor(message,httpStatus,retryAfter){
+ constructor(message,httpStatus,retryAfter,code){
    super(message);
    this.httpStatus=httpStatus;
    this.retryAfter=retryAfter;
+   this.code=code;
  }
 }
 function userFacingError(error,next='جرّب تاني من نفس الشاشة.'){
@@ -1774,7 +1855,15 @@ async function readApiReply(response){
    if(error.name==='AbortError'||error.name==='TimeoutError')throw error;
    return null;
  });
- if(!response.ok)throw new GameReplyError(data?.error??'',response.status,data?.retryAfter);
+ if(!response.ok){
+   if(data?.emailRequired===true){
+     const found=await accountRequest();
+     profile=found;
+     renderAccount();
+     promptForEmail();
+   }
+   throw new GameReplyError(data?.error??'',response.status,data?.retryAfter,data?.code);
+ }
  if(!data||typeof data!=='object'||Array.isArray(data))throw new GameReplyError('',502);
  return data;
 }

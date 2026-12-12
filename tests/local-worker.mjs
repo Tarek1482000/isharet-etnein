@@ -10,7 +10,7 @@ const migrations=new URL('../migrations/',import.meta.url);
 for(const path of readdirSync(migrations).sort())sqlite.exec(readFileSync(new URL(path,migrations),'utf8'));
 function prepare(sql,args=[]){
  return {bind:(...values)=>prepare(sql,values),first:async()=>sqlite.prepare(sql).get(...args)??null,
-   all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>({meta:sqlite.prepare(sql).run(...args)})};
+   all:async()=>({results:sqlite.prepare(sql).all(...args)}),run:async()=>/^SELECT /i.test(sql)?{results:sqlite.prepare(sql).all(...args),meta:{changes:0}}:{meta:sqlite.prepare(sql).run(...args)}};
 }
 const DB={prepare,batch:async statements=>{
  sqlite.exec('BEGIN');try{const results=await Promise.all(statements.map(statement=>statement.run()));sqlite.exec('COMMIT');return results;}
@@ -24,4 +24,9 @@ process.env.TEST_SOCIAL='1';
 
 export function seedLegacyAccount(username,source){
  sqlite.prepare('INSERT INTO accounts (username_key,username,gender,salt,password_hash) SELECT ?,?,gender,salt,password_hash FROM accounts WHERE username_key=?').run(username,username,source);
+}
+
+export function grantTestAdmin(username,email,at){
+ sqlite.prepare('INSERT INTO account_emails VALUES (?,?,?)').run(username,email,at);
+ sqlite.prepare('INSERT INTO account_admins VALUES (?,?)').run(username,at);
 }

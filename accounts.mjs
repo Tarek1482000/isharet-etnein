@@ -101,7 +101,16 @@ async function renameAccount(request,db,pepper,body,env){
  const handle=username.toLowerCase();
  const saved=await db.prepare('INSERT INTO account_renames (username_key,handle,name) SELECT a.username_key,?,? FROM account_sessions s JOIN accounts a ON a.username_key=s.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE s.token_hash=? AND s.expires>? AND COALESCE(n.name,a.username)=? AND NOT EXISTS (SELECT 1 FROM accounts claimed WHERE claimed.username_key=? AND claimed.username_key<>a.username_key) AND NOT EXISTS (SELECT 1 FROM account_renames claimed WHERE claimed.handle=? AND claimed.username_key<>a.username_key) ON CONFLICT(username_key) DO UPDATE SET handle=excluded.handle,name=excluded.name')
    .bind(handle,username,tokenHash,now,profile.username,handle,handle).run();
- if(!saved.meta.changes)return json({error:'الاسم مستخدم أو بيانات الحساب اتغيّرت. جرّب اسم تاني أو سجّل دخول تاني.'},409);
+ if(!saved.meta.changes){
+   const current=await accountProfile(db,request);
+   if(!current)return json({error:'جلسة الدخول انتهت. سجّل دخول تاني عشان تغيّر اسم المستخدم.',code:'session-ended'},401);
+   if(current.username===username)return json(await accountEmailBody(env,publicAccount(current),current.username_key));
+   const taken=await db.prepare('SELECT 1 AS taken FROM accounts WHERE username_key=? AND username_key<>? UNION ALL SELECT 1 AS taken FROM account_renames WHERE handle=? AND username_key<>? LIMIT 1')
+     .bind(handle,current.username_key,handle,current.username_key).first();
+   if(taken)return json({error:'اسم المستخدم ده مستخدم بالفعل. اختار اسم تاني.',code:'username-taken'},409);
+   if(current.username!==profile.username)return json({error:'اسم حسابك اتغيّر من جلسة تانية. حدّث الصفحة وجرب تاني.',code:'profile-changed'},409);
+   return json({error:'الاسم ما اتحفظش. جرّب تحفظه تاني بعد لحظة.',code:'rename-retry'},409);
+ }
  const updated=await accountProfile(db,request);
  return json(await accountEmailBody(env,publicAccount(updated),updated?.username_key));
 }

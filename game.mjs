@@ -625,6 +625,7 @@ const worker={
    if(path==='/' && request.method==='GET') return new Response(env.LOCAL_OFFLINE?HTML.replace('<html ','<html data-local-offline '):HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
    if(path==='/account/avatar')return accountAvatarRoute(request,env.DB);
    if(path==='/account')return accountRoute(request,env,ctx);
+   if(path==='/admin'||path.startsWith('/admin/'))return onlineAdmin(request,env.DB);
    if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
    if(path!=='/api' || request.method!=='POST') return json({error:'الصفحة مش موجودة.'},404);
    let b;
@@ -637,6 +638,12 @@ const worker={
    }catch{return json({error:'الطلب غير صالح.'},400);}
    const db=env.DB;
    const now=Date.now();
+   if(canLinkAccountEmail(env)&&sessionToken(request)){
+     const signedIn=await accountProfile(db,request);
+     if(signedIn&&!await db.prepare('SELECT email FROM account_emails WHERE username_key=?').bind(signedIn.username_key).first()){
+       return json({error:'أكد إيميل حسابك عشان تكمّل اللعب.',emailRequired:true},403);
+     }
+   }
    if(b.action==='topic-search'||b.action==='topic-import'){
      if(env.LOCAL_OFFLINE)return json({error:'البحث على الإنترنت مش متاح في النسخة اللوكال. اختار موضوع من الموجودين.'},503);
      try{

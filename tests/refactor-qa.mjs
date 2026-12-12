@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import vm from 'node:vm';
-import {localWorkerFetch} from './local-worker.mjs';
+import {localWorkerFetch,grantTestAdmin} from './local-worker.mjs';
 const origin='https://tarek1482000.github.io',api='https://worker.test';
 test('Pages artifact is static, uses correct repository base, and excludes server secrets and code',()=>{
  const home=readFileSync(new URL('../dist/pages/index.html',import.meta.url),'utf8');
@@ -20,14 +20,14 @@ test('Pages artifact is static, uses correct repository base, and excludes serve
 test('All static D1 statements have a closed Postgres operation mapping',()=>{
  const src=readFileSync(new URL('../supabase-queries.mjs',import.meta.url),'utf8');
  const {supabaseOperation,supabaseQueries}=vm.runInNewContext(src+'\n;({supabaseOperation,supabaseQueries})');
- for(const file of ['accounts.mjs','account-email.mjs','chat-media.mjs','game.mjs','push.mjs','social.mjs','web-topics.mjs']){
+ for(const file of ['accounts.mjs','account-email.mjs','admin.mjs','chat-media.mjs','game.mjs','push.mjs','social.mjs','web-topics.mjs']){
    const code=readFileSync(new URL('../'+file,import.meta.url),'utf8');
    for(const match of code.matchAll(/\.prepare\(\s*([`'\"])([\s\S]*?)\1/g)){
      const sql=match[2];if(sql.endsWith(' IN ('))continue;
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,71);
+ assert.equal(supabaseQueries.length,83);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -171,7 +171,7 @@ test('Legacy username changes reserve the new login and keep friendships and ses
  await send('/api',{action:'create',mode:'code'},oldSession,409);
  await send('/api',{action:'friend-request',username:fixture},oldSession);
  await send('/api',{action:'friend-accept',username:legacy},contact.sessionToken);
- await send('/account',{action:'profile-rename',username:fixture,currentPassword:password},oldSession,409);
+ assert.equal((await send('/account',{action:'profile-rename',username:fixture},oldSession,409)).code,'username-taken');
  await send('/account',{action:'profile-rename',username:next},'f'.repeat(64),401);
  const changed=await send('/account',{action:'profile-rename',username:next},oldSession);
  assert.equal(changed.profile.username,next);
@@ -343,4 +343,63 @@ test('Login rate limit expires at the next minute and reports the remaining seco
    now+=57000;
    assert.equal((await attempt()).status,401);
  }finally{Date.now=originalNow;}
+});
+
+test('Online super admin requires a verified fresh owner session and audits management',async()=>{
+ const home='https://worker.test';
+ const password='admin-fixture-secret';
+ const req=(path,body,{cookie,authorization,source}={})=>localWorkerFetch(home+path,{
+   method:body?'POST':'GET',headers:{...(cookie?{Cookie:cookie}:{}),...(authorization?{Authorization:authorization}:{}),
+     ...(body?{'Content-Type':'application/json',Origin:source??home}:{})},
+   ...(body?{body:JSON.stringify(body)}:{})
+ });
+ const register=async username=>{
+   const response=await req('/account',{action:'register',username,password,gender:'unsure'});
+   assert.equal(response.status,200);
+   return response.headers.get('Set-Cookie').split(';')[0];
+ };
+ const old=await register('online-admin-test');
+ const player=await register('online-player-test');
+ grantTestAdmin('online-admin-test','admin-panel@example.test',Date.now());
+ assert.equal((await req('/admin')).status,303);
+ assert.equal((await req('/admin/state',null,{cookie:old})).status,403);
+ assert.equal((await req('/admin/state',null,{cookie:player})).status,403);
+ assert.equal((await req('/admin/state',null,{authorization:'Bearer '+ '0'.repeat(64)})).status,403);
+ await new Promise(resolve=>setTimeout(resolve,3));
+ const login=await req('/account',{action:'login',username:'online-admin-test',password});
+ assert.equal(login.status,200);
+ const cookie=login.headers.get('Set-Cookie').split(';')[0];
+ const page=await req('/admin',null,{cookie});
+ assert.equal(page.status,200);
+ assert.match(await page.text(),/حسابات وأوض الموقع الأونلاين/);
+ const state=await req('/admin/state?q=online-player-test',null,{cookie});
+ assert.equal(state.status,200);
+ const details=(await state.json()).accounts[0];
+ assert.equal(details.name,'online-player-test');
+ assert.equal(details.password_hash,undefined);
+ assert.equal(details.email,undefined);
+ assert.equal((await req('/admin/action',{action:'revoke',id:'online-player-test'},{cookie,source:'https://wrong.test'})).status,403);
+ assert.equal((await req('/admin/action',{action:'revoke',id:'online-player-test'},{cookie:player})).status,403);
+ assert.equal((await req('/admin/action',{action:'gender',id:'online-player-test',gender:'female'},{cookie})).status,200);
+ assert.equal((await req('/admin/action',{action:'revoke',id:'online-player-test'},{cookie})).status,200);
+ const audit=await (await req('/admin/state?q=online-player-test',null,{cookie})).json();
+ assert.equal(audit.accounts[0].gender,'female');
+ assert.equal(Boolean(audit.accounts[0].active),false);
+ assert.equal(audit.audit[0].actor,'online-admin-test');
+ assert.equal(audit.audit[0].action,'revoke');
+});
+
+test('Signed-in players must confirm an email before playing when email delivery is configured',async()=>{
+ const bindings={BREVO_API_KEY:'fixture-mailer',ACCOUNT_EMAIL_FROM:'sender@example.test'};
+ const req=(path,body,token)=>localWorkerFetch(api+path,{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':'192.0.2.61',
+  'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)},bindings);
+ const account=await req('/account',{action:'register',username:'email-gate-test',password:'safe-fixture',gender:'unsure'});
+ const {sessionToken}=await account.json();
+ const create={action:'create',name:'Guest name',mode:'xo',rounds:3};
+ const refused=await req('/api',create,sessionToken);
+ assert.equal(refused.status,403);
+ assert.equal((await refused.json()).emailRequired,true);
+ assert.equal((await req('/api',create)).status,200);
+ grantTestAdmin('email-gate-test','test-verified@example.test',Date.now());
+ assert.equal((await req('/api',create,sessionToken)).status,200);
 });
