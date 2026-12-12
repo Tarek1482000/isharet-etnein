@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join as joinPath} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const base = new URL(process.env.LIVE_URL ?? 'https://tarek1482000.github.io/isharet-etnein/');
@@ -425,8 +425,8 @@ try {
   const fileEvent=offlineDownload.waitForEvent('download');
   await offlineLink.click();
   const standalone=await fileEvent;
-  const files=await mkdtemp(join(tmpdir(),'lamma-pages-offline-'));
-  const offlinePath=join(files,'lamma-offline.html');
+  const files=await mkdtemp(joinPath(tmpdir(),'lamma-pages-offline-'));
+  const offlinePath=joinPath(files,'lamma-offline.html');
   await standalone.saveAs(offlinePath);
   await offlineDownload.close();
   const offlineArcade=await browser.newPage({viewport:{width:360,height:720}});
