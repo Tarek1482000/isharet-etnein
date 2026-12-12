@@ -1,0 +1,40 @@
+name: Package Lamma Laab for Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.mjs'
+      - '*.js'
+      - '*.html'
+      - '*.css'
+      - 'package*.json'
+      - 'pwa/**'
+      - 'local/**'
+      - 'migrations/**'
+      - 'tests/local-edition.mjs'
+      - '.github/workflows/local-edition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:local-edition
+      - name: Include portable Node.js runtime
+        shell: pwsh
+        run: |
+          $runtime = node -p "process.execPath"
+          Copy-Item $runtime dist/local/node.exe
+          Copy-Item (Join-Path (Split-Path $runtime) LICENSE) dist/local/NODE-LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lamma-Laab-Windows-x64
+          path: dist/local

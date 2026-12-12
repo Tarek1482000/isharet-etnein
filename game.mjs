@@ -622,7 +622,7 @@ const worker={
      });
    }
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
-   if(path==='/' && request.method==='GET') return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
+   if(path==='/' && request.method==='GET') return new Response(env.LOCAL_OFFLINE?HTML.replace('<html ','<html data-local-offline '):HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}});
    if(path==='/account/avatar')return accountAvatarRoute(request,env.DB);
    if(path==='/account')return accountRoute(request,env,ctx);
    if(path==='/chat-media/upload'||path==='/chat-media/file')return chatMediaRoute(request,env.DB,path);
@@ -638,6 +638,7 @@ const worker={
    const db=env.DB;
    const now=Date.now();
    if(b.action==='topic-search'||b.action==='topic-import'){
+     if(env.LOCAL_OFFLINE)return json({error:'البحث على الإنترنت مش متاح في النسخة اللوكال. اختار موضوع من الموجودين.'},503);
      try{
        if(b.action==='topic-search'){
          const query=typeof b.query==='string'?b.query.trim().slice(0,80):'';

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ar-EG" dir="rtl">
 <head>
+<style>html[data-offline] [data-online-only]{display:none!important}</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15102b">
@@ -167,7 +168,7 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 </head>
 <body>
 <main>
-<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/">↩ اللعب الجماعي</a></div></header>
+<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/lamma-offline.html" download data-online-only>نزّل نسخة أوفلاين</a><a class="link" href="/" data-online-only>↩ اللعب الجماعي</a></div></header>
 <section id="hub">
   <div class="hero"><div class="eyebrow">صالة الألعاب</div><h1 id="hub-title" tabindex="-1">العب لوحدك أو مع صحابك</h1><p>ألغاز وسباق ومنافسات على نفس الجهاز. اختار لعبة وابدأ من غير حساب.</p></div>
   <div class="daily-card" id="daily-card"><span id="daily-logo" aria-hidden="true"></span><span class="daily-copy"><small>🏅 تحدي اليوم · نفس قواعد اللعب لكل الناس</small><strong id="daily-title"></strong></span><button type="button" id="daily-play" class="primary">العب التحدي</button></div>
@@ -239,6 +240,7 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 <script type="module">
 import {W,H,newDrive,driveStep,driveScore,newRace,raceStep,boardSize,boardPlay,boardMoves,botMove,newSnake,snakeStep,SNAKE_COLS,SNAKE_ROWS,newBreakout,breakoutStep,BREAKOUT_PADDLE_Y,BREAKOUT_PADDLE_W,BREAKOUT_BALL_R,newReaction,reactionStep,reactionPress,REACTION_ROUNDS,dailyChallenge,newTableGame,moveTableGame,tableStars,pairDeckSizes} from '/arcade.mjs';
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const offlineStandalone=document.documentElement.hasAttribute('data-offline');
 let driveDragEnabled=false;
 try{driveDragEnabled=localStorage.getItem('lamma:arcade:drive-drag')==='true';}catch{}
 const games={
@@ -544,7 +546,8 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
 }
 function finish(text,score,outcome){
  const localMatch=isBoard(mode)&&boardOpponent==='local';
- const canShare=!localMatch&&score>0;
+ const canRecord=!localMatch&&score>0;
+ const canShare=canRecord&&!offlineStandalone;
  const message=$('message');
  $('game').dataset.running='false';
  $('play-bar').hidden=true;
@@ -560,7 +563,7 @@ function finish(text,score,outcome){
  lastScore=score;
  $('share').hidden=!canShare;
  $('share').textContent='تحدّى أصحابك';
- if(canShare){
+ if(canRecord){
   const {best,previous}=saveRecord(score);
   const record=document.createElement('span');
   record.className='score-record';
@@ -970,6 +973,6 @@ if(Object.hasOwn(games,requested)){
  const validSeed=Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff;
  start(requested,requested==='parking'&&Number.isInteger(value)&&value>=0&&value<3?value:0,challenge.get('difficulty'),validSeed?seed:null,validSeed,challenge.get('opponent'));
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if(!offlineStandalone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body></html>

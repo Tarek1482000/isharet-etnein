@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 
 const base = new URL(process.env.LIVE_URL ?? 'https://tarek1482000.github.io/isharet-etnein/');
 if (!base.pathname.endsWith('/')) base.pathname += '/';
@@ -415,6 +419,30 @@ try {
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
+  const offlineDownload=await browser.newPage();
+  await offlineDownload.goto(new URL('arcade/',base).href,{waitUntil:'domcontentloaded'});
+  const offlineLink=offlineDownload.getByRole('link',{name:'نزّل نسخة أوفلاين',exact:true});
+  const fileEvent=offlineDownload.waitForEvent('download');
+  await offlineLink.click();
+  const standalone=await fileEvent;
+  const files=await mkdtemp(join(tmpdir(),'lamma-pages-offline-'));
+  const offlinePath=join(files,'lamma-offline.html');
+  await standalone.saveAs(offlinePath);
+  await offlineDownload.close();
+  const offlineArcade=await browser.newPage({viewport:{width:360,height:720}});
+  try{
+    await offlineArcade.context().setOffline(true);
+    await offlineArcade.goto(pathToFileURL(offlinePath).href);
+    await offlineArcade.locator('[data-game="xo"]').click();
+    const field=offlineArcade.locator('#board button');
+    await field.first().click();
+    await field.filter({hasText:'⭕'}).first().waitFor();
+    assert.equal(await offlineArcade.locator('[data-online-only]').first().isVisible(),false);
+  }finally{
+    await offlineArcade.close();
+    await rm(files,{recursive:true,force:true});
+  }
+
   const recoveryPage=await browser.newPage({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
   let recoveryLoginCount=0;
   await recoveryPage.route(worker.href,async route=>{
