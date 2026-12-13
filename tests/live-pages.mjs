@@ -423,9 +423,12 @@ try {
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await artist.close();
-  const mobileOffline=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
-  await mobileOffline.goto(base.href,{waitUntil:'domcontentloaded'});
-  await mobileOffline.getByRole('link',{name:/العب أوفلاين/}).tap();
+  const offlineContext=await browser.newContext({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+  const mobileEntry=await offlineContext.newPage();
+  await mobileEntry.goto(base.href,{waitUntil:'domcontentloaded'});
+  const offlineWindow=mobileEntry.waitForEvent('popup');
+  await mobileEntry.getByRole('link',{name:/العب أوفلاين/}).tap();
+  const mobileOffline=await offlineWindow;
   const offlineHome=new URL('offline/',base);
   await mobileOffline.waitForURL(offlineHome.href);
   await mobileOffline.getByText('الألعاب جاهزة من غير إنترنت.',{exact:true}).waitFor({timeout:20000});
@@ -433,15 +436,25 @@ try {
   assert.equal(manifest.name,'لمّة لعب أوفلاين');
   assert.equal(manifest.short_name,manifest.name);
   assert.equal(manifest.display,'standalone');
-  assert.equal(new URL(manifest.start_url,offlineHome).href,offlineHome.href);
+  const offlineLaunch=new URL(manifest.start_url,offlineHome);
+  assert.equal(offlineLaunch.href,new URL('?launch=offline',offlineHome).href);
   await mobileOffline.locator('#offline-install-instructions summary').tap();
   assert.match(await mobileOffline.locator('#offline-install-instructions').textContent(),/Safari/);
-  await mobileOffline.context().setOffline(true);
-  await mobileOffline.goto(offlineHome.href,{waitUntil:'domcontentloaded'});
-  await mobileOffline.locator('[data-game="xo"]').tap();
-  await mobileOffline.locator('#board button').first().tap();
-  await mobileOffline.locator('#board button').filter({hasText:'⭕'}).first().waitFor();
+  await mobileOffline.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline/sw.js'));
   await mobileOffline.close();
+  await mobileEntry.close();
+  await offlineContext.setOffline(true);
+  const reopened=await offlineContext.newPage();
+  await reopened.goto(offlineLaunch.href,{waitUntil:'domcontentloaded'});
+  const resumeOnline=reopened.getByRole('link',{name:/العب أونلاين/});
+  assert.equal(await resumeOnline.getAttribute('href'),'https://tarek1482000.github.io/isharet-etnein/');
+  await resumeOnline.tap();
+  await reopened.getByText(/وصّل النت عشان تفتح لمّة لعب أونلاين/).waitFor();
+  assert.equal(reopened.url(),offlineLaunch.href);
+  await reopened.locator('[data-game="xo"]').tap();
+  await reopened.locator('#board button').first().tap();
+  await reopened.locator('#board button').filter({hasText:'⭕'}).first().waitFor();
+  await offlineContext.close();
 
   const offlineDownload=await browser.newPage();
   await offlineDownload.goto(new URL('arcade/',base).href,{waitUntil:'domcontentloaded'});
@@ -457,6 +470,7 @@ try {
   try{
     await offlineArcade.context().setOffline(true);
     await offlineArcade.goto(pathToFileURL(offlinePath).href);
+    await offlineArcade.getByRole('link',{name:/العب أونلاين/}).waitFor();
     await offlineArcade.locator('[data-game="xo"]').click();
     const field=offlineArcade.locator('#board button');
     await field.first().click();

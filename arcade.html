@@ -168,10 +168,11 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 </head>
 <body>
 <main>
-<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/" data-online-only>↩ اللعب الجماعي</a></div></header>
+<header><strong class="brand">✦ لمّة لعب</strong><div class="header-actions"><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="تشغيل صوت الأركيد">🔇</button><a class="link" href="/" data-online-only>↩ اللعب الجماعي</a><!-- OFFLINE_ONLINE_LINK --></div></header>
+<p id="offline-online-status" role="status" hidden></p>
 <section id="hub">
   <div class="hero"><div class="eyebrow">صالة الألعاب</div><h1 id="hub-title" tabindex="-1">العب لوحدك أو مع صحابك</h1><p>ألغاز وسباق ومنافسات على نفس الجهاز. اختار لعبة وابدأ من غير حساب.</p></div>
-  <a class="link arcade-offline-link" href="/offline/" data-online-only>العب أوفلاين · ثبّت على الموبايل</a>
+  <a class="link arcade-offline-link" href="/offline/" target="_blank" rel="noopener" data-online-only>العب أوفلاين · ثبّت على الموبايل</a>
   <a class="offline-file-link" href="/lamma-offline.html" download data-online-only>نزّل ملف الكمبيوتر</a>
   <!-- OFFLINE_APP_INSTALL -->
   <div class="daily-card" id="daily-card"><span id="daily-logo" aria-hidden="true"></span><span class="daily-copy"><small>🏅 تحدي اليوم · نفس قواعد اللعب لكل الناس</small><strong id="daily-title"></strong></span><button type="button" id="daily-play" class="primary">العب التحدي</button></div>
@@ -244,6 +245,29 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 import {W,H,newDrive,driveStep,driveScore,newRace,raceStep,boardSize,boardPlay,boardMoves,botMove,newSnake,snakeStep,SNAKE_COLS,SNAKE_ROWS,newBreakout,breakoutStep,BREAKOUT_PADDLE_Y,BREAKOUT_PADDLE_W,BREAKOUT_BALL_R,newReaction,reactionStep,reactionPress,REACTION_ROUNDS,dailyChallenge,newTableGame,moveTableGame,tableStars,pairDeckSizes} from '/arcade.mjs';
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
 const offlineStandalone=document.documentElement.hasAttribute('data-offline');
+if(offlineStandalone){
+ const note=$('offline-online-status'),onlineLink=$('offline-online-link');
+ onlineLink?.addEventListener('click',async event=>{
+   event.preventDefault();
+   if(onlineLink.hasAttribute('aria-busy'))return;
+   onlineLink.setAttribute('aria-busy','true');
+   const signal=new AbortController();
+   const timeout=setTimeout(()=>signal.abort(),4000);
+   try{
+     if(!navigator.onLine)throw Error('Offline');
+     const response=await fetch(new URL('release.txt',onlineLink.href),{cache:'no-store',mode:'no-cors',signal:signal.signal});
+     if(!response.ok&&response.type!=='opaque')throw Error('Online service unavailable');
+     location.assign(onlineLink.href);
+   }catch{
+     note.textContent='وصّل النت عشان تفتح لمّة لعب أونلاين. ألعاب الأوفلاين شغّالة هنا.';
+     note.hidden=false;
+   }finally{
+     clearTimeout(timeout);
+     onlineLink.removeAttribute('aria-busy');
+   }
+ });
+ window.addEventListener('online',()=>{note.hidden=true;});
+}
 let driveDragEnabled=false;
 try{driveDragEnabled=localStorage.getItem('lamma:arcade:drive-drag')==='true';}catch{}
 const games={

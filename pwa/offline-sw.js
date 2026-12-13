@@ -15,6 +15,14 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const name of await caches.keys())if(name.startsWith(prefix)&&name!==cacheName)await caches.delete(name);
  await self.clients.claim();
 })()));
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='offline-cache-check'||!event.ports[0])return;
+ event.waitUntil((async()=>{
+   const cache=await caches.open(cacheName);
+   const filesReady=(await Promise.all(urls.map(url=>cache.match(url)))).every(Boolean);
+   event.ports[0].postMessage({cached:filesReady});
+ })());
+});
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET')return;
  const url=new URL(event.request.url);

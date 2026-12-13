@@ -48,13 +48,16 @@ const arcade = withRecovery(await readFile('arcade.html','utf8'));
 assets['/arcade']=['text/html; charset=utf-8',Buffer.from(arcade).toString('base64')];
 const arcadeEngine=await readFile('arcade.mjs','base64');
 assets['/arcade.mjs']=['text/javascript; charset=utf-8',arcadeEngine];
-const standalone=arcade.replace('<html ', '<html data-offline ').replace("from '/arcade.mjs'", "from 'data:text/javascript;base64,"+arcadeEngine+"'");
+const standalone=arcade
+ .replace('<html ', '<html data-offline ')
+ .replace("from '/arcade.mjs'", "from 'data:text/javascript;base64,"+arcadeEngine+"'")
+ .replace('<!-- OFFLINE_ONLINE_LINK -->','<a id="offline-online-link" class="link" href="https://tarek1482000.github.io/isharet-etnein/">العب أونلاين ←</a>');
 assets['/lamma-offline.html']=['text/html; charset=utf-8',Buffer.from(standalone).toString('base64')];
 const offlineManifest={
  ...JSON.parse(await readFile('pwa/manifest.webmanifest','utf8')),
  id:'./',name:'لمّة لعب أوفلاين',short_name:'لمّة لعب أوفلاين',
  description:'ألعاب فردية وضد الكمبيوتر وعلى نفس الجهاز من غير إنترنت.',
- start_url:'./',scope:'./'
+ start_url:'./?launch=offline',scope:'./'
 };
 offlineManifest.icons=offlineManifest.icons.map(icon=>({...icon,src:'.'+icon.src}));
 const offlineStyle=await readFile('pwa/offline-install.css','utf8');
