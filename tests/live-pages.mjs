@@ -140,6 +140,8 @@ try {
   await host.getByRole('link',{name:/اعمل أوضة جديدة/}).tap();
   await host.getByLabel('اسمك في اللعبة').fill('QA host');
   await host.locator('[data-home-mode="code"]').tap();
+  await host.locator('#start .alt-start summary').tap();
+  await host.locator('#start label.pick').filter({hasText:'سريع'}).tap();
   await host.getByRole('button',{name:'افتح أوضة',exact:true}).tap();
   await host.getByRole('button',{name:'شارك رابط الدعوة'}).waitFor();
   const invite = await host.locator('#link').inputValue();
@@ -179,6 +181,26 @@ try {
     assert.ok(counts.every(value=>value>=0));
     assert.equal(counts.reduce((total,value)=>total+value,0),4);
   }
+  const finishCodeMatch=async()=>{
+    const gameHeading=host.locator('#screen .round-meta');
+    for(const number of ['١','٢','٣']){
+      await gameHeading.getByText('الجولة '+number+' من ٣',{exact:true}).waitFor();
+      await host.getByText('خيارات صاحب الأوضة',{exact:true}).tap();
+      await host.getByRole('button',{name:'اقفل الجولة واعرض النتيجة',exact:true}).tap();
+      await host.locator('[data-action="next"]').tap();
+      await guest.locator('[data-action="next"]').tap();
+    }
+    await host.getByRole('heading',{name:'نتيجة الماتش',exact:true}).waitFor();
+  };
+  await finishCodeMatch();
+  await guest.getByText(/صاحب الأوضة يقدر يبدأ جولة جديدة/).waitFor();
+  await host.getByRole('button',{name:'جولة جديدة',exact:true}).tap();
+  await guest.getByText('محاولة ١ من ٦',{exact:true}).waitFor();
+  await finishCodeMatch();
+  await host.getByText('اختار لعبة تانية',{exact:true}).tap();
+  await host.locator('#rematch [data-home-mode="xo"]').tap();
+  await host.getByRole('button',{name:'ابدأ في نفس الأوضة',exact:true}).tap();
+  for(const player of [host,guest])await player.locator('.duel-board').waitFor();
   await host.close();
   await guest.close();
 
@@ -189,8 +211,13 @@ try {
     await page.getByRole('button', {name: 'خانة ' + cell + '، فاضية', exact: true}).tap();
   }
   await page.getByText('الفائز: اللاعب الأول', {exact: true}).waitFor();
-  await page.getByRole('button', {name: 'إعادة اللعب', exact: true}).tap();
+  await page.getByRole('button', {name: 'جولة جديدة', exact: true}).tap();
   await page.getByRole('button', {name: 'خانة 1، فاضية', exact: true}).waitFor();
+  for (const cell of [1, 4, 2, 5, 3]) {
+    await page.getByRole('button', {name: 'خانة ' + cell + '، فاضية', exact: true}).tap();
+  }
+  await page.getByRole('button', {name: /لعبة تانية.*وصّل أربعة/}).tap();
+  await page.getByRole('heading', {name: 'وصّل أربعة مع صاحبك', exact: true}).waitFor();
   await page.goto(new URL('arcade/?game=stars', base).href, {waitUntil:'domcontentloaded'});
   await page.getByRole('heading', {name:'خطف النجوم', exact:true}).waitFor();
   const count = page.locator('#table-count');
@@ -198,6 +225,8 @@ try {
   await count.selectOption('4');
   for(let i=0;i<7;i++)await page.getByRole('button', {name:'زوّد 3', exact:true}).tap();
   await page.getByText('الفائز: لاعب 3', {exact:true}).waitFor();
+  await page.getByRole('button',{name:/لعبة تانية.*هات التوأم/}).tap();
+  assert.equal(await count.inputValue(),'4','The next game keeps the same four players');
   // Take one legal but slow reaction and four early taps. The result and saved record must agree.
   const reaction = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
   await reaction.clock.install();
@@ -307,6 +336,18 @@ try {
       await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
         stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)===0));
     }
+    if(await forward.isDisabled())await controls.locator('#pause').tap();
+    const limiter=controls.getByRole('slider',{name:/حدّ السرعة/});
+    await limiter.focus();
+    await controls.keyboard.press('Home');
+    assert.equal(await limiter.getAttribute('aria-valuetext'),'٣٥٪');
+    await limiter.blur();
+    await controls.keyboard.down('ArrowUp');
+    try{
+      const meter=controls.locator('#drive-speed');
+      await controls.waitForFunction(()=>document.querySelector('#drive-speed').value===35);
+      assert.equal(await meter.evaluate(element=>element.value),35);
+    }finally{await controls.keyboard.up('ArrowUp');}
     await touch.detach();
     await controls.close();
   }
@@ -454,6 +495,10 @@ try {
   await reopened.locator('[data-game="xo"]').tap();
   await reopened.locator('#board button').first().tap();
   await reopened.locator('#board button').filter({hasText:'⭕'}).first().waitFor();
+  await reopened.locator('#opponent').selectOption('local');
+  for(const cell of [1,4,2,5,3])await reopened.getByRole('button',{name:'خانة '+cell+'، فاضية',exact:true}).tap();
+  await reopened.getByRole('button',{name:/لعبة تانية.*وصّل أربعة/}).tap();
+  await reopened.getByRole('heading',{name:'وصّل أربعة مع صاحبك',exact:true}).waitFor();
   await offlineContext.close();
 
   const offlineDownload=await browser.newPage();

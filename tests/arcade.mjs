@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels,dailyChallenge} from '../arcade.mjs';
+import {drivingMaxSpeed,newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels,dailyChallenge} from '../arcade.mjs';
 import {newTableGame,moveTableGame} from '../arcade.mjs';
 test('Panel puzzles are seeded and can be solved by undoing the generated presses',()=>{
  const seed=32,game=newTableGame('panels',1,seed);
@@ -120,6 +120,24 @@ test('Holding the accelerator against one wall counts as one impact',()=>{
  assert.ok(s.x<104);
  for(let i=0;i<100;i++) driveStep(s,{up:true},.02);
  assert.equal(s.hits,2);
+});
+test('The driving limiter caps full throttle, responds while moving and still allows braking',()=>{
+ for(const mode of ['parking','delivery','race']){
+  const race=mode==='race',s=race?newRace():newDrive(mode);
+  const advance=race?raceStep:driveStep;
+  const speed=()=>race?s.speed:s.v;
+  if(race)s.obstacles=[];
+  else s.walls=[];
+  const hold=(input,frames=48)=>{for(let i=0;i<frames;i++)advance(s,input,.025);};
+  hold({up:true,speedLimit:.35});
+  assert.equal(speed(),drivingMaxSpeed(mode)*.35);
+  hold({up:true,speedLimit:1});
+  assert.ok(speed()>drivingMaxSpeed(mode)*.8);
+  hold({up:true,speedLimit:.5});
+  assert.equal(speed(),drivingMaxSpeed(mode)*.5);
+  hold({up:true,brake:true,speedLimit:.5});
+  assert.equal(speed(),race?32:0);
+ }
 });
 test('Race slows on pedal release and responds to braking without a speed boost',()=>{
  const s=newRace();s.obstacles=[];

@@ -118,6 +118,9 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .order-rank{display:grid;place-items:center;flex:0 0 1.5em;min-height:1.5em;border-radius:50%;color:var(--gold);background:#151225}
 #screen .round-actions{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:8px;margin-block:10px}
 .round-actions button{min-height:48px;padding:7px 8px;touch-action:manipulation}
+.match-again{display:grid;gap:8px;margin-block:12px}
+.match-again>details{margin:0}
+.match-again>details>summary{min-height:44px}
 .sticker-tile .remove-sticker{min-width:40px;min-height:40px}
 
 .topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -2211,8 +2214,10 @@ function draw(){
  }else if(s.phase==='end'){
    const rankings=bluffMatchMarkup(s);
    const scoreboard=s.mode==='bluff'?rankings+finalScoreMarkup(s):finalScoreMarkup(s)+rankings;
-   markup='<h2 class="spaced">نتيجة الماتش</h2>'+scoreboard+matchRecap(s)+
-     (s.i===0?'<form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form>':ready('again','اطلب ماتش تاني',s));
+   markup='<h2 class="spaced">نتيجة الماتش</h2>'+scoreboard+
+     (s.i===0?'<div class="match-again"><button type="button" class="primary" data-action="again">جولة جديدة</button>'+
+       '<details class="round-tools"><summary>اختار لعبة تانية</summary><form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form></details></div>':
+       '<p class="room-status">صاحب الأوضة يقدر يبدأ جولة جديدة أو يختار لعبة تانية.</p>'+ready('again','اطلب ماتش تاني',s))+matchRecap(s);
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?invite+':'+s.match+':'+s.round+':'+s.prompt:'';

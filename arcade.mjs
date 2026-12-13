@@ -89,12 +89,13 @@ function collision(x,y,a,walls){
      Math.abs(-dx*n+dy*c)<8+w/2*Math.abs(n)+h/2*Math.abs(c);
  });
 }
+export const drivingMaxSpeed=mode=>mode==='race'?168:mode==='parking'?78:95;
+const speedLimit=input=>clamp(input.speedLimit??1,.35,1);
 export function driveStep(s,input,dt){
  if(s.done)return s;
  dt=clamp(dt,0,.05);s.time+=dt;s.stop=Math.max(0,s.stop-dt);
  const throttle=input.up||input.down?Number(Boolean(input.up))-Number(Boolean(input.down)):clamp(input.throttle??0,-1,1);
- const topSpeed=s.mode==='parking'?78:95;
- const target=input.brake?0:throttle*(throttle<0?42:topSpeed);
+ const target=input.brake?0:throttle*(throttle<0?42:drivingMaxSpeed(s.mode))*speedLimit(input);
  const rate=input.brake?260:!throttle||s.v*throttle<0?150:throttle>0?76:62;
  s.v=approach(s.v,target,rate,dt);
  const turn=input.right||input.left?Number(Boolean(input.right))-Number(Boolean(input.left)):clamp(input.steer??0,-1,1);
@@ -132,7 +133,8 @@ export function raceStep(s,input,dt){
  if(!s.cool&&turn){s.lane=clamp(s.lane+turn,0,2);s.cool=.22;}
  s.x+=(s.lane-s.x)*Math.min(1,dt*15);
  const throttle=clamp(input.throttle??0,-1,1);
- const target=input.brake?32:input.up?168:108+throttle*(throttle<0?76:60);
+ const topSpeed=drivingMaxSpeed('race');
+ const target=input.brake?32:Math.min(topSpeed*speedLimit(input),input.up?topSpeed:108+throttle*(throttle<0?76:60));
  s.speed=approach(s.speed,target,input.brake?220:s.speed>target?145:92,dt);
  s.distance+=s.speed*dt;s.flash=Math.max(0,s.flash-dt);
  // The computer has its own car, look-ahead, lane changes and collision state.
