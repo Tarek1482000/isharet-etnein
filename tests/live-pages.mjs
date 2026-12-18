@@ -188,6 +188,28 @@ try {
     assert.ok(counts.every(value=>value>=0));
     assert.equal(counts.reduce((total,value)=>total+value,0),4);
   }
+  await host.locator('#round-chat').tap();
+  const stickers=host.locator('#chatbox');
+  await stickers.locator('#sticker-toggle').tap();
+  const image=await host.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=8;canvas.height=8;
+    canvas.getContext('2d').fillRect(0,0,8,8);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const file={name:'room-sticker.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')};
+  await stickers.locator('#sticker-file').setInputFiles(file);
+  const savedSticker=stickers.locator('#photo-shelf [data-photo][aria-current="true"]');
+  await savedSticker.waitFor();
+  await stickers.locator('#sticker-file').setInputFiles(file);
+  await stickers.getByText('فتحنا الملصق المحفوظ. دوس عليه عشان تبعته.',{exact:true}).waitFor();
+  assert.equal(await stickers.locator('#photo-shelf [data-photo]').count(),1);
+  assert.equal(await savedSticker.evaluate(button=>document.activeElement===button),true);
+  await savedSticker.tap();
+  await stickers.getByRole('button',{name:'افتح في ملصقاتك',exact:true}).tap();
+  await savedSticker.waitFor();
+  assert.equal(await stickers.locator('#photo-shelf [data-photo]').count(),1);
+  await stickers.getByRole('button',{name:'رجوع',exact:true}).tap();
   const finishCodeMatch=async()=>{
     const gameHeading=host.locator('#screen .round-meta');
     for(const number of ['١','٢','٣']){

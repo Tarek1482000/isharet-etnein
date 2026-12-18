@@ -87,6 +87,8 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 .sticker-tile .remove-sticker:focus-visible{z-index:1}
 .empty-stickers{grid-column:1/-1;margin:3px 0 7px}
 #photo-shelf{max-height:176px;overflow:auto}
+.sticker-tile [aria-current=true]{outline:2px solid var(--mint);outline-offset:-3px}
+.use-room-sticker{min-height:44px;padding:5px 8px;margin-block-start:4px;font-size:.8rem}
 .photo-bubble{background:transparent!important;padding:3px 0 6px}
 .photo-bubble img{width:auto;height:auto;max-width:min(100%,clamp(90px,28vw,152px));max-height:clamp(90px,28vw,152px);object-fit:contain;display:block;margin:3px 0 0}
 .photo-bubble img:not([src]){min-width:90px;min-height:90px;background:#392953;border-radius:12px}
@@ -851,6 +853,7 @@ function messageActions(entry,own){
 const photoShelf=document.querySelector('#photo-shelf');
 const photoInput=document.querySelector('#sticker-file');
 const photoURLs=new Map();
+const stickerEncodedLimit=__STICKER_LIMIT__;
 let personalStickers=[];
 try{
  const collection=JSON.parse(localStorage.getItem('eshara:stickers')??'[]');
@@ -877,7 +880,7 @@ async function prepareSticker(file){
    const canvas=document.createElement('canvas');
    const context=canvas.getContext('2d');
    const max=Math.max(image.naturalWidth,image.naturalHeight);
-   const maxEncodedSize=__STICKER_LIMIT__;
+
    for(const size of new Set([512,448,384,320,256,192].map(size=>Math.min(size,max)))){
      const scale=size/max;
      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
@@ -886,26 +889,56 @@ async function prepareSticker(file){
      context.drawImage(image,0,0,canvas.width,canvas.height);
      for(const quality of [.94,.86,.76]){
        const data=canvas.toDataURL('image/webp',quality);
-       if(data.length-data.indexOf(',')-1<=maxEncodedSize)return data;
+       if(data.length-data.indexOf(',')-1<=stickerEncodedLimit)return data;
        if(!data.startsWith('data:image/webp;'))break;
      }
    }
    throw Error('الصورة معقدة وحجمها كبير. جرّب قصاصة أصغر.');
  }finally{URL.revokeObjectURL(url);}
 }
-async function addPhoto(file){
+function savedStickerData(file){
+ if(!['image/webp','image/png'].includes(file.type)||Math.ceil(file.size/3)*4>stickerEncodedLimit)return null;
+ return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(reader.error);
+   reader.readAsDataURL(file);
+ });
+}
+function openStickerInShelf(index){
+ if(openDialog!==chatbox)return;
+ setStickerPanel(true);
+ showStickerTab('photos');
+ const previous=photoShelf.querySelector('[aria-current]');
+ previous?.removeAttribute('aria-current');
+ const button=photoShelf.querySelector('[data-photo="'+index+'"]');
+ if(button){
+   button.setAttribute('aria-current','true');
+   button.focus({preventScroll:true});
+   button.scrollIntoView({block:'nearest'});
+ }
+}
+async function addPhoto(file,fromChat=false){
  if(!file)return;
  try{
+   const original=await savedStickerData(file);
+   const data=original&&(fromChat||personalStickers.includes(original))?original:await prepareSticker(file);
+   const existing=personalStickers.indexOf(data);
+   if(existing>=0){
+     openStickerInShelf(existing);
+     setFeedback(document.querySelector('#chat-status'),'فتحنا الملصق المحفوظ. دوس عليه عشان تبعته.','info');
+     return;
+   }
    if(personalStickers.length>=12){showError('مكتبتك فيها ١٢ ملصق. احذف واحد عشان تضيف غيره.');return;}
-   const data=await prepareSticker(file);
-   if(personalStickers.includes(data)){showError('الملصق ده موجود في مكتبتك.');return;}
    personalStickers.unshift(data);
    const saved=keepStickers();
-   setStickerPanel(true);
-   showStickerTab('photos');
    renderShelf();
+   openStickerInShelf(0);
    showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.',saved?'success':'info');
- }catch(error){setFeedback(document.querySelector('#chat-status'),'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.');}
+ }catch(error){
+   const message=error instanceof Error&&/^[؀-ۿ]/.test(error.message)?error.message:'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.';
+   setFeedback(document.querySelector('#chat-status'),message);
+ }
 }
 function setStickerPanel(open){
  stickerPicker.hidden=!open;
@@ -916,6 +949,20 @@ function showStickerTab(name){
  for(const tab of stickerPicker.querySelectorAll('[data-sticker-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.stickerTab===name));
  document.querySelector('#photo-panel').hidden=name!=='photos';
  document.querySelector('#emoji-shelf').hidden=name!=='emoji';
+}
+async function readRoomSticker(id){
+ const response=await apiRequest('sticker-image',{imageId:id});
+ if(!response.ok)await readApiReply(response);
+ const blob=await response.blob();
+ if(!['image/png','image/webp'].includes(blob.type)||!state?.chat.some(entry=>entry.imageId===id))throw new GameReplyError('الملصق مش متاح في الأوضة دي دلوقتي.',404);
+ return blob;
+}
+async function openChatSticker(button){
+ button.disabled=true;
+ button.setAttribute('aria-busy','true');
+ try{await addPhoto(await readRoomSticker(button.dataset.openSticker),true);}
+ catch(error){setFeedback(document.querySelector('#chat-status'),userFacingError(error,'لو كنت حفظت الملصق قبل كده، افتح «ملصقاتك» واختاره من هناك.'));}
+ finally{button.disabled=false;button.removeAttribute('aria-busy');}
 }
 function bindPhotoImages(){
  if(openDialog!==chatbox)return;
@@ -932,12 +979,7 @@ function bindPhotoImages(){
      continue;
    }
    photoURLs.set(id,null);
-   apiRequest('sticker-image',{imageId:id}).then(async response=>{
-     if(!response.ok){photoURLs.delete(id);return;}
-     const blob=await response.blob();
-     if(!['image/png','image/webp'].includes(blob.type)||!state?.chat.some(entry=>entry.imageId===id)){
-       photoURLs.delete(id);return;
-     }
+   readRoomSticker(id).then(blob=>{
      photoURLs.set(id,URL.createObjectURL(blob));
      bindPhotoImages();
    }).catch(()=>photoURLs.delete(id));
@@ -2532,7 +2574,7 @@ function drawChat(s){
        :'<button type="button" data-video="'+safe(entry.mediaId)+'">افتح الفيديو</button>';
      return '<div class="bubble media-bubble'+(own?' own':'')+'">'+head+file+'</div>';
    }
-   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'">'+head+'<img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"></div>';
+   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'">'+head+'<img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"><button class="use-room-sticker" type="button" data-open-sticker="'+safe(entry.imageId)+'">افتح في ملصقاتك</button></div>';
    return '<div class="bubble'+(own?' own':'')+'">'+head+
      (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
  }).join('');
@@ -2613,6 +2655,7 @@ messages.addEventListener('click',async event=>{
  const button=event.target.closest('button');
  if(!button)return;
  if(button.dataset.video){showChatVideo(button);return;}
+ if(button.dataset.openSticker){await openChatSticker(button);return;}
  if(button.dataset.delete!==undefined){
    if(await run('delete-message',{messageId:Number(button.dataset.delete)}))showError('اتحذفت للجميع.','success');
  }
