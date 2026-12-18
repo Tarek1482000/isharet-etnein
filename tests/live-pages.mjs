@@ -317,19 +317,20 @@ try {
     assert.equal(await brake.isDisabled(),true);
     if(viewport.width===320){
       const drag=controls.getByRole('button',{name:'التحكم بالسحب',exact:true});
+      assert.equal(await drag.getAttribute('aria-pressed'),'true','Touch drag is enabled by default on mobile');
+      await drag.tap();
       assert.equal(await drag.getAttribute('aria-pressed'),'false');
       await drag.tap();
-      assert.equal(await drag.getAttribute('aria-pressed'),'true');
       await controls.locator('#pause').tap();
       assert.equal(await forward.isEnabled(),true);
       const box=await area.boundingBox();
       const x=box.x+box.width/2,y=box.y+box.height*.65;
       await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+16,y:y-28}]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-28}]});
       await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
         stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)>20));
       assert.ok(Number(await speed.textContent())<40,'A short drag allows partial throttle');
-      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+16,y:y-55}]});
+      await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-55}]});
       await controls.waitForFunction(()=>[...document.querySelectorAll('#stats .stat')].some(stat=>
         stat.firstChild.textContent==='السرعة' && Number(stat.lastElementChild.textContent)>50));
       await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
@@ -348,12 +349,54 @@ try {
       await controls.waitForFunction(()=>document.querySelector('#drive-speed').value===35);
       assert.equal(await meter.evaluate(element=>element.value),35);
     }finally{await controls.keyboard.up('ArrowUp');}
+    const otherSteer=await pad.getByRole('button',{name:'يمين',exact:true}).boundingBox();
+    const point=box=>({x:box.x+box.width/2,y:box.y+box.height/2});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(steer)]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(otherSteer)]});
+    assert.equal(await pad.locator('[data-key="right"]').evaluate(button=>button.classList.contains('active')),true);
+    assert.equal(await pad.locator('[data-key="left"]').evaluate(button=>button.classList.contains('active')),false);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.equal(await pad.locator('button.active').count(),0);
     await touch.detach();
     await controls.close();
   }
+  const direction=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});
+  await direction.goto(new URL('arcade/?game=parking',base).href,{waitUntil:'domcontentloaded'});
+  await direction.locator('#pause').tap();
+  const field=await direction.locator('#canvas').boundingBox();
+  const center={x:field.x+field.width*.5,y:field.y+field.height*.45};
+  const steeringTouch=await direction.context().newCDPSession(direction);
+  // The car starts facing up at y=345. A downward swipe must take it down the screen.
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[center]});
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...center,y:center.y+30}]});
+  await direction.waitForFunction(()=>{
+    const ctx=document.querySelector('#canvas').getContext('2d');
+    const pixels=ctx.getImageData(55,370,40,20).data;
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]===247&&pixels[i+1]===163&&pixels[i+2]===187)return true;
+    return false;
+  });
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await direction.goto(new URL('arcade/?game=race',base).href,{waitUntil:'domcontentloaded'});
+  await direction.locator('#pause').tap();
+  const track=await direction.locator('#canvas').boundingBox();
+  const swipe={x:track.x+track.width*.5,y:track.y+track.height*.5};
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[swipe]});
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...swipe,x:swipe.x+34}]});
+  await steeringTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await direction.waitForFunction(()=>{
+    const ctx=document.querySelector('#canvas').getContext('2d');
+    const pixels=ctx.getImageData(424,310,12,20).data;
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]===247&&pixels[i+1]===163&&pixels[i+2]===187)return true;
+    return false;
+  });
+  await direction.close();
   await page.goto(new URL('arcade/?game=connect4&opponent=local',base).href,{waitUntil:'domcontentloaded'});
   const columns=page.locator('.connect-columns');
   assert.equal(await columns.getByRole('button').count(),7);
+  const slotWidths=await columns.locator('.connect-slot').evaluateAll(slots=>slots.map(slot=>slot.getBoundingClientRect().width));
+  assert.equal(slotWidths.length,42);
+  assert.ok(Math.min(...slotWidths)>=30&&Math.max(...slotWidths)-Math.min(...slotWidths)<1,'All slots are large and consistent on phones');
+
   await columns.getByRole('button',{name:/^عمود ٣، فاضي$/}).tap();
   assert.equal(await columns.getByRole('button',{name:/^عمود ٣،.*أحمر/}).locator('[data-piece="0"]').count(),1);
   const connectHost=await browser.newPage({viewport:{width:360,height:720},isMobile:true,hasTouch:true});

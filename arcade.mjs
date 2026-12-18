@@ -94,14 +94,20 @@ const speedLimit=input=>clamp(input.speedLimit??1,.35,1);
 export function driveStep(s,input,dt){
  if(s.done)return s;
  dt=clamp(dt,0,.05);s.time+=dt;s.stop=Math.max(0,s.stop-dt);
- const throttle=input.up||input.down?Number(Boolean(input.up))-Number(Boolean(input.down)):clamp(input.throttle??0,-1,1);
- const target=input.brake?0:throttle*(throttle<0?42:drivingMaxSpeed(s.mode))*speedLimit(input);
- const rate=input.brake?260:!throttle||s.v*throttle<0?150:throttle>0?76:62;
+ const pedals=input.up||input.down;
+ const wheel=input.left||input.right;
+ const autoSteer=!pedals&&!wheel&&Number.isFinite(input.heading);
+ const turn=wheel?Number(Boolean(input.right))-Number(Boolean(input.left)):clamp(input.steer??0,-1,1);
+ const speedBeforeTurn=Math.abs(s.v);
+ const steering=(.72+.28*Math.min(speedBeforeTurn/22,1))*Math.max(.7,1-Math.max(0,speedBeforeTurn-22)/160);
+ const difference=autoSteer?Math.atan2(Math.sin(input.heading-s.a),Math.cos(input.heading-s.a)):0;
+ const turning=autoSteer&&Math.abs(difference)>.18;
+ const throttle=pedals?Number(Boolean(input.up))-Number(Boolean(input.down)):clamp(input.throttle??0,-1,1);
+ const target=input.brake||turning?0:throttle*(throttle<0?42:drivingMaxSpeed(s.mode))*speedLimit(input);
+ const rate=input.brake||turning?260:!throttle||s.v*throttle<0?150:throttle>0?76:62;
  s.v=approach(s.v,target,rate,dt);
- const turn=input.right||input.left?Number(Boolean(input.right))-Number(Boolean(input.left)):clamp(input.steer??0,-1,1);
  const speed=Math.abs(s.v);
- const steering=speed===0?.72:Math.min(speed/22,1)*Math.max(.7,1-Math.max(0,speed-22)/160);
- const a=s.a+turn*2.65*dt*(s.v<0?-1:1)*steering;
+ const a=s.a+(autoSteer?clamp(difference,-4*dt,4*dt):turn*2.65*dt*(s.v<0?-1:1)*steering);
  const x=s.x+Math.cos(a)*s.v*dt,y=s.y+Math.sin(a)*s.v*dt;
  if(collision(x,y,a,s.walls)){
    if(speed>0&&!s.blocked){s.hits++;s.stop=.65;s.blocked={x:s.x,y:s.y};}

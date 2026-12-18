@@ -110,6 +110,21 @@ test('Driving drag can steer and meter speed independently of the pedals',()=>{
  assert.equal(race.lane,0);
  assert.ok(race.speed>65&&race.speed<75);
 });
+test('Touch heading initially turns in place and moves toward the screen direction from a reversed heading',()=>{
+ for(const mode of ['parking','delivery']){
+  for(const heading of [-Math.PI/2,0,Math.PI/2,Math.PI]){
+   const car=newDrive(mode);
+   car.x=300;car.y=210;car.a=heading+Math.PI;car.walls=[];
+   const {x,y}=car;
+   for(let i=0;i<22;i++)driveStep(car,{heading,throttle:.45},.02);
+   assert.deepEqual([car.x,car.y,car.v],[x,y,0],'No movement while facing away from the drag');
+   for(let i=0;i<70;i++)driveStep(car,{heading,throttle:.45},.02);
+   const dx=car.x-x,dy=car.y-y;
+   assert.ok(dx*Math.cos(heading)+dy*Math.sin(heading)>18);
+   assert.ok(Math.abs(dx*Math.sin(heading)-dy*Math.cos(heading))<2);
+  }
+ }
+});
 test('Holding the accelerator against one wall counts as one impact',()=>{
  const s=newDrive('parking');
  s.x=104;s.y=195;s.a=0;s.v=75;
