@@ -33,7 +33,8 @@ function bluffMarkup(s){
      '<ul class="answers prediction-results">'+results+'</ul>'+bluffRankingMarkup(s,s.leaderboard,'الترتيب لحد دلوقتي')+'</details>';
  }
  const writing=s.stage==='write';
- const status='<div class="bluff-phase"><strong>'+(writing?'١ من ٢ · الكتابة':'٢ من ٢ · التصويت')+'</strong><span id="response-count" aria-live="polite"></span></div>';
+ const count=Array.isArray(s.roundPlayerStatus)?'':'<span id="response-count" aria-live="polite"></span>';
+ const status='<div class="bluff-phase"><strong>'+(writing?'١ من ٢ · الكتابة':'٢ من ٢ · التصويت')+'</strong>'+count+'</div>';
  if(s.selected!==null){
    const answer=writing?s.selected:s.options[s.selected];
    return header+status+'<p class="bluff-saved" role="status"><strong>'+(writing?'إجابتك اتسجّلت':'صوتك اتسجّل')+'</strong> · '+safe(answer)+

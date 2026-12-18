@@ -281,6 +281,25 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
 .prediction-options{display:grid;gap:6px}
 .prediction-options .pick{min-height:44px;align-content:center}
+.prediction-saved{margin:10px 0;padding:10px 12px;border:1px solid #567386;border-radius:12px;background:#1d3443}
+.prediction-saved p{margin:0 0 5px;color:var(--mint);font-weight:750}
+.prediction-saved dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 9px;margin:0;overflow-wrap:anywhere}
+.prediction-saved dd{margin:0;font-weight:700}
+.prediction-saved dt{color:var(--muted)}
+.prediction-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-block:10px 12px;border:1px solid var(--line);border-radius:12px;background:#14263a;font-size:clamp(.82rem,3.3vw,.96rem);text-align:start}
+.prediction-table caption{text-align:start;color:var(--mint);font-weight:750;padding-block:0 6px}
+.prediction-table :is(th,td){padding:8px 6px;text-align:start;vertical-align:top;overflow-wrap:anywhere}
+.prediction-table thead th{color:var(--gold)}
+.prediction-table thead th:first-child{width:32%}
+.prediction-table thead th:nth-child(2){width:27%}
+.prediction-table tbody :is(th,td){border-top:1px solid var(--line)}
+.prediction-table tbody tr:nth-child(odd){background:#1b2e43}
+.prediction-seat{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.prediction-seat .avatar{width:26px;height:26px;line-height:26px;margin:0}
+.prediction-seat bdi{min-width:0;overflow-wrap:anywhere}
+.prediction-seat small,.prediction-guess small{display:block;color:var(--muted)}
+.prediction-guess [data-correct]{color:var(--mint);font-weight:750}
+.prediction-question{margin:0 0 12px;overflow-wrap:anywhere}
 .prediction-results li p{margin:4px 0;overflow-wrap:anywhere}
 .duel-board{display:grid;gap:4px;direction:ltr;margin:12px auto;max-width:360px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
 .duel-board button{padding:0;min-width:0;min-height:32px;aspect-ratio:1;font-size:clamp(1rem,5vw,2rem);border-radius:9px}
@@ -353,9 +372,12 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 #room-players{min-width:0;margin:0;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
 #room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
 #room-players[open] [data-room-roster]{margin:0 0 9px}
-#room-players [data-room-roster]{max-height:120px;overflow:auto;scrollbar-width:thin}
+#room-players [data-room-roster]{max-height:min(42dvh,270px);overflow:auto;scrollbar-width:thin}
 #room-players .player-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
-#room-players .player-list li{padding:4px 6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
+#room-players .player-list li{padding:6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
+[data-player-game-status]{display:block;margin-block:3px 2px;color:#c7d7e7;font-size:.78rem}
+[data-player-game-status][data-progress="turn"]{color:var(--gold);font-weight:800}
+[data-player-game-status]:is([data-progress="done"],[data-progress="ready"]){color:var(--mint)}
 #screen{scroll-margin-block-start:12px}
 #screen :is(button,input,select,textarea):focus-visible{scroll-margin-block-end:calc(68px + env(safe-area-inset-bottom))}
 #chatbox .chat-compose{grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -380,7 +402,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
-<div id="room-bar" hidden><details id="room-players"><summary id="room-players-title">اللاعبين في الأوضة</summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
+<div id="room-bar" hidden><details id="room-players"><summary id="room-players-title"><span aria-live="polite">اللاعبين في الأوضة</span></summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -2134,16 +2156,24 @@ function predictionChoices(name,legend,options){
    '<label class="pick"><input type="radio" name="'+name+'" value="'+index+'" required><strong>'+safe(option)+'</strong></label>').join('')+'</div></fieldset>';
 }
 function predictionMarkup(s){
- const header='<h2 class="mode-label">'+modeTitles.predict+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
- const option=value=>safe(value===null?'ما جاوبش':s.options[value]);
+ const header='<p class="bluff-name">'+modeTitles.predict+'</p><h2 class="question prediction-question">'+safe(s.prompt)+'</h2>';
+ const option=(value,fallback='ما اختارش')=>safe(s.options[value]??fallback);
  if(s.phase==='reveal'){
    const points=s.predictions.filter(row=>row.correct).length;
-   return header+'<p class="tag">'+digit(points)+' من '+digit(s.names.length)+' توقّعوا صح</p><ul class="answers prediction-results">'+s.predictions.map((row,i)=>
-     '<li><div><strong>'+safe(s.names[i])+'</strong><p>اختار لنفسه '+option(row.pick)+'</p><p>توقّع لـ '+safe(s.names[row.target])+' '+option(row.guess)+(row.correct?' ✓':'')+'</p><p>'+safe(s.names[row.target])+' اختار '+option(s.predictions[row.target].pick)+'</p></div></li>'
-   ).join('')+'</ul>';
+   const rows=s.predictions.map((row,i)=>{
+     const player=s.names[i],target=s.names[row.target];
+     const targetPicked=s.predictions[row.target]?.pick!=null;
+     const verdict=row.guess==null?'':!targetPicked?'صاحبه ما اختارش':row.correct?'صح':'غلط';
+     return '<tr><th scope="row"><div class="prediction-seat">'+avatarMarkup(s.playerAvatars?.[i],player)+'<bdi>'+safe(player)+'</bdi>'+(i===s.i?'<small>إنت</small>':'')+'</div></th>'+
+       '<td>'+option(row.pick)+'</td><td class="prediction-guess"><strong>'+option(row.guess,'ما توقّعش')+'</strong>'+
+       (row.guess==null?'':'<small>لـ <bdi>'+safe(target)+'</bdi></small><small'+(row.correct?' data-correct':'')+'>'+verdict+'</small>')+'</td></tr>';
+   }).join('');
+   return header+'<table class="prediction-table"><caption>'+digit(points)+' من '+digit(s.names.length)+' توقّعوا صح</caption>'+
+     '<thead><tr><th scope="col">اللاعب</th><th scope="col">اختياره</th><th scope="col">توقّعه</th></tr></thead><tbody>'+rows+'</tbody></table>';
  }
- const count='<p class="tag" id="response-count" aria-live="polite"></p>';
- if(s.selected!==null)return header+count+'<p>اختيارك <strong>'+option(s.selected.pick)+'</strong><br>توقّعك لـ '+safe(s.names[s.targetPlayer])+' <strong>'+option(s.selected.guess)+'</strong></p>';
+ const count=Array.isArray(s.roundPlayerStatus)?'':'<p class="tag" id="response-count" aria-live="polite"></p>';
+ if(s.selected!==null)return header+count+'<div class="prediction-saved"><p role="status">اختياراتك اتسجّلت</p>'+
+   '<dl><dt>اختيارك</dt><dd>'+option(s.selected.pick)+'</dd><dt>توقّعك لـ <bdi>'+safe(s.names[s.targetPlayer])+'</bdi></dt><dd>'+option(s.selected.guess)+'</dd></dl></div>';
  return header+count+'<form id="prediction-form">'+predictionChoices('pick','١. إنت هتختار إيه؟',s.options)+
    predictionChoices('guess','٢. '+s.names[s.targetPlayer]+' هيختار إيه؟',s.options)+'<button class="primary">ثبّت اختياراتك</button></form>';
 }
@@ -2278,7 +2308,7 @@ function draw(){
     :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
    markup=(s.i===0&&s.kind!=='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'')+'<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
-   if(s.kind!=='bluff')markup+=roundInstruction(s);
+   if(s.kind!=='bluff'&&s.kind!=='predict')markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind==='story')markup+=storyMarkup(s);
    else if(s.kind==='bluff')markup+=bluffMarkup(s);
@@ -2374,6 +2404,7 @@ function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
    '<li'+(i===s.i?' class="mine"':'')+'>'+avatarMarkup(s.playerAvatars?.[i],name)+'<bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
    (i===0?'<strong class="room-owner">صاحب الأوضة</strong>':'')+
+   (s.phase!=='wait'?'<span data-player-game-status="'+i+'" hidden></span>':'')+
    '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span>'+
    (i!==s.i&&s.playerRegistered?.[i]?'<div data-room-contact="roster" data-seat="'+i+'"></div>':'')+'</li>').join('')+'</ul>';
 }
@@ -2384,6 +2415,19 @@ function lastSeenLabel(age){
  if(minutes<60)return 'آخر نشاط: من '+digit(minutes)+' د';
  if(minutes<1440)return 'آخر نشاط: من '+digit(Math.floor(minutes/60))+' ساعة';
  return 'آخر نشاط: من '+digit(Math.floor(minutes/1440))+' يوم';
+}
+const playerGameLabels={turn:'عليه الدور',pending:'لسه بيجاوب',done:'خلّص',queued:'مستني دوره',spectator:'بيتفرّج',help:'بيساعد',ready:'جاهز للجولة الجاية',next:'لسه ما أكدش'};
+function roomProgressHeadline(s,presence){
+ const game=s.roundPlayerStatus;
+ if(Array.isArray(game)){
+   const turn=game.indexOf('turn');
+   if(turn>=0)return 'اللاعبين · '+(turn===s.i?'دورك':'الدور على \u2068'+s.names[turn]+'\u2069');
+   if(s.phase==='end')return 'اللاعبين · الماتش خلص';
+   const ready=game.filter(status=>status==='ready'||status==='done').length;
+   return 'اللاعبين · '+digit(ready)+' من '+digit(s.names.length)+(s.phase==='reveal'?' جاهزين':' خلّصوا');
+ }
+ const online=presence.filter(status=>status==='online').length;
+ return presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
 }
 function updateRoomPresence(s,unknown=false){
  const panel=document.querySelector('#room-players');
@@ -2398,10 +2442,16 @@ function updateRoomPresence(s,unknown=false){
      roster.innerHTML=playerList(s);
      roster.dataset.members=members;
    }
-   const online=presence.filter(status=>status==='online').length;
-   const summary=panel.querySelector('#room-players-title');
-   const headline=presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
+   const summary=panel.querySelector('#room-players-title span');
+   const headline=roomProgressHeadline(s,presence);
    if(summary.textContent!==headline)summary.textContent=headline;
+   for(const label of roster.querySelectorAll('[data-player-game-status]')){
+     const progress=s.roundPlayerStatus?.[Number(label.dataset.playerGameStatus)];
+     const text=Object.hasOwn(playerGameLabels,progress)?playerGameLabels[progress]:'';
+     label.hidden=!text;
+     if(text&&label.textContent!==text)label.textContent=text;
+     if(text)label.dataset.progress=progress;
+   }
  }
  for(const root of bar.hidden?[screen]:[panel]){
    for(const label of root.querySelectorAll('[data-player-presence]')){

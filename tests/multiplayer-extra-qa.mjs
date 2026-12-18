@@ -62,8 +62,10 @@ test('Bluff two-player stage gating, private writing, anonymous voting, and auth
   assert.equal((await room.act(0,'bluff-write',{round,text:'QA too late'})).selected,null);
   const cast=await room.act(0,'bluff-vote',{round,choice:guestOption});checkVote(cast,1);assert.equal(cast.selected,guestOption);
   const guestView=await room.act(1,'state');checkVote(guestView,1);assert.equal(guestView.selected,null);
+  assert.deepEqual(guestView.roundPlayerStatus,['done','pending']);
   const revealed=await room.act(1,'bluff-vote',{round,choice:hostOption});assert.equal(revealed.phase,'reveal');
   assert.equal(revealed.earned,0);assert.equal(revealed.score,0);
+  assert.deepEqual(revealed.roundPlayerStatus,['next','next']);
   assert.deepEqual(revealed.results.map(({pick,correct,fooled,points})=>({pick,correct,fooled,points})),[
     {pick:guestOption,correct:false,fooled:1,points:1},{pick:hostOption,correct:false,fooled:1,points:1}
   ]);

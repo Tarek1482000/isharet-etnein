@@ -366,8 +366,9 @@ const view = (r,i) => {
    result.recent=r.recent??[];
    if(phase==='wait') result.inviteCode=r.inviteCode;
  }
- if(phase==='end')return {...result,recap:r.recap??[]};
  if(phase==='wait')return result;
+ result.roundPlayerStatus=roundPlayerStatus(r);
+ if(phase==='end')return {...result,recap:r.recap??[]};
  if(phase==='reveal'){
    const reactions=r.roundReactions??[];
    result.reaction=reactions[i]??null;
@@ -419,6 +420,31 @@ function waitingPlayers(r){
  if(kind==='sketch')return sketchWaiting(r);
  if(patternModes.includes(kind))return patternWaiting(r,kind);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
+}
+function roundPlayerStatus(r){
+ if(r.phase==='end')return r.names.map(()=>'done');
+ if(r.phase==='reveal')return r.names.map((_,seat)=>r.ready[seat]?'ready':'next');
+ const [kind]=cardAt(r,r.round);
+ const waiting=new Set(waitingPlayers(r));
+ if(duelModes.includes(kind)){
+   const players=duelPlayers(r);
+   return r.names.map((_,seat)=>waiting.has(seat)?'turn':players.includes(seat)?'queued':'spectator');
+ }
+ if(kind==='story'){
+   const completed=new Set(r.storyLines.map(entry=>entry.i));
+   const upcoming=new Set(Array.from({length:storyLength(r)-r.storyLines.length},(_,offset)=>(storyTurn(r)+offset)%r.names.length));
+   return r.names.map((_,seat)=>waiting.has(seat)?'turn':completed.has(seat)?'done':upcoming.has(seat)?'queued':'spectator');
+ }
+ if(kind==='puzzle')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'help');
+ if(kind==='code')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'queued');
+ if(kind==='sketch'){
+   const artist=sketchArtist(r);
+   return r.names.map((_,seat)=>{
+     if(waiting.has(seat))return seat===artist?'turn':'pending';
+     return !r.art||seat===artist?'queued':'done';
+   });
+ }
+ return r.names.map((_,seat)=>waiting.has(seat)?'pending':'done');
 }
 async function remindLate(env,id,version,r,now){
  if(r.phase!=='play'||!Number.isFinite(r.dueAt)||r.dueAt>now||r.reminded)return;
