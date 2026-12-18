@@ -11,6 +11,14 @@ function flipPanel(board,index){
   }
  }
 }
+const slideNeighbors=index=>[index-3,index+3,index%3===0?-1:index-1,index%3===2?-1:index+1].filter(value=>value>=0&&value<9);
+const solvedSlide=board=>board.every((tile,index)=>tile===(index+1)%9);
+function slideTile(board,index){
+ const empty=board.indexOf(0);
+ if(!slideNeighbors(empty).includes(index))return false;
+ [board[index],board[empty]]=[board[empty],board[index]];
+ return true;
+}
 export function newTableGame(mode,players=1,seed,pairCount=8){
  const size=Number.isInteger(players)?Math.min(6,Math.max(1,players)):1;
  const rng=initialSeed(seed);
@@ -27,6 +35,17 @@ export function newTableGame(mode,players=1,seed,pairCount=8){
    [game.cards[i],game.cards[j]]=[game.cards[j],game.cards[i]];
   }
   game.open=[];game.matched=Array(game.cards.length).fill(false);
+ }else if(mode==='slide'){
+  game.board=[1,2,3,4,5,6,7,8,0];
+  let previous=-1;
+  for(let i=0;i<17;i++){
+   const empty=game.board.indexOf(0);
+   const moves=slideNeighbors(empty).filter(index=>index!==previous);
+   slideTile(game.board,moves[Math.floor(random(game)*moves.length)]);
+   previous=empty;
+  }
+ }else if(mode==='stones'){
+  game.remaining=21;
  }else if(mode==='stars'){
   game.position=0;
  }else throw new RangeError('Unknown table game');
@@ -38,6 +57,21 @@ export function moveTableGame(game,move){
   if(!Number.isInteger(move)||move<0||move>=16)return false;
   flipPanel(game.board,move);game.moves++;
   game.done=!game.board.some(Boolean);
+  return true;
+ }
+ if(game.mode==='slide'){
+  if(!slideTile(game.board,move))return false;
+  game.moves++;
+  game.done=solvedSlide(game.board);
+  return true;
+ }
+ if(game.mode==='stones'){
+  if(![1,2,3].includes(move)||move>game.remaining)return false;
+  game.remaining-=move;
+  game.moves++;
+  game.done=game.remaining===0;
+  if(game.done)game.scores[game.turn]=1;
+  else game.turn=(game.turn+1)%game.scores.length;
   return true;
  }
  if(game.mode==='stars'){
@@ -65,6 +99,9 @@ export function moveTableGame(game,move){
   }
  }
  return true;
+}
+export function stoneBotMove(game){
+ return game.remaining%4||1+Math.floor(random(game)*Math.min(3,game.remaining));
 }
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const approach=(value,target,rate,dt)=>value+clamp(target-value,-rate*dt,rate*dt);

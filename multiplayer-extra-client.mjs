@@ -15,7 +15,7 @@ function bluffMatchMarkup(s){
 }
 
 function bluffMarkup(s){
- const header='<h2 class="mode-label">🎭 كذبة ولا حقيقة؟</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ const header='<p class="bluff-name">كذبة ولا حقيقة؟</p><h2 class="question bluff-question">'+safe(s.prompt)+'</h2>';
  if(s.phase==='reveal'){
    const truth=s.answers[s.correct];
    const count=s.results.filter(row=>row.correct).length;
@@ -26,25 +26,26 @@ function bluffMarkup(s){
    }).join('');
    const results=s.results.map((row,player)=>'<li'+(row.correct?' class="good"':'')+'><div><strong>'+safe(s.names[player])+'</strong><p>اختار '+safe(row.pick===null?'ما جاوبش':s.answers[row.pick]?.text??'')+(row.correct?' ✓':'')+' · ضحك على '+digit(row.fooled)+' لاعب</p></div><span>'+digit(row.points)+' نقطة</span></li>').join('');
    const personal=s.results[s.i].points;
-   return header+'<p class="tag">نقاطك الشخصية في الجولة: <strong>'+digit(personal)+'</strong></p>'+
-     '<p class="clue">الحقيقة: <strong>'+safe(truth.text)+'</strong>.<br>'+safe(s.explanation)+'</p><p>الفريق جاب '+digit(s.earned)+' من ٢ · '+digit(count)+' من '+digit(s.names.length)+' عرفوا الحقيقة.</p>'+
-     '<details class="answer-review" open><summary>مين اخترع أنهي إجابة؟</summary><ul class="answers prediction-results">'+responses+'</ul></details>'+
-     '<details class="answer-review"><summary>اختيارات اللاعبين ونقاطهم الشخصية</summary><ul class="answers prediction-results">'+results+'</ul></details>'+
-     bluffRankingMarkup(s,s.leaderboard,'🏆 الترتيب بالنقاط الشخصية حتى دلوقتي');
+   return header+'<div class="bluff-result"><span>الإجابة الصح</span><strong>'+safe(truth.text)+'</strong><p>'+safe(s.explanation)+'</p>'+
+     '<b>نقطك في الجولة '+digit(personal)+'</b></div>'+
+     '<details class="answer-review"><summary>مين اخترع الإجابات؟</summary><ul class="answers prediction-results">'+responses+'</ul></details>'+
+     '<details class="answer-review"><summary>تفاصيل النقاط والترتيب</summary><p>الفريق جاب '+digit(s.earned)+' من ٢ · '+digit(count)+' من '+digit(s.names.length)+' عرفوا الحقيقة.</p>'+
+     '<ul class="answers prediction-results">'+results+'</ul>'+bluffRankingMarkup(s,s.leaderboard,'الترتيب لحد دلوقتي')+'</details>';
  }
- const counter='<p class="tag" id="response-count" aria-live="polite"></p>';
- if(s.stage==='write'){
-   const intro='<p class="tag">المرحلة ١ من ٢ · اختلق إجابة</p><p class="clue">اكتب إجابة غلط بس ممكن حد يصدّقها. ما تكتبش الحقيقة!</p>';
-   return header+intro+counter+(s.selected!==null?'<p>إجابتك السرّية: <strong>'+safe(s.selected)+'</strong>. استنى التصويت.</p>':
-     '<form id="bluff-write-form"><label for="bluff-text">إجابتك الوهمية</label><input id="bluff-text" name="text" maxlength="72" placeholder="اختلق إجابة مقنعة…" autocomplete="off" required><button class="primary">ثبّت الكذبة 🎭</button></form>');
+ const writing=s.stage==='write';
+ const status='<div class="bluff-phase"><strong>'+(writing?'١ من ٢ · الكتابة':'٢ من ٢ · التصويت')+'</strong><span id="response-count" aria-live="polite"></span></div>';
+ if(s.selected!==null){
+   const answer=writing?s.selected:s.options[s.selected];
+   return header+status+'<p class="bluff-saved" role="status"><strong>'+(writing?'إجابتك اتسجّلت':'صوتك اتسجّل')+'</strong> · '+safe(answer)+
+     '<small>'+(writing?'استنى التصويت.':'استنى النتيجة.')+'</small></p>';
  }
- const intro='<p class="tag">المرحلة ٢ من ٢ · اكشف الحقيقة</p><p>اختار الإجابة اللي شايفها حقيقية. +٢ للحقيقة، و+١ لكل لاعب صدّق كذبتك.</p>';
- if(s.selected!==null)return header+intro+counter+'<p>صوّتّ لـ <strong>'+safe(s.options[s.selected])+'</strong>. استنى النتيجة.</p>';
+ if(writing)return header+status+
+   '<form id="bluff-write-form"><label for="bluff-text">اكتب إجابة غلط ممكن حد يصدّقها</label><input id="bluff-text" name="text" maxlength="72" autocomplete="off" required><button class="primary">ثبّت إجابتك</button></form>';
  const choices=s.options.map((option,index)=>{
    const owned=s.ownChoices.includes(index);
    return '<label class="pick"><input type="radio" name="choice" value="'+index+'" '+(owned?'disabled':'required')+'><strong>'+safe(option)+'</strong>'+(owned?'<small>دي إجابتك، ماينفعش تصوّت لها</small>':'')+'</label>';
  }).join('');
- return header+intro+counter+'<form id="bluff-vote-form"><fieldset class="round-pick"><legend>فين الحقيقة؟</legend><div class="prediction-options">'+choices+'</div></fieldset><button class="primary">ثبّت صوتك</button></form>';
+ return header+status+'<form id="bluff-vote-form"><fieldset class="round-pick"><legend>اختار الإجابة الصح</legend><div class="prediction-options">'+choices+'</div></fieldset><button class="primary">ثبّت صوتك</button></form>';
 }
 
 function bluffSubmit(form,fields){

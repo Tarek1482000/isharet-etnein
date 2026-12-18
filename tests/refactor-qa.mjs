@@ -27,7 +27,7 @@ test('All static D1 statements have a closed Postgres operation mapping',()=>{
      assert.doesNotThrow(()=>supabaseOperation(sql,Array((sql.match(/\?/g)||[]).length).fill(null)),file+': '+sql);
    }
  }
- assert.equal(supabaseQueries.length,89);
+ assert.equal(supabaseQueries.length,90);
  assert.equal(supabaseOperation('SELECT page_id,title,deck FROM web_topics WHERE page_id IN (?,?,?)',[1,2,3]).id,'topics_list');
  assert.throws(()=>supabaseOperation('SELECT * FROM accounts',[]));
 });
@@ -138,7 +138,9 @@ test('Profile avatars and last activity are shown only to the right audiences',a
  const room=await alice.action('create',{mode:'code',name:'unused'});
  const guest=await fetch(api+'/api',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({action:'join',id:room.id,code:room.state.inviteCode,name:alice.username})});
- assert.deepEqual((await guest.json()).state.playerAvatars,[avatar,null]);
+ const guestState=(await guest.json()).state;
+ assert.deepEqual(guestState.playerAvatars,[avatar,null]);
+ assert.deepEqual(guestState.playerRegistered,[true,false],'A guest using the same display name does not represent the account');
  const actualNow=Date.now;
  try{
    Date.now=()=>actualNow()+95000;
@@ -183,10 +185,21 @@ test('Legacy username changes reserve the new login and keep friendships and ses
  assert.equal(fresh.profile.username,next);
  assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).contacts[0].username,next);
  const room=await send('/api',{action:'create',mode:'code'},fresh.sessionToken);
- await send('/api',{action:'room-invite',username:fixture,id:room.id,token:room.token},fresh.sessionToken);
+ const stranger='stranger_'+crypto.randomUUID().slice(0,7);
+ await send('/account',{action:'register',username:stranger,password,gender:'unsure'});
+ const inviteStranger={action:'room-invite',username:stranger,id:room.id,token:room.token};
+ assert.equal((await send('/api',inviteStranger,fresh.sessionToken,409)).code,'room-invite-friend-required');
+ await send('/api',{action:'friend-request',username:stranger},fresh.sessionToken);
+ assert.equal((await send('/api',inviteStranger,fresh.sessionToken,409)).code,'room-invite-friend-pending');
+ const inviteBody={action:'room-invite',username:fixture,id:room.id,token:room.token};
+ await send('/api',inviteBody,fresh.sessionToken);
+ const duplicate=await send('/api',inviteBody,fresh.sessionToken,409);
+ assert.equal(duplicate.code,'room-invite-duplicate');
+ assert.match(duplicate.error,/مستنية موافقته/);
  assert.equal((await send('/api',{action:'social-list'},contact.sessionToken)).invites[0].username,next);
  const joined=await send('/api',{action:'join',id:room.id,direct:true},contact.sessionToken);
  assert.deepEqual(joined.state.names,[next,fixture]);
+ assert.deepEqual(joined.state.playerRegistered,[true,true]);
  const updated='Player_'+crypto.randomUUID().slice(0,8);
  const renamedAgain=await send('/account',{action:'profile-rename',username:updated,currentPassword:password},fresh.sessionToken);
  assert.equal(renamedAgain.profile.username,updated);

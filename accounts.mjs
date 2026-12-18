@@ -63,11 +63,15 @@ async function accountAvatarRoute(request,db){
 }
 async function roomView(db,r,player){
  const accounts=r.accounts?.filter(Boolean);
- if(!accounts?.length)return view(r,player);
+ if(!accounts?.length)return {...view(r,player),playerRegistered:r.names.map(()=>false)};
  const {results}=await db.prepare('SELECT a.username_key,v.avatar_id,n.name FROM accounts a LEFT JOIN account_avatars v ON v.username_key=a.username_key LEFT JOIN account_renames n ON n.username_key=a.username_key WHERE a.username_key IN (SELECT value FROM json_each(?))').bind(JSON.stringify(accounts)).all();
  const identities=new Map(results.map(row=>[row.username_key,row]));
  const names=r.names.map((name,seat)=>identities.get(r.accounts[seat])?.name??name);
- return {...view({...r,names},player),playerAvatars:names.map((_,seat)=>identities.get(r.accounts[seat])?.avatar_id??null)};
+ return {
+   ...view({...r,names},player),
+   playerAvatars:names.map((_,seat)=>identities.get(r.accounts[seat])?.avatar_id??null),
+   playerRegistered:names.map((_,seat)=>identities.has(r.accounts[seat]))
+ };
 }
 function withAccountCookie(body,value,age){
  const response=json(body);

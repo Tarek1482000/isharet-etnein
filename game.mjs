@@ -496,7 +496,27 @@ function appendChat(r,entry){
  r.chatId=(r.chatId??0)+1;
  r.chat=[...r.chat,{...entry,id:r.chatId}].slice(-60);
 }
+function rebuildMatch(r,i,b,now,web,phase){
+ const mode=i===0&&roomModes.includes(b.mode)?b.mode:r.mode??'classic';
+ const roleOffsets=nextRoleOffsets(r);
+ for(const pattern of patternModes){
+   if(r.mode===pattern&&r.patternSeen)r[pattern+'Seen']=r.patternSeen;
+ }
+ const rounds=i===0&&[3,6,12].includes(b.rounds)?b.rounds:r.rounds??12;
+ if(i===0&&Array.isArray(b.activities))r.activities=mixActivities(b.activities);
+ if(mode==='classic'&&i===0&&Array.isArray(b.topics)){
+   r.topics=chosenTopics(b.topics,web);
+   r.webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
+ }
+ const minutes=replyMinutes(i===0?b.replyMinutes:undefined,replyMinutes(r.replyMinutes));
+ Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,replyMinutes:minutes,roleOffsets,round:0,phase,score:0,recap:[],match:(r.match??0)+1});
+ resetRound(r,now);
+}
 function update(r,i,b,now,web) {
+ if(b.action==='change-game'){
+   rebuildMatch(r,i,b,now,web,r.phase==='wait'?'wait':'play');
+   return true;
+ }
  if(b.action==='start' && i===0 && r.phase==='wait' && r.names.length>=2){
    r.phase='play';
    resetRound(r,now);
@@ -528,22 +548,7 @@ function update(r,i,b,now,web) {
  }
  if(b.action==='again' && r.phase==='end'){
    r.ready[i]=true;
-   if(i===0||r.ready.every(Boolean)){
-     const mode=i===0&&roomModes.includes(b.mode)?b.mode:r.mode??'classic';
-     const roleOffsets=nextRoleOffsets(r);
-     for(const pattern of patternModes){
-       if(r.mode===pattern&&r.patternSeen)r[pattern+'Seen']=r.patternSeen;
-     }
-     const rounds=i===0&&[3,6,12].includes(b.rounds)?b.rounds:r.rounds??12;
-     if(i===0&&Array.isArray(b.activities))r.activities=mixActivities(b.activities);
-     if(mode==='classic'&&i===0&&Array.isArray(b.topics)){
-       r.topics=chosenTopics(b.topics,web);
-       r.webLabels=Object.fromEntries(Object.entries(web).map(([id,pack])=>[id,pack.title]));
-     }
-     const minutes=replyMinutes(i===0?b.replyMinutes:undefined,replyMinutes(r.replyMinutes));
-     Object.assign(r,matchDeck(mode,rounds,r,web),{mode,rounds,replyMinutes:minutes,roleOffsets,round:0,phase:'play',score:0,recap:[],match:(r.match??0)+1});
-     resetRound(r,now);
-   }
+   if(i===0||r.ready.every(Boolean))rebuildMatch(r,i,b,now,web,'play');
    return true;
  }
  if(b.round!==r.round) return false;
@@ -740,6 +745,14 @@ const worker={
      if(b.action==='push-on'||b.action==='push-off')return updatePush(env,b.id,i,b.action,b.subscription);
      if(b.action==='push-presence')return setPushPresence(env,b.id,i,b,now);
      if(b.action==='sticker-image')return roomImage(db,b.id,r,i,b.imageId);
+     if(b.action==='change-game'){
+       if(i!==0)return json({error:'صاحب الأوضة بس يقدر يغيّر اللعبة.'},403);
+       if(!roomModes.includes(b.mode))return json({error:'اختار لعبة من القايمة عشان تكمّل.'},400);
+       if(b.mode===r.mode)return json({error:'دي اللعبة اللي مختارة بالفعل. اختار لعبة تانية.'},409);
+     }
+     if(Number.isInteger(b.match)&&b.match!==(r.match??0)&&!['state','say','photo','sticker','delete-message'].includes(b.action)){
+       return json({code:'room-game-changed',error:'اللعبة اتغيّرت قبل ما طلبك يوصل. استنى الجولة الجديدة وجرّب فيها.'},409);
+     }
      if(b.action==='photo'&&!savedImageId){
        const to=b.to??null;
        if(r.names.length<2||to!==null&&(!Number.isInteger(to)||to<0||to>=r.names.length||to===i))
@@ -768,7 +781,9 @@ const worker={
        if(ctx&&r.phase==='play'&&!r.reminded&&r.dueAt<=now)ctx.waitUntil(remindLate(env,b.id,version,r,now));
        return json({state:await roomView(db,r,i)});
      }
-     const web=b.action==='again'&&r.phase==='end'?await loadWikiTopics(db,i===0&&Array.isArray(b.topics)?b.topics:r.topics):undefined;
+     const buildsMatch=b.action==='change-game'||b.action==='again'&&r.phase==='end';
+     const selectedMode=i===0&&roomModes.includes(b.mode)?b.mode:r.mode??'classic';
+     const web=buildsMatch&&selectedMode==='classic'?await loadWikiTopics(db,i===0&&Array.isArray(b.topics)?b.topics:r.topics):undefined;
      const deleted=b.action==='delete-message'?r.chat.find(entry=>entry.i===i&&entry.id===b.messageId):null;
      if(b.action==='delete-message'){
        if(!deleted)return json({error:'تقدر تحذف رسالة بعتها بنفسك ولسه موجودة.'},404);
@@ -783,7 +798,7 @@ const worker={
      const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(r),b.id,row.version).run();
      if(saved.meta.changes){
        if(deleted)await removeChatFile(db,b.id,deleted).catch(()=>{});
-       const message=b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':previousBluffStage==='write'&&r.bluff?.stage==='vote'&&r.phase==='play'?'الكذبات جاهزة. اختاروا الحقيقة!':phaseNotice(previousPhase,r.phase);
+       const message=b.action==='change-game'&&r.phase==='play'?'صاحب الأوضة غيّر اللعبة وبدأ ماتش جديد.':b.action==='sketch-publish'?'الرسمة جاهزة. دوركم تخمّنوا.':previousBluffStage==='write'&&r.bluff?.stage==='vote'&&r.phase==='play'?'الكذبات جاهزة. اختاروا الحقيقة!':phaseNotice(previousPhase,r.phase);
        if(b.action==='pattern-submit'&&r.phase==='play'&&cardAt(r,r.round)[0]==='code'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك في تخمين كود الفريق.',i,[codeTurn(r)]));
        if((b.action==='story-add'||b.action==='story-pass')&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك تكمّل الحكاية.',i,[storyTurn(r)]));
        if(b.action==='sketch-retry'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'الرسّام طلب منك تخمّن تاني.',i,[b.winner]));

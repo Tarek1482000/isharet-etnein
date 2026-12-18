@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {drivingMaxSpeed,newDrive,driveStep,driveScore,newRace,raceStep,boardPlay,boardMoves,botMove,levels,dailyChallenge} from '../arcade.mjs';
-import {newTableGame,moveTableGame} from '../arcade.mjs';
+import {newTableGame,moveTableGame,stoneBotMove} from '../arcade.mjs';
+test('Sliding numbers only move into an adjacent space and finish on the ordered board',()=>{
+ const slide=newTableGame('slide',1,32);
+ assert.deepEqual(slide.board,newTableGame('slide',1,32).board);
+ assert.equal(new Set(slide.board).size,9);
+ slide.board=[1,2,3,4,5,6,7,0,8];
+ assert.equal(moveTableGame(slide,4),true);
+ assert.equal(moveTableGame(slide,0),false);
+ assert.equal(moveTableGame(slide,7),true);
+ assert.equal(moveTableGame(slide,8),true);
+ assert.equal(slide.done,true);
+});
+test('Last Stone rotates local players and the computer can take the last stones',()=>{
+ const stones=newTableGame('stones',4,17);
+ assert.equal(moveTableGame(stones,4),false);
+ for(let i=0;i<6;i++)assert.equal(moveTableGame(stones,3),true);
+ assert.equal(stones.turn,2);
+ assert.equal(stoneBotMove(stones),3);
+ assert.equal(moveTableGame(stones,3),true);
+ assert.deepEqual(stones.scores,[0,0,1,0]);
+ assert.equal(moveTableGame(stones,1),false);
+});
 test('Panel puzzles are seeded and can be solved by undoing the generated presses',()=>{
  const seed=32,game=newTableGame('panels',1,seed);
  assert.deepEqual(game.board,newTableGame('panels',1,seed).board);

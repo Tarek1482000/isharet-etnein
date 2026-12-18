@@ -119,6 +119,10 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 #screen .round-actions{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:8px;margin-block:10px}
 .round-actions button{min-height:48px;padding:7px 8px;touch-action:manipulation}
 .match-again{display:grid;gap:8px;margin-block:12px}
+.room-game-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:8px}
+.room-game-actions button{min-height:44px;touch-action:manipulation}
+.room-game-actions .lobby-start{flex:1 1 125px;margin:0}
+.room-change-game{padding:7px 13px}
 .match-again>details{margin:0}
 .match-again>details>summary{min-height:44px}
 .sticker-tile .remove-sticker{min-width:40px;min-height:40px}
@@ -156,6 +160,16 @@ header{margin-bottom:7px}
 .round-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .question{font-size:clamp(1.24rem,5vw,1.6rem);line-height:1.4;margin:10px 0 14px}
+.bluff-name{font-size:.86rem;color:var(--mint);font-weight:750;margin:12px 0 2px}
+.bluff-question{margin:0 0 12px;overflow-wrap:anywhere}
+.bluff-phase{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;padding-block:8px;border-block:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.bluff-phase strong{color:var(--gold)}
+.bluff-saved,.bluff-result{padding:10px 12px;margin:10px 0;background:#1d3443;border:1px solid #567386;border-radius:12px;overflow-wrap:anywhere}
+.bluff-saved small,.bluff-result>span{display:block;color:var(--muted);margin-top:3px}
+.bluff-result>strong{display:block;font-size:1.18rem;margin:3px 0}
+.bluff-result p{color:var(--muted);margin:4px 0 8px}
+#bluff-write-form label{margin-block:4px 0}
+#bluff-vote-form :is(label,strong,small){overflow-wrap:anywhere}
 .choice-grid button{min-height:58px;text-align:start;background:#36254d;border:1px solid #73578b}
 .choice-grid button:active,.choice-grid button:focus-visible{background:#49305b;border-color:var(--pink)}
 .choice-grid .choice-index{display:inline-grid;place-items:center;border-radius:6px;background:#513c63;color:var(--gold);width:21px;height:22px;margin-inline-end:6px;font-size:.77rem}
@@ -292,7 +306,13 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .lobby-steps li.is-complete{border-color:#659c87;color:var(--mint)}
 .step-marker{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#433451;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
-.player-list li{padding:8px 11px}
+.player-list li{padding:8px 11px;min-width:0}
+.room-owner{display:block;width:fit-content;margin-block:4px;padding:2px 6px;border:1px solid #c2a56e;border-radius:7px;color:var(--gold);font-size:.77rem}
+[data-room-contact] button{display:block;width:100%;min-height:44px;margin-top:5px;padding:4px 8px;touch-action:manipulation}
+[data-room-contact] small{display:block;margin-top:5px;color:var(--muted)}
+.recent-match{margin-block:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#17283b}
+.recent-match h2,.recent-match p{margin:0 0 5px}
+.recent-match .player-list{margin-bottom:0}
 .player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
 .avatar{display:inline-block;width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#433451;vertical-align:middle;margin-inline-end:6px}
 .avatar.empty{color:var(--ink);font-weight:800;text-align:center;line-height:32px}
@@ -619,6 +639,12 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <div id="wiki-results" class="wiki-results"></div>
   </details>
   <button class="primary" type="button" id="topics-apply">ثبّت الاختيار</button>
+</div></dialog>
+<dialog id="change-game-panel" aria-labelledby="change-game-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="change-game-title">غيّر اللعبة</h2><button type="button" data-close>رجوع</button></div>
+  <p id="change-game-note"></p>
+  <form id="change-game-form"><div id="change-game-options"></div><button type="submit" class="primary">ثبّت اللعبة</button></form>
+  <p class="feedback-box" data-action-feedback role="status"></p>
 </div></dialog>
 <dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
@@ -2023,6 +2049,7 @@ const modeCards=[
  ['memory','احفظ الرموز','بصّ على الرموز واحفظ ترتيبها قبل ما تختفي'],
  ['xo','إكس أو (X O)','وصّل ٣ من علامتك على خط واحد'],
  ['connect4','وصّل أربعة','وصّل ٤ من لونك على خط واحد'],
+ ['truth','صح ولا لأ؟','كل واحد يختار صح أو غلط، والشرح بيظهر بعد الإجابات'],
  ['classic','فوازير وأسئلة','اختاروا مواضيع اللعب']
 ];
 const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
@@ -2063,6 +2090,28 @@ function gameSettings(rounds=6,activities=suggestedActivities,minutes=2){
    activitiesMenu.map(([id,title])=>'<label><input type="checkbox" name="activity" value="'+id+'" '+(activities.includes(id)?'checked':'')+'>'+title+'</label>').join('')+
    '</div><p>اختار تحدّي واحد أو أكتر.</p></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>';
 }
+const changeGamePanel=document.querySelector('#change-game-panel');
+const changeGameForm=document.querySelector('#change-game-form');
+function openGameChange(opener){
+ if(state?.i!==0)return;
+ const waiting=state.phase==='wait';
+ document.querySelector('#change-game-note').textContent=waiting
+  ?'اللاعبين والدعوات هيفضلوا في نفس الأوضة. اختار اللعبة اللي هتبدأوا بيها.'
+  :'الماتش الحالي هيقف من غير ما يتحفظ. كل اللاعبين هيدخلوا اللعبة الجديدة في نفس الأوضة.';
+ document.querySelector('#change-game-options').innerHTML=modePicker(state.mode??'classic','اختار اللعبة الجديدة');
+ changeGameForm.querySelector('[type=submit]').textContent=waiting?'احفظ اختيار اللعبة':'ابدأ اللعبة الجديدة';
+ setFeedback(changeGamePanel.querySelector('[data-action-feedback]'),'');
+ bindHomeEnhancements(changeGameForm);
+ openSheet(changeGamePanel,opener);
+}
+changeGameForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(await run('change-game',{mode:new FormData(changeGameForm).get('mode')})){
+   dismissSheet();
+   showError(state.phase==='wait'?'اختيار اللعبة اتحدّث عند كل اللي في الأوضة.':'بدأتوا لعبة جديدة في نفس الأوضة.','success');
+ }
+});
+const changeGameButton='<button type="button" class="room-change-game" data-action="change-game-panel">غيّر اللعبة</button>';
 function readGameSettings(fields){
  const mode=fields.get('mode');
  const activities=fields.getAll('activity');
@@ -2149,7 +2198,7 @@ function matchRecap(s){
  let streak=0,best=0,scored=0;
  const entries=s.recap.map((round,i)=>{
    if(!round){streak=0;return '';}
-   const title=modeTitles[round.kind]??classicRoundTitles[round.kind];
+   const title=s.mode==='truth'?'صح ولا لأ؟':modeTitles[round.kind]??classicRoundTitles[round.kind];
    if(Array.isArray(round.players)){
      streak=0;
      const result=round.outcome==='win'?'الفائز: '+(s.names[round.winner]??'لاعب'):round.outcome==='draw'?'تعادل':'الجولة اتقفلت من غير فائز';
@@ -2188,12 +2237,13 @@ function finalScoreMarkup(s){
 __HOME_CLIENT__
 function draw(){
  const s=state;
+ recordRecentMatch(s);
  const joining=Boolean(invite||codeOnly);
  let markup;
  if(!s&&key){
    markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
  }else if(!s){
-   markup=joining?'<div class="hero"><p class="lobby-eyebrow">اللعب مع أصحابك</p><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة اللي صاحبك بعتهولك.')+'</p></div>':homeIntroMarkup(lastRoom);
+   markup=joining?'<div class="hero"><p class="lobby-eyebrow">اللعب مع أصحابك</p><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة اللي صاحبك بعتهولك.')+'</p></div>':homeIntroMarkup(lastRoom)+'<section id="recent-online-match" class="recent-match" hidden></section>';
    markup+=
    (!joining?'<details id="room-setup" class="room-setup"><summary>إعداد أوضة جديدة</summary>':'')+
    '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
@@ -2205,29 +2255,30 @@ function draw(){
    const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
    link.hash=s.inviteCode?'code='+s.inviteCode:'';
    markup='<p class="lobby-eyebrow">أوضة اللعب · مستنيين البداية</p><h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2>'+
-   (s.i===0&&s.names.length>=2?'<button class="primary lobby-start" data-action="start">ابدأ اللعب</button>':'')+
+   (s.i===0?'<div class="room-game-actions">'+(s.names.length>=2?'<button class="primary lobby-start" data-action="start">ابدأ اللعب</button>':'')+changeGameButton+'</div>':'')+
    '<ol class="lobby-steps" aria-label="خطوات بداية اللعب"><li class="is-complete"><span class="step-marker" aria-hidden="true">✓</span>دخلت الأوضة</li><li '+(s.names.length<2?'aria-current="step"':'class="is-complete"')+'><span class="step-marker" aria-hidden="true">٢</span>اتجمعوا مع أصحابكم</li><li '+(s.names.length>=2?'aria-current="step"':'')+'><span class="step-marker" aria-hidden="true">٣</span>صاحب الأوضة يبدأ اللعبة</li></ol><div class="lobby-player-count"><span>اللاعبين الموجودين</span><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+'</span></div>'+playerList(s)+'<p class="tag">'+digit(s.total)+' جولات</p>'+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
    (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<section class="round-guide" role="status"><strong>إنت جوه الأوضة</strong><p>خليك هنا. أول جولة هتفتح تلقائي لما '+safe(s.names[0])+' يضغط «ابدأ اللعب».</p></section>')+
    (s.i===0&&s.canInviteFriends&&profile?'<button type="button" class="spaced" data-action="invite-friends">ادعُ أصحابك</button>':'')+
    (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
-   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'');
+   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'')+
+   (s.i===0&&s.canInviteFriends?'<section id="recent-online-match" class="recent-match" hidden></section>':'');
  }else if(s.phase==='end'){
    const rankings=bluffMatchMarkup(s);
    const scoreboard=s.mode==='bluff'?rankings+finalScoreMarkup(s):finalScoreMarkup(s)+rankings;
    markup='<h2 class="spaced">نتيجة الماتش</h2>'+scoreboard+
      (s.i===0?'<div class="match-again"><button type="button" class="primary" data-action="again">جولة جديدة</button>'+
        '<details class="round-tools"><summary>اختار لعبة تانية</summary><form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form></details></div>':
-       '<p class="room-status">صاحب الأوضة يقدر يبدأ جولة جديدة أو يختار لعبة تانية.</p>'+ready('again','اطلب ماتش تاني',s))+matchRecap(s);
+       '<p class="room-status">صاحب الأوضة يقدر يبدأ جولة جديدة أو يختار لعبة تانية.</p>'+ready('again','اطلب ماتش تاني',s))+'<section id="recent-online-match" class="recent-match" hidden></section>'+matchRecap(s);
  }else{
    const reveal=s.phase==='reveal';
    const currentOrder=s.kind==='order'&&!reveal?invite+':'+s.match+':'+s.round+':'+s.prompt:'';
    if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
    const scoreBadge=isDuel(s)?'<span class="tag">مواجهة فردية</span>':s.kind==='bluff'
-    ?'<span class="tag">منافسة على النقاط الشخصية</span>'
+    ?''
     :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
-   markup='<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
+   markup=(s.i===0&&s.kind!=='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'')+'<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
-   markup+=roundInstruction(s);
+   if(s.kind!=='bluff')markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind==='story')markup+=storyMarkup(s);
    else if(s.kind==='bluff')markup+=bluffMarkup(s);
@@ -2237,7 +2288,7 @@ function draw(){
    else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
    else if(isDuel(s))markup+=duelMarkup(s);
    else if(s.kind!=='puzzle'){
-     const title=classicRoundTitles[s.kind];
+     const title=s.mode==='truth'?'صح ولا لأ؟':classicRoundTitles[s.kind];
      markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
      if(reveal){
        if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
@@ -2276,8 +2327,8 @@ function draw(){
    if(reveal) markup+=roundReactions()+ready('next',s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية',s);
    if(s.i===0&&reveal&&s.ready[0]&&s.ready.some(value=>!value)){
      const waiting=s.ready.filter(value=>!value).length;
-     markup+='<p>لسه '+digit(waiting)+' من اللاعبين ما أكدوش إنهم جاهزين.</p><button type="button" data-action="advance">كمّل من غير ما تستنى</button>';
-   }else if(s.i===0)markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':s.kind==='bluff'&&s.stage==='write'?'ابدأ التصويت من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button></details>';
+     markup+='<p>لسه '+digit(waiting)+' من اللاعبين ما أكدوش إنهم جاهزين.</p><button type="button" data-action="advance">كمّل من غير ما تستنى</button>'+(s.kind==='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'');
+   }else if(s.i===0)markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':s.kind==='bluff'&&s.stage==='write'?'ابدأ التصويت من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button>'+(s.kind==='bluff'?changeGameButton:'')+'</details>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;bindHomeEnhancements(screen);}
  const step=s?invite+':'+s.match+':'+s.round+':'+s.phase+':'+(s.kind==='bluff'?s.stage:''):'';
@@ -2322,7 +2373,9 @@ function avatarMarkup(id,name){
 function playerList(s){
  return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
    '<li'+(i===s.i?' class="mine"':'')+'>'+avatarMarkup(s.playerAvatars?.[i],name)+'<bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
-   '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span></li>').join('')+'</ul>';
+   (i===0?'<strong class="room-owner">صاحب الأوضة</strong>':'')+
+   '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span>'+
+   (i!==s.i&&s.playerRegistered?.[i]?'<div data-room-contact="roster" data-seat="'+i+'"></div>':'')+'</li>').join('')+'</ul>';
 }
 function lastSeenLabel(age){
  if(!Number.isFinite(age))return 'آخر نشاط مش معروف';
@@ -2340,7 +2393,7 @@ function updateRoomPresence(s,unknown=false){
  const presence=unknown?[]:s.playerPresence??[];
  if(!bar.hidden){
    const roster=panel.querySelector('[data-room-roster]');
-   const members=JSON.stringify([s.names,s.i,s.playerAvatars]);
+   const members=JSON.stringify([s.names,s.i,s.playerAvatars,s.playerRegistered]);
    if(roster.dataset.members!==members){
      roster.innerHTML=playerList(s);
      roster.dataset.members=members;
@@ -2467,16 +2520,17 @@ async function run(action,extra={}){
  const feedback=openDialog?.querySelector('[data-action-feedback]')??notice;
  showError('','error',null,feedback);
  const active=document.activeElement;
- const pending=active?.closest('#screen,#chatbox')?(active.closest('button')??active.closest('form')?.querySelector('button[type=submit],button:not([type])')):null;
+ const pending=active?.closest('#screen,#chatbox,#change-game-panel')?(active.closest('button')??active.closest('form')?.querySelector('button[type=submit],button:not([type])')):null;
  const pendingWasDisabled=pending?.disabled;
  if(pending){pending.disabled=true;pending.setAttribute('aria-busy','true');}
  if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send','story-add','predict-submit','bluff-write','bluff-vote'].includes(action))localCue('choice');
  if(action==='sticker'||action==='photo')localCue('sticker');
  if(['create','join','next','again','say'].includes(action))localCue('ready');
+ const match=state?.match;
  pollController?.abort();
  try{
    if(polling)await polling;
-   const result=await api(action,extra);
+   const result=await api(action,{match,...extra});
    const room=requireRoomState(result);
    if(result.token){
      key=result.token;invite=result.id;
@@ -2604,6 +2658,7 @@ screen.addEventListener('click',async e=>{
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
  if(b.dataset.action==='invite-friends'){showFriends(b);return;}
+ if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}
  if(b.dataset.action==='topics'){openTopics(b);}
  else if(b.dataset.action==='copy-invite'){
    const link=document.querySelector('#link');

@@ -89,6 +89,7 @@ const supabaseQueries=[
  ['friend_delete','DELETE FROM account_friends WHERE a=? AND b=? AND state=?','ttt'],
  ['friend_invite_cancel',"UPDATE account_room_invites SET state='declined' WHERE state='pending' AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))",'tttt'],
  ['room_expiry','SELECT data,expires FROM rooms WHERE id=? AND expires>?','tn'],
+ ['invite_detail',"SELECT (SELECT state FROM account_friends WHERE a=? AND b=?) AS friendship,i.state AS invitation,i.expires FROM (SELECT 1) seed LEFT JOIN account_room_invites i ON i.room_id=? AND i.recipient=?",'tttt'],
  ['invite_send',"INSERT INTO account_room_invites (room_id,recipient,sender,expires) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM account_friends WHERE a=? AND b=? AND state='accepted') ON CONFLICT(room_id,recipient) DO NOTHING",'tttntt'],
  ['topic','SELECT page_id,title,deck,refreshed FROM web_topics WHERE page_id=?','n'],
  ['topic_save','INSERT INTO web_topics (page_id,title,deck,refreshed) VALUES (?,?,?,?) ON CONFLICT(page_id) DO UPDATE SET title=excluded.title,deck=excluded.deck,refreshed=excluded.refreshed','nttn'],

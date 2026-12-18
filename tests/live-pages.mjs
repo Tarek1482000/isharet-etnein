@@ -148,6 +148,13 @@ try {
   await guest.goto(invite,{waitUntil:'domcontentloaded'});
   await guest.getByLabel('اسمك في اللعبة').fill('QA guest');
   await guest.getByRole('button',{name:'ادخل الأوضة',exact:true}).tap();
+  await host.locator('.player-list li').filter({hasText:'QA host'}).getByText('صاحب الأوضة',{exact:true}).waitFor();
+  await guest.locator('.player-list li').filter({hasText:'QA host'}).getByText('صاحب الأوضة',{exact:true}).waitFor();
+  assert.equal(await guest.getByRole('button',{name:'غيّر اللعبة',exact:true}).count(),0);
+  await host.getByRole('button',{name:'غيّر اللعبة',exact:true}).tap();
+  const switcher=host.getByRole('dialog',{name:'غيّر اللعبة',exact:true});
+  await switcher.locator('[data-home-mode="truth"]').waitFor();
+  await switcher.getByRole('button',{name:'رجوع',exact:true}).tap();
   await host.getByRole('button',{name:'ابدأ اللعب'}).tap();
   for(const player of [host,guest]){
     await player.getByText('محاولة ١ من ٦',{exact:true}).waitFor();
@@ -542,6 +549,17 @@ try {
   for(const cell of [1,4,2,5,3])await reopened.getByRole('button',{name:'خانة '+cell+'، فاضية',exact:true}).tap();
   await reopened.getByRole('button',{name:/لعبة تانية.*وصّل أربعة/}).tap();
   await reopened.getByRole('heading',{name:'وصّل أربعة مع صاحبك',exact:true}).waitFor();
+  await reopened.locator('#back').tap();
+  await reopened.locator('[data-game="stones"]').tap();
+  await reopened.getByRole('button',{name:'خد 1',exact:true}).tap();
+  await reopened.waitForFunction(()=>{
+    const status=document.querySelector('#table-status').textContent;
+    return status.startsWith('دورك')&&Number(status.match(/فاضل (\d+)/)?.[1])<20;
+  });
+  await reopened.locator('#back').tap();
+  await reopened.locator('[data-game="slide"]').tap();
+  await reopened.locator('#table-field button:enabled').first().tap();
+  await reopened.getByText('حركاتك: 1',{exact:true}).waitFor();
   await offlineContext.close();
 
   const offlineDownload=await browser.newPage();

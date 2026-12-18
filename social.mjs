@@ -105,11 +105,23 @@ async function socialRoute(request,db,b,now){
  if(!room)return json({error:'الأوضة خلصت. افتح أوضة جديدة.'},404);
  const r=JSON.parse(room.data);
  if(r.keys[0]!==b.token||r.accounts?.[0]!==me)return json({error:'صاحب الأوضة بس يقدر يدعي أصحابه.'},403);
- if(r.phase!=='wait'||r.names.length>=capacity)return json({error:'ابعت الدعوة قبل ما الماتش يبدأ والأوضة تمتلئ.'},409);
- if(r.accounts.includes(other))return json({error:'صاحبك موجود في الأوضة بالفعل.'},409);
+ if(r.phase!=='wait')return json({code:'room-invite-started',error:'الماتش بدأ. افتح أوضة جديدة عشان تبعت دعوة.'},409);
+ if(r.names.length>=capacity)return json({code:'room-invite-full',error:'الأوضة مليانة. افتح أوضة جديدة عشان تدعي صاحبك.'},409);
+ if(r.accounts?.includes(other))return json({code:'room-invite-present',error:'صاحبك موجود في الأوضة دي بالفعل.'},409);
  const inserted=await db.prepare(`INSERT INTO account_room_invites (room_id,recipient,sender,expires)
    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM account_friends WHERE a=? AND b=? AND state='accepted')
    ON CONFLICT(room_id,recipient) DO NOTHING`).bind(b.id,other,me,Math.min(room.expires,now+1800000),a,bb).run();
- if(!inserted.meta.changes)return json({error:'الدعوة اتبعتت قبل كده أو الحساب مش مضاف عندك.'},409);
+ if(!inserted.meta.changes){
+   const detail=await db.prepare('SELECT (SELECT state FROM account_friends WHERE a=? AND b=?) AS friendship,i.state AS invitation,i.expires FROM (SELECT 1) seed LEFT JOIN account_room_invites i ON i.room_id=? AND i.recipient=?').bind(a,bb,b.id,other).first();
+   if(detail?.invitation==='declined')return json({code:'room-invite-declined',error:'صاحبك رفض دعوة الأوضة دي. تقدر تدعوه في أوضة جديدة.'},409);
+   if(detail?.invitation==='accepted')return json({code:'room-invite-accepted',error:'صاحبك قبل دعوة الأوضة دي بالفعل.'},409);
+   if(detail?.invitation==='pending'){
+     if(detail.expires<=now)return json({code:'room-invite-expired',error:'مدة دعوة الأوضة دي خلصت. افتح أوضة جديدة عشان تبعت له دعوة.'},409);
+     return json({code:'room-invite-duplicate',error:'الدعوة اتبعتت للحساب ده في الأوضة دي ومستنية موافقته في «الأصحاب».'},409);
+   }
+   if(detail?.friendship==='pending')return json({code:'room-invite-friend-pending',error:'طلب الصداقة لسه مستني الموافقة. بعد ما يتقبل تقدر تبعت دعوة لعب.'},409);
+   if(detail?.friendship!=='accepted')return json({code:'room-invite-friend-required',error:'الحساب ده مش ضمن أصحابك. ابعت له طلب إضافة الأول.'},409);
+   return json({error:'حالة الدعوة اتغيّرت وإنت بتبعتها. حدّث قائمة الأصحاب وحاول تاني.'},409);
+ }
  return json({ok:true});
 }

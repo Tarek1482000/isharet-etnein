@@ -78,6 +78,11 @@ canvas{object-fit:contain;max-height:clamp(140px,41svh,420px);margin:auto}
 .table-seat-list li{padding:6px 10px;border:1px solid var(--line);border-radius:10px}
 .table-seat-list li[aria-current=true]{border-color:var(--accent)}
 .table-track{width:100%;accent-color:var(--accent)}
+#table-field[data-slide="true"]{grid-template-columns:repeat(3,minmax(0,1fr));max-width:320px;margin-inline:auto}
+#table-field[data-slide="true"] button{font-size:1.35rem}
+#table-field[data-slide="true"] button[data-empty]{background:#111f30;border-style:dashed}
+.stone-pile{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding-block:8px}
+.stone-pile span{display:block;width:19px;aspect-ratio:1;border:1px solid #ffdf97;border-radius:5px;background:#d89f59}
 #table-next{margin-block:8px}.table-steps{display:flex;gap:8px;flex-wrap:wrap}.table-steps button{flex:1 1 70px}
 </style>
 <style>
@@ -257,7 +262,7 @@ body:has(#game:not([hidden])) main{padding-inline:env(safe-area-inset-left) env(
 </section>
 </main>
 <script type="module">
-import {W,H,drivingMaxSpeed,newDrive,driveStep,driveScore,newRace,raceStep,boardSize,boardPlay,boardMoves,botMove,newSnake,snakeStep,SNAKE_COLS,SNAKE_ROWS,newBreakout,breakoutStep,BREAKOUT_PADDLE_Y,BREAKOUT_PADDLE_W,BREAKOUT_BALL_R,newReaction,reactionStep,reactionPress,REACTION_ROUNDS,dailyChallenge,newTableGame,moveTableGame,tableStars,pairDeckSizes} from '/arcade.mjs';
+import {W,H,drivingMaxSpeed,newDrive,driveStep,driveScore,newRace,raceStep,boardSize,boardPlay,boardMoves,botMove,newSnake,snakeStep,SNAKE_COLS,SNAKE_ROWS,newBreakout,breakoutStep,BREAKOUT_PADDLE_Y,BREAKOUT_PADDLE_W,BREAKOUT_BALL_R,newReaction,reactionStep,reactionPress,REACTION_ROUNDS,dailyChallenge,newTableGame,moveTableGame,stoneBotMove,tableStars,pairDeckSizes} from '/arcade.mjs';
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
 const offlineStandalone=document.documentElement.hasAttribute('data-offline');
 if(offlineStandalone){
@@ -291,6 +296,8 @@ try{
 const games={
  panels:{title:'اطفي اللوحة',description:'لغز سريع. كل لمسة بتقلب نور مربع وجيرانه.',category:'skill',tag:'لاعب واحد',tone:'#22584d',steps:['دوس على مربع عشان تقلب نوره ونور اللي فوقه وتحته ويمينه وشماله.','اطفي الـ١٦ مربع بأقل عدد حركات.']},
  pairs:{title:'هات التوأم',description:'جولة سريعة أو تحدّي ذاكرة. اقلب الكروت واجمع الأزواج.',category:'skill',tag:'١–٦ لاعبين',tone:'#52355c',steps:['اقلب كارتين. لو طلعوا نفس الحاجة، ليك نقطة وتلعب تاني.','لو مختلفين، دوس «كمّل» عشان الكروت تتغطّى والدور يتحوّل.']},
+ slide:{title:'زحلق الأرقام',description:'حرّك الأرقام لحد ما تترتّب من ١ لـ٨.',category:'skill',tag:'لاعب واحد',tone:'#304e73',steps:['دوس على رقم ملاصق للخانة الفاضية عشان يتحرّك مكانها.','رتّب من ١ لحد ٨ من الشمال لليمين، وسيب آخر خانة تحت على اليمين فاضية.']},
+ stones:{title:'آخر حجر',description:'خد آخر حجر قبل صاحبك أو الكمبيوتر.',category:'bot',tag:'كمبيوتر أو ٢–٦ لاعبين',tone:'#725333',steps:['في دورك خد حجر واحد أو اتنين أو تلاتة.','اللي ياخد آخر حجر يكسب. اختار الكمبيوتر أو عدد اللاعبين على نفس الجهاز.']},
  stars:{title:'خطف النجوم',description:'سباق قرارات. خطوة واحدة ممكن تسرق نجمة من اللي بعدك.',category:'group',tag:'٢–٦ لاعبين',tone:'#6b4b2e',steps:['كل واحد في دوره يحرّك العداد ١ أو ٢ أو ٣ خانات.','لو وقفت بالضبط على ٧ أو ١٤ أو ٢١، تاخد نجمة. أكتر نجوم يكسب.']},
  parking:{icon:'🅿️',title:'ركن عربيات',description:'اركن العربية في المكان الأخضر.',category:'drive',tag:'٣ مستويات',tone:'#31525d',steps:[
   'خلّيك دايس على «قدّام» أو «ورا» عشان تمشي. «يمين» و«شمال» بيلفّوا العربية وهي واقفة كمان.',
@@ -335,6 +342,8 @@ const games={
 const artwork={
  panels:'<path d="M20 12h16v16H20zM40 12h16v16H40zM60 12h16v16H60zM20 32h16v16H20zM40 32h16v16H40zM60 32h16v16H60zM20 52h16v10H20zM40 52h16v10H40zM60 52h16v10H60z" fill="#9af5d5" opacity=".55"/><path d="M40 12h16v16H40zM20 32h16v16H20zM60 32h16v16H60zM40 52h16v10H40z" fill="#ccffab"/>',
  pairs:'<rect x="22" y="11" width="31" height="47" rx="8" fill="#b994d5"/><rect x="44" y="18" width="30" height="44" rx="8" fill="#e8bfd8"/><path d="m34 22 7 9-7 9-7-9zm24 8 7 9-7 9-7-9z" fill="#473153"/>',
+ slide:'<rect x="18" y="7" width="60" height="58" rx="10" fill="#162742"/><path d="M26 15h18v18H26zm25 0h18v18H51zM26 40h18v18H26z" fill="#93c4ef"/><path d="M54 49h11m-5-5 5 5-5 5" fill="none" stroke="#fff2bd" stroke-width="2.5"/>',
+ stones:'<path d="M16 47 22 33H38L45 45 39 56H22zM49 47 56 32H73L81 45 75 56H56zM33 24 41 13H57L64 23 57 34H41z" fill="#f4bd76" stroke="#ffe6a8" stroke-width="2.5"/>',
  stars:'<path d="m48 9 8 16 18 3-13 13 3 18-16-9-16 9 3-18-13-13 18-3z" fill="#ffd587" stroke="#fff3c3" stroke-width="2"/><path d="M16 57h12m40 0h12" stroke="#ffd587" stroke-width="3" stroke-linecap="round"/>',
  parking:'<path d="M12 12H84V60H12Z" fill="#213542" stroke="#9bc9c7" stroke-width="2"/><path d="M23 12V60M73 12V60" stroke="#d6efcf" stroke-width="3" stroke-dasharray="7 4"/><path d="M29 14H67V57H29Z" fill="#477a6a" stroke="#a5efb0" stroke-width="2"/><path d="M43 17H51Q58 17 58 29V48Q58 54 52 54H44Q38 54 38 48V29Q38 17 43 17Z" fill="#f3a4b9" stroke="#ffdbd7" stroke-width="1.5"/><path d="M41 28H55V38H41Z" fill="#213650"/><path d="M42 19H46M50 19H54" stroke="#fff1a8" stroke-width="3" stroke-linecap="round"/><path d="M28 60H68" stroke="#a5efb0" stroke-width="3" stroke-linecap="round"/>',
  delivery:'<path d="M18 11H76V52H18Z" fill="#573f44" opacity=".8"/><path d="M15 50C33 35 62 50 80 17" fill="none" stroke="#ffe0a2" stroke-width="3" stroke-dasharray="5 4"/><path d="M71 12C62 12 61 22 71 30C81 22 80 12 71 12Z" fill="#ffcb8b" stroke="#fff1c2" stroke-width="2"/><circle cx="71" cy="19" r="3" fill="#5a3b44"/><path d="M17 28H53V47H17Z" fill="#f5a8ba" stroke="#ffe1d8" stroke-width="1.5"/><path d="M53 33H65L73 42V47H53Z" fill="#f4b274"/><path d="M56 35H64L68 40H56Z" fill="#27374b"/><circle cx="29" cy="49" r="6" fill="#1d2638" stroke="#c9c7e4" stroke-width="2"/><circle cx="62" cy="49" r="6" fill="#1d2638" stroke="#c9c7e4" stroke-width="2"/><path d="M27 31H43V42H27Z" fill="#fbe0a1"/><path d="M35 31V36" stroke="#9b6844" stroke-width="2"/>',
@@ -367,6 +376,14 @@ const demoExamples={
  pairs:[
   ['...../.?Q?./.....','الكارت الأول طلع قمر. اقلب التاني.','اقلب كارت'],
   ['...../.QQ?./.....','الكارتين زي بعض. كده جمعت زوج.']
+ ],
+ slide:[
+  ['...../.12../.....','دوس على الرقم اللي لازق في الخانة الفاضية.','حرّك ٢'],
+  ['...../.1.2./.....','الرقم اتحرك للخانة الفاضية. كمّل لحد ما ترتّب الأرقام.']
+ ],
+ stones:[
+  ['...../.SS../.....','فاضل حجرين. تقدر تاخدهم في حركة واحدة.','خد ٢'],
+  ['...../..K../.....','خدت آخر حجر وكسبت الجولة.']
  ],
  stars:[
   ['...../.6.7./.....','العداد عند ٦. النجمة عند ٧.','زوّد ١'],
@@ -507,8 +524,8 @@ function showRecords(){
 function renderTiles(filter='all'){
  $('tiles').replaceChildren();
  for(const [id,g] of Object.entries(games)){
-  if(filter==='local'?!['xo','connect4','pairs','stars'].includes(id):filter!=='all'&&g.category!==filter)continue;
-  const b=document.createElement('button');b.className='tile';b.type='button';b.dataset.game=id;b.style.setProperty('--tone',g.tone);b.innerHTML='<span class="tile-head">'+gameLogo(id)+'<span class="tag">'+g.tag+'</span></span><strong>'+g.title+'</strong><small>'+g.description+'</small><span class="arrow">العب دلوقتي ←</span>';b.onclick=()=>start(id,0,null,null,false,filter==='local'?'local':undefined);$('tiles').append(b);
+  if(filter==='local'?!['xo','connect4','pairs','stars','stones'].includes(id):filter!=='all'&&g.category!==filter)continue;
+  const b=document.createElement('button');b.className='tile';b.type='button';b.dataset.game=id;b.style.setProperty('--tone',g.tone);b.innerHTML='<span class="tile-head">'+gameLogo(id)+'<span class="tag">'+g.tag+'</span></span><strong>'+g.title+'</strong><small>'+g.description+'</small><span class="arrow">العب دلوقتي ←</span>';b.onclick=()=>start(id,0,null,null,false,filter==='local'?'local':id==='stones'?'computer':undefined);$('tiles').append(b);
  }
  $('game-count').textContent='عدد الألعاب المتاحة: '+$('tiles').children.length.toLocaleString('ar-EG');
 }
@@ -547,7 +564,7 @@ function configureDifficulty(id,difficulty){
  $('difficulty').replaceChildren();for(const value of choices){const opt=document.createElement('option');opt.value=value;opt.textContent=difficultyNames[value];$('difficulty').append(opt);}$('difficulty').value=sessionDifficulty;
 }
 let boardOpponent='computer',boardTurn=0,table=null;
-const isTable=id=>['panels','pairs','stars'].includes(id);
+const isTable=id=>['panels','pairs','stars','stones','slide'].includes(id);
 function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=boardOpponent,players=null){
  if(!Object.hasOwn(games,id))return;unlockAudio();cancelAnimationFrame(frame);version++;resetControls();paused=false;thinking=false;mode=id;level=newLevel;currentSeed=null;fromChallenge=challenge;
  $('hub').hidden=true;$('game').hidden=false;$('game').dataset.running='false';$('game').dataset.ready=String(isTimed(id));closeArcadeGuide();$('play-bar').hidden=!isTimed(id);$('title').innerHTML=gameLogo(id)+'<span>'+games[id].title+'</span>';$('instructions').textContent=games[id].description;$('message').hidden=true;$('next').hidden=true;$('share').hidden=true;$('more-game').hidden=true;$('restart').textContent='إعادة اللعب';$('restart').classList.remove('primary');$('challenge-note').hidden=!challenge;$('challenge-note').textContent='🏅 تحدّي من صاحبك · نفس قواعد اللعبة';
@@ -557,13 +574,17 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
  $('game-phase').textContent=isBoard(id)?'دورك — اختار مكان تبدأ بيه.':'جاهز؟ دوس «ابدأ اللعب».';$('title').focus({preventScroll:true});window.scrollTo(0,0);
  $('opponent-label').hidden=!isBoard(id);
  $('table-game').hidden=!isTable(id);
- $('table-count-label').hidden=id!=='pairs'&&id!=='stars';
+ $('table-count-label').hidden=!['pairs','stars','stones'].includes(id);
  $('pair-size-label').hidden=id!=='pairs';
  if(isTable(id)){
-  const min=id==='stars'?2:1;
-  const count=id==='panels'?1:players??(id===table?.mode?table.scores.length:opponent==='local'?2:min);
-  $('table-count').replaceChildren(...Array.from({length:7-min},(_,i)=>new Option(String(i+min),String(i+min))));
-  $('table-count').value=String(count);
+  const min=id==='stars'||id==='stones'?2:1;
+  const sameTable=id===table?.mode;
+  const vsBot=id==='stones'&&(sameTable&&players===null?table.vsBot:opponent!=='local');
+  const count=id==='panels'||id==='slide'?1:players??(sameTable?table.scores.length:opponent==='local'?2:min);
+  const counts=Array.from({length:7-min},(_,i)=>new Option(String(i+min),String(i+min)));
+  if(id==='stones')counts.unshift(new Option('العب مع الكمبيوتر','bot'));
+  $('table-count').replaceChildren(...counts);
+  $('table-count').value=vsBot?'bot':String(count);
   const pairSize=$('pair-size');
   if(id==='pairs'){
    const selected=table?.mode==='pairs'?table.cards.length/2:8;
@@ -572,6 +593,7 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
    pairSize.value=String(selected);
   }
   table=newTableGame(id,count,seed,Number(pairSize.value));
+  table.vsBot=vsBot;
   $('game-phase').textContent='';
   $('stats').hidden=true;
   renderTable();
@@ -599,12 +621,12 @@ function start(id,newLevel=0,difficulty=null,seed=null,challenge=false,opponent=
  renderGame();last=performance.now();frame=requestAnimationFrame(loop);
 }
 const nextArcadeGame={
- panels:'pairs',pairs:'panels',stars:'pairs',parking:'delivery',delivery:'race',race:'parking',
+ panels:'pairs',pairs:'panels',stars:'pairs',slide:'panels',stones:'stars',parking:'delivery',delivery:'race',race:'parking',
  snake:'breakout',breakout:'reaction',reaction:'snake',xo:'connect4',connect4:'xo'
 };
 function showRoundActions(nextLevel=false){
- const players=isTable(mode)?table.scores.length:isBoard(mode)&&boardOpponent==='local'?2:1;
- const nextGame=mode==='pairs'&&players>1?'stars':nextArcadeGame[mode];
+ const players=isTable(mode)&&!table.vsBot?table.scores.length:isBoard(mode)&&boardOpponent==='local'?2:1;
+ const nextGame=mode==='stones'&&table.vsBot?'xo':mode==='pairs'&&players>1?'stars':nextArcadeGame[mode];
  const another=$('more-game'),restart=$('restart');
  another.textContent='جرّب لعبة تانية: '+games[nextGame].title;
  another.onclick=()=>start(nextGame,0,null,null,false,players>1?'local':'computer',players);
@@ -728,24 +750,31 @@ function tableButton(label,action,{disabled=false,name=label}={}){
  button.onclick=()=>{
   if(!moveTableGame(table,action))return;
   renderTable(action);
+  if(table.vsBot&&!table.done){
+   const active=table;
+   setTimeout(()=>{
+    if(mode==='stones'&&table===active&&active.turn===1&&moveTableGame(active,stoneBotMove(active)))renderTable();
+   },440);
+  }
  };
  return button;
 }
 function renderTable(focusMove){
  const g=table,field=$('table-field'),status=$('table-status'),next=$('table-next');
  const focused=field.contains(document.activeElement)||document.activeElement===next;
- const isPairs=g.mode==='pairs',isStars=g.mode==='stars';
+ const isPairs=g.mode==='pairs',isStars=g.mode==='stars',isStones=g.mode==='stones',isSlide=g.mode==='slide';
  const waiting=isPairs&&g.open.length===2;
- const player=i=>g.scores.length===1?'إنت':'لاعب '+(i+1);
- const scores=g.mode==='panels'?[]:g.scores;
+ const player=i=>g.vsBot?(i===0?'إنت':'الكمبيوتر'):g.scores.length===1?'إنت':'لاعب '+(i+1);
+ const scores=g.mode==='panels'||isSlide?[]:g.scores;
  $('table-scores').replaceChildren(...scores.map((score,i)=>{
   const li=document.createElement('li');
-  li.textContent=player(i)+' · '+score+(isStars?' نجوم':' أزواج');
+  li.textContent=isStones?player(i):player(i)+' · '+score+(isStars?' نجوم':' أزواج');
   if(!g.done&&i===g.turn)li.setAttribute('aria-current','true');
   return li;
  }));
- field.className=isStars?'table-steps':'table-grid';
+ field.className=isStars||isStones?'table-steps':'table-grid';
  field.dataset.pairs=String(isPairs);
+ field.dataset.slide=String(isSlide);
  const progress=$('table-progress');
  progress.hidden=!isPairs;
  if(isPairs)progress.textContent='الأزواج اللي اتجمعت '+scores.reduce((total,score)=>total+score,0)+' من '+g.cards.length/2;
@@ -753,7 +782,24 @@ function renderTable(focusMove){
  next.hidden=!waiting;
  next.textContent=g.scores.length===1?'غطّي الكروت':'سلّم الدور للاعب '+((g.turn+1)%g.scores.length+1);
  next.onclick=()=>{if(moveTableGame(g,'next'))renderTable('next');};
- if(isStars){
+ if(isStones){
+  const pile=document.createElement('div');
+  pile.className='table-track stone-pile';
+  pile.setAttribute('aria-hidden','true');
+  pile.append(...Array.from({length:g.remaining},()=>document.createElement('span')));
+  field.append(pile);
+  for(const move of [1,2,3])field.append(tableButton('خد '+move,move,{disabled:g.done||move>g.remaining||g.vsBot&&g.turn===1}));
+  status.textContent=(g.vsBot?(g.turn===0?'دورك':'الكمبيوتر بيلعب'):'دور '+player(g.turn))+' · فاضل '+g.remaining+' حجر';
+ }else if(isSlide){
+  const empty=g.board.indexOf(0);
+  for(const [i,tile] of g.board.entries()){
+   const beside=Math.abs(i%3-empty%3)+Math.abs(Math.floor(i/3)-Math.floor(empty/3))===1;
+   const button=tableButton(tile?tile.toLocaleString('ar-EG'):'',i,{name:tile?'حرّك رقم '+tile:'خانة فاضية',disabled:g.done||!beside});
+   button.toggleAttribute('data-empty',!tile);
+   field.append(button);
+  }
+  status.textContent='حركاتك: '+g.moves;
+ }else if(isStars){
   const track=document.createElement('progress');
   track.className='table-track';track.max=21;track.value=g.position;
   track.setAttribute('aria-label','مكانكم على الطريق');
@@ -784,7 +830,7 @@ function renderTable(focusMove){
  if(g.done){
   const best=Math.max(...g.scores);
   const winners=g.scores.flatMap((score,i)=>score===best?[player(i)]:[]);
-  status.textContent=g.mode==='panels'?'كسبت! طفيت اللوحة في '+g.moves+' حركة.':g.scores.length===1?'لقيت كل الأزواج في '+g.moves+' محاولة.':winners.length>1?'تعادل: '+winners.join(' و'):'الفائز: '+winners[0];
+  status.textContent=isStones?'الفايز بآخر حجر: '+winners[0]:isSlide?'رتّبت الأرقام في '+g.moves+' حركة!':g.mode==='panels'?'كسبت! طفيت اللوحة في '+g.moves+' حركة.':g.scores.length===1?'لقيت كل الأزواج في '+g.moves+' محاولة.':winners.length>1?'تعادل: '+winners.join(' و'):'الفائز: '+winners[0];
   showRoundActions();
   if(focused)$('restart').focus();
   else $('restart').parentElement.scrollIntoView({block:'nearest'});
@@ -796,7 +842,7 @@ function renderTable(focusMove){
   if(waiting)next.focus();
   else {
    const buttons=Array.from(field.querySelectorAll('button'));
-   const index=isStars?focusMove-1:focusMove;
+   const index=isStars||isStones?focusMove-1:focusMove;
    const target=buttons[index];
    (target&&!target.disabled?target:buttons.find(b=>!b.disabled))?.focus({preventScroll:true});
   }
@@ -804,7 +850,9 @@ function renderTable(focusMove){
 }
 $('table-count').onchange=()=>{
  if(!isTable(mode))return;
- table=newTableGame(mode,Number($('table-count').value),table.seed,Number($('pair-size').value));
+ const choice=$('table-count').value;
+ table=newTableGame(mode,choice==='bot'?2:Number(choice),table.seed,Number($('pair-size').value));
+ table.vsBot=choice==='bot';
  renderTable();
 };
 $('pair-size').onchange=()=>{

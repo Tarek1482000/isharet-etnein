@@ -12,6 +12,7 @@ const homeModeMeta={
  bluff:['🎭','party','تحدّي الخداع','bluff trivia كذب حقيقة تخمين'],
  code:['🔐','brain','فك الشفرة','code puzzle رمز'],
  memory:['🧠','brain','ذاكرة وتركيز','memory visual حفظ'],
+ truth:['✓','brain','صح أو غلط','true false صح غلط حساب'],
  classic:['❓','brain','معرفة متنوعة','trivia quiz سؤال اسئلة فوازير'],
  xo:['❌','duel','مواجهة لاعبين','xo tic tac toe اكس او تيك تاك تو'],
  connect4:['🔴','duel','مواجهة تكتيكية','connect four connect 4 اربعة وصل'],
@@ -62,6 +63,10 @@ const homeGameGuides={
   'لما يختفوا، دوس على الرموز بنفس الترتيب.',
   'أكّد ترتيبك وشوف كام رمز جبت صح.'
  ]],
+ truth:['صح ولا لأ؟','اقرأ الجملة واختار صح أو غلط.',[
+  'كل واحد بيجاوب لوحده.',
+  'بعد ما الكل يخلّص، هتشوفوا الإجابة والسبب.'
+ ]],
  classic:['فوازير وأسئلة','أسئلة وألغاز وتصويت في المواضيع اللي تختاروها.',[
   'اختاروا المواضيع قبل ما تبدأوا الماتش.',
   'كل جولة هتقول لك المطلوب: اختار إجابة، خمّن رقم أو رتّب كروت.',
@@ -83,6 +88,7 @@ function homeGameTitle(id,fallback){
 }
 // All artwork is static, self-contained vector geometry. No external images or shared SVG IDs.
 const homeGameLogos={
+ truth:['#244653','#fff0a8','#9cedcf','<path d="M8 15h19v26H8zm21 0h19v26H29z" fill="#142b3f"/><path d="m11 29 4 4 8-11m10 2 11 10m0-10L33 34" fill="none" stroke="#9cedcf" stroke-width="3" stroke-linecap="round"/>'],
  oddword:['#45395b','#ffeab0','#b3f3dd','<path d="M10 38V17q0-5 5-5h33q5 0 5 5v20q0 5-5 5H26l-12 8v-8q-4-1-4-4z" fill="#c1a5e8"/><path d="m33 17 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffeab0"/>'],
  surprise:['#352347','#e9a4f8','#ffd16b','<path d="M21 33h22v20H21z" fill="#9d5ac3"/><path d="M17 27h30v9H17z" fill="#e9a4f8"/><path d="M30 27h5v26h-5z" fill="#ffd16b"/><path d="M32 28c-14-1-17-13-9-15 5-1 8 5 9 12 1-7 5-13 10-12 8 2 4 14-10 15z" fill="none" stroke="#ffd16b" stroke-width="3"/><path d="M12 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM51 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f9dafa"/>'],
  story:['#233951','#83e7d6','#ffd792','<path d="M9 19q13-5 23 5 10-10 23-5v29q-13-4-23 7-10-11-23-7z" fill="#f2eadf" stroke="#8bb5d0" stroke-width="2"/><path d="M32 24v31M14 26q8-2 15 3M14 32q8-2 15 3M35 29q7-5 15-3M35 35q7-5 15-3" stroke="#547082" stroke-width="2.5" fill="none"/><path d="M44 9l3 6 7 2-7 3-3 6-3-6-7-3 7-2z" fill="#ffd792"/>'],

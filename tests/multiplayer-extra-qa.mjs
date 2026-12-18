@@ -72,10 +72,14 @@ test('Bluff two-player stage gating, private writing, anonymous voting, and auth
   assert.deepEqual(revealed.leaderboard,[{player:0,points:1},{player:1,points:1}]);
   const client=readFileSync(new URL('../multiplayer-extra-client.mjs',import.meta.url),'utf8');
   const render=vm.runInNewContext(client+'\nbluffMarkup;', {safe:String,digit:String});
+  const waiting=render(cast);
+  assert.match(waiting,/صوتك اتسجّل/);
+  assert.doesNotMatch(waiting,/bluff-vote-form|اختار الإجابة الصح/);
   const roundResult=render(revealed);
-  assert.match(roundResult,/نقاطك الشخصية في الجولة: <strong>1<\/strong>/);
+  assert.doesNotMatch(roundResult,/<details[^>]* open/);
+  assert.match(roundResult,/<b>نقطك في الجولة 1<\/b>/);
   assert.match(roundResult,/الفريق جاب 0 من ٢/);
-  assert.ok(roundResult.indexOf('نقاطك الشخصية')<roundResult.indexOf('الفريق جاب'));
+  assert.ok(roundResult.indexOf('نقطك في الجولة')<roundResult.indexOf('الفريق جاب'));
   const next=await room.act(0,'advance',{round});checkWrite(next);assert.equal(next.round,round+1);assert.equal(next.selected,null);
 });
 
