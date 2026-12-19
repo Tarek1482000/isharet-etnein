@@ -296,12 +296,16 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .round-reactions button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px}
 .match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
 .challenge-pair,.challenge-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.challenge-pair div{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.challenge-pair{margin:8px 0;color:var(--muted)}
+.challenge-pair div{min-width:0}
 .challenge-pair dt{font-size:.87rem;color:var(--gold)}
 .challenge-pair dd{margin:0;font-weight:750;overflow-wrap:anywhere}
 .challenge-actions button{min-height:44px;touch-action:manipulation}
 .challenge-actions button:only-child,.challenge-actions .primary{grid-column:1/-1}
 .challenge-role{margin:10px 0 4px}
+#challenge-voice{margin:12px 0}
+#challenge-voice button{width:100%;min-height:44px;border-color:var(--mint);color:var(--mint);touch-action:manipulation}
+#challenge-voice p{margin:5px 0 0;font-size:.88rem}
 .challenge-card{margin-block:12px}
 .challenge-card p{margin:0;color:var(--ink)}
 .challenge-card small{display:block;margin-bottom:4px}
@@ -2348,12 +2352,12 @@ function challengeMarkup(s){
  }
  const replying=s.i===to, asking=s.i===from;
  const role=replying?'دورك تجاوب':asking?'دورك تسأل':'اتفرّج على الجولة';
- const next=replying?'قول إجابة قصيرة أو اكتبها في الشات. بعد ما ترد، دوس «خلصت».':
-   asking?'اقرأ السؤال اللي تحت لـ '+player(to)+'. هو كمان شايف السؤال.':
-   'دلوقتي '+player(from)+' بيسأل و'+player(to)+' بيجاوب.';
+ const next=replying?'جاوب على السؤال بكلمة أو جملة. بعد ما ترد، دوس «خلصت».':
+   asking?'اسأل '+player(to)+' السؤال اللي تحت، واستنّى الرد.':
+   'استنّى الرد من '+player(to)+'.';
  const done=replying?'<button type="button" class="primary" data-action="challenge-done">خلصت</button>':'';
- const actions=replying||asking?'<div class="challenge-actions">'+done+
-   '<button type="button" data-action="challenge-chat">'+(replying?'اكتب في الشات':'افتح الشات')+'</button>'+
+ const actions=replying||asking?'<div id="challenge-voice"><button type="button" data-action="challenge-voice">شغّل صوت الأوضة</button><p role="status"></p></div><div class="challenge-actions">'+done+
+   '<button type="button" data-action="challenge-chat">'+(replying?'اكتب إجابتك في الشات':'اسأل في الشات')+'</button>'+
    '<button type="button" data-action="challenge-skip">عدّي التحدّي</button></div>':'';
  return '<h2 class="challenge-role">'+role+'</h2><p>'+next+'</p>'+pair+card+actions;
 }
@@ -2992,6 +2996,7 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
+ if(b.dataset.action==='challenge-voice'){if(voiceRoom)await toggleRoomMic();else await joinRoomVoice();return;}
  if(b.dataset.action==='challenge-chat'){openSheet(chatbox,b);return;}
  if(b.dataset.action==='invite-friends'){showFriends(b);return;}
  if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}

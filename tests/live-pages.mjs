@@ -543,7 +543,17 @@ try {
   await asker.getByRole('heading',{name:'دورك تسأل',exact:true}).waitFor();
   await responder.getByRole('heading',{name:'دورك تجاوب',exact:true}).waitFor();
   assert.equal(await asker.getByRole('button',{name:'خلصت',exact:true}).count(),0);
-  await responder.getByRole('button',{name:'اكتب في الشات',exact:true}).press('Enter');
+  for(const player of [asker,responder]){
+    const controls=player.locator('#challenge-voice');
+    await controls.getByRole('button',{name:'شغّل صوت الأوضة',exact:true}).press('Enter');
+    await controls.getByRole('button',{name:'افتح المايك',exact:true}).waitFor();
+    await player.waitForFunction(()=>!voiceMicTrack?.enabled);
+  }
+  await responder.locator('#challenge-voice button').press('Enter');
+  await responder.waitForFunction(()=>voiceMicTrack?.enabled);
+  await responder.locator('#challenge-voice button').press('Enter');
+  await responder.waitForFunction(()=>!voiceMicTrack?.enabled);
+  await responder.getByRole('button',{name:'اكتب إجابتك في الشات',exact:true}).press('Enter');
   await responder.getByRole('dialog',{name:'شات الأوضة'}).getByRole('button',{name:'رجوع',exact:true}).press('Enter');
   await responder.getByRole('button',{name:'عدّي التحدّي',exact:true}).press('Enter');
   for(const player of [asker,responder]){

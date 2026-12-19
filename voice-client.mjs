@@ -34,6 +34,23 @@ function drawVoice(){
  if(voiceOpen.textContent!==label)voiceOpen.textContent=label;
  const text=voiceStatusMessage||(voiceRoom?(total?'الصوت شغّال مع '+digit(total)+' من اللاعبين.':'مستنيين لاعبين يدخلوا الصوت.'):'الميكروفون مقفول لحد ما تفتحه أو تدوس «اضغط واتكلم».');
  if(voiceStatus.textContent!==text)voiceStatus.textContent=text;
+ const roundVoice=screen.querySelector('#challenge-voice');
+ if(roundVoice){
+  const button=roundVoice.querySelector('button');
+  const status=roundVoice.querySelector('[role="status"]');
+  button.textContent=voiceJoining?'الصوت بيتوصل…':voiceRoom?(voiceLive?'اقفل المايك':'افتح المايك'):'شغّل صوت الأوضة';
+  button.disabled=voiceJoining;
+  if(voiceRoom)button.setAttribute('aria-pressed',String(voiceLive));
+  else button.removeAttribute('aria-pressed');
+  const {from,to}=state.challenge;
+  const participant=state.i===from?to:from;
+  const connected=voicePeers.get(participant)?.pc.connectionState==='connected';
+  const hint=voiceStatusMessage||(voiceRoom
+   ?(connected?'الصوت متوصل مع '+state.names[participant]+'.':state.names[participant]+' لازم يشغّل صوت الأوضة من عنده.')+
+     (voiceLive?' المايك مفتوح.':' المايك مقفول.')
+   :'لو هتلعبوا بالمايك، شغّلوا صوت الأوضة من الجهازين.');
+  if(status.textContent!==hint)status.textContent=hint;
+ }
 }
 function disposeVoicePeer(peer){
  peer.pc.close();
@@ -273,8 +290,7 @@ voiceOpen.onclick=()=>{
  if(voiceContext?.state==='suspended')voiceContext.resume().catch(()=>{});
  openSheet(voicePanel,voiceOpen);
 };
-voiceJoin.onclick=async()=>{
- if(voiceRoom){closeRoomVoice();return;}
+async function joinRoomVoice(){
  if(voiceJoining||!state)return;
  if(!voiceAudioClass||!window.RTCPeerConnection||!window.isSecureContext){
   voiceStatusText('الصوت المباشر محتاج متصفح بيدعم الصوت وصفحة HTTPS.');
@@ -295,20 +311,22 @@ voiceJoin.onclick=async()=>{
   useVoiceMembers(room,data);
   scheduleVoiceSync(1100);
   voiceMonitor=setInterval(updateVoiceTalkers,120);
-  dismissSheet();
+  if(openDialog===voicePanel)dismissSheet();
  }catch(error){closeRoomVoice(false);voiceStatusText(userFacingError(error,'جرّب تشغّل صوت الأوضة تاني.'));}
  finally{voiceJoining=false;drawVoice();}
-};
+}
+voiceJoin.onclick=()=>voiceRoom?closeRoomVoice():joinRoomVoice();
 voiceVolume.oninput=()=>{
  if(voiceOutput)voiceOutput.gain.value=Number(voiceVolume.value)/100;
 };
-voiceMic.onclick=async()=>{
+async function toggleRoomMic(){
  if(!voiceRoom)return;
  voiceLive=!voiceLive;
  resetVoiceMic();
  if(voiceLive&&!(await enableVoiceMic()))voiceLive=false;
  resetVoiceMic();
-};
+}
+voiceMic.onclick=toggleRoomMic;
 async function startVoiceHold(){
  if(!voiceRoom||voiceHeld)return;
  voiceHeld=true;
