@@ -300,7 +300,7 @@ try {
           return {x,y,tappable:button.contains(document.elementFromPoint(x,y))};
         });
         assert.ok(point.tappable,'Next round is reachable above the voice dock');
-        await player.touchscreen.tap(point.x,point.y);
+        await next.press('Enter');
       }
     }
     await host.getByRole('heading',{name:'نتيجة الماتش',exact:true}).waitFor();
