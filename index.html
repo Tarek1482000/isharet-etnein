@@ -1,0 +1,2885 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#15102b"><title>لمّة لعب</title>
+<style>
+:root{color-scheme:dark;--bg:#15102b;--card:#211937;--ink:#fff6ed;--muted:#d0c0e0;--line:#54416a;--pink:#f7a3bb;--gold:#ffe0a2}
+*{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 72% 0%,#402351 0%,transparent 62%),var(--bg);color:var(--ink);font:17px/1.65 system-ui,sans-serif}
+main{width:min(100% - 32px,620px);margin:auto;padding:22px 0 36px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+button,input,a{font:inherit} button,.button{cursor:pointer;border:1px solid var(--line);border-radius:13px;min-height:48px;padding:9px 14px;background:#312348;color:var(--ink);font-weight:700;text-decoration:none;text-align:center}
+ .question{color:var(--ink);font-size:1.13rem;font-weight:700}.answers{padding:0;list-style:none;display:grid;gap:6px}.answers li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 12px;background:#302246;border:1px solid var(--line);border-radius:10px}.host-control{margin-top:14px}
+button:disabled{cursor:default;opacity:.65}button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.primary{background:var(--pink);color:#2d1330;border-color:transparent;width:100%}
+.arcade-entry{display:block;margin:14px 0;padding:15px 14px;border:1px solid #9c6dcc;border-radius:16px;background:linear-gradient(125deg,#4b2e61,#282047);color:var(--ink);text-decoration:none;font-weight:800}.arcade-entry small{display:block;color:var(--gold);font-weight:500;margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:25px;padding:clamp(16px,5vw,32px);box-shadow:0 20px 60px #0f091c75}
+.hero{text-align:center;margin-bottom:14px}.hero h1{font-size:clamp(2rem,9vw,3.7rem);line-height:1.12;margin:.2em 0}
+.art{display:grid;place-items:center;position:relative;height:136px;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse,#764066,#2d204b 62%,#1c1532);font-size:54px;color:var(--gold)}
+.art:before,.art:after{content:'';position:absolute;width:150px;height:52px;border:1px solid #f7a3bb99;border-radius:50%;transform:rotate(26deg)}
+.art:after{transform:rotate(-26deg)} .art span{z-index:1}
+h2{line-height:1.3;margin:8px 0}p{margin:8px 0 14px;color:var(--muted)}
+form{display:grid;gap:9px}input{width:100%;min-width:0;min-height:49px;border-radius:12px;border:1px solid var(--line);background:#171124;color:var(--ink);padding:10px 12px}
+small,.tag{color:var(--gold);font-size:.88rem} .tag{font-weight:700}
+details{margin-top:16px;padding:10px 14px;background:#211937;border:1px solid var(--line);border-radius:14px}summary{cursor:pointer;min-height:40px;display:list-item;padding-top:5px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.grid button{min-height:60px}.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:9px;align-items:center}
+.clue{background:#332449;border-inline-start:4px solid var(--gold);padding:12px 15px;border-radius:10px;color:var(--ink)}
+.good{color:#b9f0c8}.error{color:#ffbac8}.error:empty{display:none}.correct{border-color:#b9f0c8}.spaced{margin-top:15px}
+.chat{display:grid;gap:8px}.messages{max-height:155px;overflow:auto;overflow-wrap:anywhere}.message{margin:3px 0}.send{grid-template-columns:minmax(0,1fr) auto}
+progress{width:100%;height:9px;accent-color:var(--pink);display:block;margin:10px 0 19px}
+.copy{direction:ltr;margin:8px 0;display:block}.mono{font-variant-numeric:tabular-nums} ol{padding-inline-start:22px;color:var(--muted)} label{font-weight:700}
+[hidden]{display:none!important}
+html[data-local-offline] #web-topic-tools,html[data-lan-guest] :is(#account-button,#friends-button){display:none!important}
+main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{min-height:48px}
+.back,.top-home{display:inline-grid;place-items:center;min-height:44px;padding:8px 11px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px}
+.top-home{font-weight:700}
+.mobile-nav{position:fixed;inset:auto 0 0;z-index:2;display:flex;justify-content:center;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:#1c1532f5;border-top:1px solid var(--line);box-shadow:0 -8px 25px #110c24aa}
+.mobile-nav button{flex:0 1 142px;min-width:0;font-size:.91rem;padding:5px 9px}
+.mobile-nav .nav-current{color:var(--gold);border-color:#a87aab}
+#unread{margin-inline-start:4px;color:var(--gold)}
+dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--ink);overflow:hidden}
+dialog::backdrop{background:#100921b8}
+.sheet-inner{display:grid;gap:10px;width:min(100%,620px);padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:min(88dvh,720px);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:24px 24px 0 0}
+.account-field{display:grid;gap:5px}
+#account-delete-card>summary{color:#ffbfc9}
+#account-delete-form .danger{background:#702836;color:#fff4f5;border-color:#e691a0}
+#account-delete-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
+#account-delete-form input[type=checkbox]{width:20px;height:20px;flex:0 0 20px}
+#recovery-no-email[open] ~ :is(#account-recovery-form,.account-actions){display:none!important}
+#recovery-fields{display:grid;gap:6px}#account-recovery>button{margin-block-start:8px}#account-wait{width:fit-content}
+.account-field p{margin:0 0 4px}
+.account-password-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.account-password-row button{white-space:nowrap}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(min-width:700px) and (min-height:560px){dialog[open]{align-items:center}.sheet-inner{max-width:calc(100vw - 48px);border-radius:24px}}
+.sheet-inner{scroll-padding-block:76px 16px}
+.sheet-head{position:sticky;inset-block-start:0;z-index:1;background:var(--card)}
+.sheet-head h2{margin:0;font-size:1.25rem}
+[data-sheet-connection]:not(:empty){font-size:.88rem;margin:0;padding:8px 10px;border-inline-start:3px solid var(--gold);color:var(--ink);background:#293449;border-radius:8px}
+[data-sheet-connection]:empty{display:none}
+.sheet-head button[data-close]{min-width:44px;min-height:44px}
+#help-items{margin:0;padding-inline-start:24px}
+#help-items li+li{margin-top:8px}
+#chatbox .messages{max-height:clamp(100px,37dvh,285px);min-height:100px;padding:4px;overscroll-behavior:contain}
+.bubble{margin:4px 0 8px;max-width:89%;width:fit-content;background:#332449;padding:7px 11px;border-radius:14px;overflow-wrap:anywhere}
+.bubble.own{margin-inline-start:auto;background:#54334b}
+.bubble small{display:block;color:var(--gold);line-height:1.35}
+.bubble .sticker-art{font-size:2.4rem;line-height:1.35}
+.sticker-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sticker-grid button{font-size:1.7rem;padding:4px}
+select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--line);min-height:48px;border-radius:12px;padding:5px 10px;width:100%}
+.recipient{display:grid;gap:4px}
+.chat-compose{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.chat-compose button{padding:5px 10px}
+.hint-actions{display:grid;gap:8px;margin:12px 0}
+.hint-actions .row{justify-content:flex-start}
+.hint-actions form{grid-template-columns:minmax(0,1fr) auto}
+#chat-status,#hint-feedback{margin:0}
+#sound-volume{min-height:44px;padding:0;accent-color:var(--pink)}
+#sound-level{color:var(--gold);margin-inline-start:8px}
+.sticker-panel{display:grid;gap:8px}
+.sticker-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.sticker-tabs button[aria-pressed=true]{border-color:var(--pink);color:var(--pink)}
+.sticker-tile{position:relative;min-width:0}
+.sticker-tile button:first-child{width:100%;padding:5px;min-height:68px}
+.sticker-tile img{width:100%;height:58px;display:block;object-fit:contain}
+.sticker-tile .remove-sticker{position:absolute;inset:0 auto auto 0;min-height:28px;min-width:28px;padding:0;line-height:1;font-size:1rem;background:var(--card)}
+.sticker-tile .remove-sticker:focus-visible{z-index:1}
+.empty-stickers{grid-column:1/-1;margin:3px 0 7px}
+#photo-shelf{max-height:176px;overflow:auto}
+.sticker-tile [aria-current=true]{outline:2px solid var(--mint);outline-offset:-3px}
+.use-room-sticker{min-height:44px;padding:5px 8px;margin-block-start:4px;font-size:.8rem}
+.photo-bubble{background:transparent!important;padding:3px 0 6px}
+.photo-bubble img{width:auto;height:auto;max-width:min(100%,clamp(90px,28vw,152px));max-height:clamp(90px,28vw,152px);object-fit:contain;display:block;margin:3px 0 0}
+.photo-bubble img:not([src]){min-width:90px;min-height:90px;background:#392953;border-radius:12px}
+:root{--surface:#231933;--muted:#d5c9e5;--mint:#a4efd8;--pink:#ffb4cf;--gold:#ffe3ad;--line:#5f496f}
+body{background:radial-gradient(ellipse at 88% 0%,#542c59 0%,transparent 53%),radial-gradient(ellipse at 7% 35%,#213954 0%,transparent 49%),var(--bg)}
+main{padding-top:max(14px,env(safe-area-inset-top))}
+.card{padding:clamp(16px,4vw,28px);background:linear-gradient(160deg,#2b2040,var(--surface));border-color:#674c7a}
+.hero{margin-bottom:18px}.hero h1{font-size:clamp(2rem,8vw,3.3rem);margin:8px 0}.hero p{margin:6px auto;max-width:22em}
+.art{height:115px}.art img{border-radius:23px;box-shadow:0 7px 22px #11091c90}
+.lobby-title{margin:0;font-size:1.55rem}
+.lobby-start{display:block;width:100%;min-height:52px;margin-block:12px 0;font-weight:800}
+.mode-label{display:inline-block;font-weight:800;border:1px solid #7a6795;background:#35284c;color:var(--mint);padding:4px 9px;border-radius:10px;margin-bottom:2px}
+.player-list{list-style:none;padding:0;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:7px}
+.player-list li{padding:4px 9px;border-radius:9px;background:#3b2a52;font-size:.88rem;overflow-wrap:anywhere;max-width:100%}
+.player-list li.mine{color:var(--mint);border:1px solid #5a9a91}
+.round-pick{border:0;margin:4px 0 6px;padding:0}.round-pick legend{font-weight:700;margin-bottom:7px}
+.pick-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pick{position:relative;display:grid;gap:3px;border:1px solid var(--line);padding:10px;border-radius:13px;cursor:pointer;background:#2b1e41}
+.pick input{position:absolute;width:1px;height:1px;min-height:0;opacity:0}
+.pick:has(input:checked){border-color:var(--mint);background:#243748}
+.pick:has(input:focus-visible){outline:3px solid var(--gold)}.pick small{color:var(--muted)}
+.invite-grid{display:grid;gap:8px;margin:12px 0}
+.invite-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.invite-item input{margin:0}.invite-item button{padding-inline:8px}
+.order-count{margin:8px 0;font-weight:700;color:var(--mint)}
+.order-cards{gap:8px}
+.order-cards button{display:flex;align-items:center;gap:7px;text-align:start;padding:8px;overflow-wrap:anywhere;touch-action:manipulation}
+.order-cards button[aria-pressed=true]{border-color:var(--mint);background:#263746}
+.order-rank{display:grid;place-items:center;flex:0 0 1.5em;min-height:1.5em;border-radius:50%;color:var(--gold);background:#151225}
+#screen .round-actions{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);gap:8px;margin-block:10px}
+.round-actions button{min-height:48px;padding:7px 8px;touch-action:manipulation}
+.match-again{display:grid;gap:8px;margin-block:12px}
+.room-game-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:8px}
+.room-game-actions button{min-height:44px;touch-action:manipulation}
+.room-game-actions .lobby-start{flex:1 1 125px;margin:0}
+.room-change-game{padding:7px 13px}
+.match-again>details{margin:0}
+.match-again>details>summary{min-height:44px}
+.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
+
+.topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.topic-option{display:flex;align-items:center;gap:7px;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:6px 8px;background:#2b1e41;font-size:.91rem;cursor:pointer}
+.topic-option:has(input:checked){border-color:var(--mint);background:#243748;color:var(--mint)}
+.topic-option input{margin:0;width:19px;height:19px;min-height:0;padding:0;accent-color:var(--mint);flex:none}
+.topic-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:7px}
+.topic-chip{display:inline-block;background:#43334d;padding:4px 9px;border-radius:9px;font-size:.82rem;color:var(--gold)}
+#topic-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.push-controls{margin:8px 0}
+@media(max-width:390px){.mobile-nav{gap:5px;padding-inline:8px}.mobile-nav button{font-size:.85rem;padding-inline:3px}}
+
+
+:root{--bg:#100d1b;--card:#211832;--ink:#fff8ef;--muted:#d1c6e0;--line:#594671;--pink:#fbb6d8;--gold:#ffd67d;--mint:#a4f5d2}
+body{background:radial-gradient(ellipse at 100% 0%,#49234c 0%,transparent 53%),radial-gradient(ellipse at 8% 40%,#153147 0%,transparent 52%),var(--bg)}
+main{width:min(100% - 26px,580px)}
+header{margin-bottom:7px}
+.card{padding:clamp(16px,5vw,26px);border-radius:22px;background:linear-gradient(170deg,#2b1e3f,var(--card) 70%);box-shadow:0 14px 38px #0b061580}
+.hero{text-align:start;display:grid;grid-template-columns:1fr 76px;gap:4px 12px;align-items:center;margin:0 0 17px}
+.hero h1{font-size:clamp(2rem,8vw,3.2rem);margin:0;line-height:1.14}
+.hero p{grid-column:1/-1;max-width:none;margin:5px 0 0}
+.hero .brand-icon{width:76px;height:76px;border-radius:21px;grid-column:2;grid-row:1;box-shadow:0 5px 16px #130c2a}
+.hero .join-title{grid-column:1/-1}
+.primary{background:var(--gold);color:#26172a;min-height:53px}
+.alt-start{margin:10px 0 0}
+.alt-start summary,.round-tools summary,.answer-review summary{min-height:42px;padding-block:5px;color:var(--muted);font-weight:700}
+.resume-link{display:inline-block;color:var(--mint);font-weight:700;padding:9px 0}
+.room-status,.turn-banner{padding:10px 12px;border-radius:13px;margin:7px 0 13px;background:#243d42;border:1px solid #4b7c70;color:#e7fff4;font-weight:700}
+.turn-banner.waiting{background:#372b47;border-color:#67537a;color:var(--ink)}
+.room-status strong{color:var(--mint)}
+.round-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.88rem;color:var(--muted);font-weight:700}
+.round-meta .score{padding:5px 8px;background:#3c2c48;color:var(--gold);border-radius:10px}
+.round-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
+.question{font-size:clamp(1.24rem,5vw,1.6rem);line-height:1.4;margin:10px 0 14px}
+.bluff-name{font-size:.86rem;color:var(--mint);font-weight:750;margin:12px 0 2px}
+.bluff-question{margin:0 0 12px;overflow-wrap:anywhere}
+.bluff-phase{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;padding-block:8px;border-block:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.bluff-phase strong{color:var(--gold)}
+.bluff-saved,.bluff-result{padding:10px 12px;margin:10px 0;background:#1d3443;border:1px solid #567386;border-radius:12px;overflow-wrap:anywhere}
+.bluff-saved small,.bluff-result>span{display:block;color:var(--muted);margin-top:3px}
+.bluff-result>strong{display:block;font-size:1.18rem;margin:3px 0}
+.bluff-result p{color:var(--muted);margin:4px 0 8px}
+#bluff-write-form label{margin-block:4px 0}
+#bluff-vote-form :is(label,strong,small){overflow-wrap:anywhere}
+.choice-grid button{min-height:58px;text-align:start;background:#36254d;border:1px solid #73578b}
+.choice-grid button:active,.choice-grid button:focus-visible{background:#49305b;border-color:var(--pink)}
+.choice-grid .choice-index{display:inline-grid;place-items:center;border-radius:6px;background:#513c63;color:var(--gold);width:21px;height:22px;margin-inline-end:6px;font-size:.77rem}
+.answer-review,.round-tools{margin-top:10px}
+.answer-review .answers{margin:3px 0 8px}
+.hint-preview{margin-bottom:11px;background:#3d3045;border-inline-start:3px solid var(--gold);padding:9px 11px;border-radius:10px}
+#sound-status:empty{display:none}
+@media(max-width:360px){.hero{grid-template-columns:1fr 58px}.hero .brand-icon{width:58px;height:58px}.choice-grid button{padding-inline:8px}}
+
+.connection{padding:9px 11px;border-radius:12px;background:#3b2b3e;color:var(--gold);font-size:.9rem;margin:0 0 9px}.connection:empty{display:none}
+.round-timer{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #4b7c70;border-radius:10px;background:#243d42;color:var(--mint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.round-timer.urgent{border-color:var(--gold);color:var(--gold);background:#443442}
+.round-timer.late{border-color:var(--pink);color:var(--pink)}
+#round-timer-status{font-size:.86rem;color:var(--gold);margin:2px 0 8px}
+#round-timer-status:empty{display:none}
+.web-topic-tools{margin-top:0}
+.wiki-search{gap:6px}
+.wiki-query-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.wiki-results{display:grid;gap:6px}
+.wiki-result{text-align:start;display:grid;gap:2px}
+.wiki-result small{color:var(--muted);font-weight:500}
+#wiki-status:empty{display:none}
+.saved-topic{display:flex;align-items:center;gap:4px}
+.saved-topic label{flex:1;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.saved-topic button{min-height:36px;min-width:34px;padding:1px 5px;font-size:1rem}
+.wiki-source{font-size:.86rem;color:var(--muted)}
+.wiki-source a{color:var(--mint)}
+
+.chat-compose{grid-template-columns:minmax(0,1fr) auto auto auto}
+.chat-compose .tool{min-width:44px;padding-inline:6px}
+.attachment{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px;background:#302644;border-radius:12px}
+.attachment span{flex:1 1 130px;overflow-wrap:anywhere}
+.attachment .primary{width:auto}
+.media-bubble{min-width:min(200px,100%);overflow:visible}
+.media-bubble img,.media-bubble video{display:block;width:auto;height:auto;max-width:100%;max-height:34dvh;object-fit:contain;border-radius:10px;margin-top:5px}
+.image-original{display:block;width:fit-content;max-width:100%}
+.media-bubble img:not([src]){min-width:110px;min-height:80px;background:#3b2d50}
+.media-download{display:block;margin-top:7px;color:var(--mint);font-size:.88rem}
+.message-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0}
+.message-menu{margin:0;padding:0;background:transparent;border:0;position:relative}
+.message-menu summary{list-style:none;display:grid;place-items:center;min-height:30px;min-width:33px;line-height:1;font-weight:900;padding:0}
+.message-menu summary::-webkit-details-marker{display:none}
+.message-menu button{display:block;background:#362744;color:#ffb7cb;margin-top:4px;font-size:.82rem;min-height:36px;padding:3px 8px}
+@media(max-width:350px){.chat-compose{gap:4px}.chat-compose button{padding-inline:6px}.chat-compose .tool{min-width:37px}}
+
+#account-button{min-height:44px;padding:0 12px;font-size:.9rem}
+.header-actions{display:flex;align-items:center;gap:8px}
+#account-mode{margin-top:10px}
+.sketch-board{display:block;width:100%;aspect-ratio:4/3;height:auto;background:#fff9ef;border-radius:14px;margin:12px 0}
+.sketch-edit{touch-action:none;cursor:crosshair}
+.sketch-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+.sketch-tools button{min-height:44px}
+.sketch-tools .ink{width:100%;display:grid;place-items:center;padding:0;touch-action:manipulation}
+.ink::before{content:'';width:19px;height:19px;background:var(--ink-chip);border:1px solid #fff9ef;border-radius:50%}
+.ink[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-3px}
+.sketch-help{display:block;margin-top:4px}
+#sketch-status:empty{display:none}
+.sketch-wait{display:grid;justify-items:center;text-align:center;gap:8px;padding:16px 12px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow-wrap:anywhere}
+.sketch-wait-paper{width:min(100%,180px);height:90px;border:1px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--bg)}
+.sketch-wait-paper span{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+#sketch-wait-status{margin:0;min-height:1.65em;color:var(--muted);font-weight:700}
+#sketch-wait-status[data-activity="active"]{color:var(--gold)}
+.sketch-wait:has(#sketch-wait-status[data-activity="active"]) .sketch-wait-paper span{background:var(--gold)}
+@media(prefers-reduced-motion:no-preference){.sketch-wait:has(#sketch-wait-status[data-activity="active"]) .sketch-wait-paper span{animation:sketch-pulse 1.4s ease-in-out 3}.sketch-wait-paper span:nth-child(2){animation-delay:.15s!important}.sketch-wait-paper span:nth-child(3){animation-delay:.3s!important}}
+@keyframes sketch-pulse{50%{opacity:.5;transform:translateY(-4px)}}
+form:not(:has([name=mode][value=classic]:checked)) #topic-button,
+form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:none}
+.activity-options label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:5px 9px}
+.activity-options input{width:21px;min-height:21px;flex:none;accent-color:var(--gold)}
+.activity-options label:has(input:checked){background:#392650}
+.duration-picks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duration-picks .pick{padding:8px;text-align:center}
+.activity-settings{margin:8px 0}
+.pattern-line{display:inline-flex;gap:8px;white-space:nowrap;line-height:1.4;font-size:1.22rem;vertical-align:middle}
+.pattern-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.pattern-slots>span{font-size:1.55rem;text-align:center;padding:10px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.pattern-keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.pattern-keys button{padding:0;min-width:0;min-height:48px;font-size:1.25rem;touch-action:manipulation;scroll-margin-block:96px}
+.pattern-actions button{touch-action:manipulation;scroll-margin-block:96px}
+@media(max-width:360px){.pattern-keys{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pattern-actions{display:grid;grid-template-columns:auto 1fr;gap:8px;margin:9px 0}
+.memory-peek{text-align:center;padding:14px 0;border-radius:14px;background:var(--card)}
+.memory-peek .pattern-line{font-size:clamp(1.9rem,10vw,3.05rem);gap:10px}
+.pattern-history li{flex-wrap:wrap;gap:4px 14px}
+.pattern-history small{display:block}
+.pattern-slots .pattern-position,.pattern-entry .pattern-position{display:block;color:var(--muted);font-size:.69rem;line-height:1.2}
+.pattern-entry{display:inline-flex;min-width:25px;flex-direction:column;align-items:center}
+.code-history-title{margin:16px 0 3px;font-size:1rem}
+.pattern-history li:has(.code-feedback){display:grid;grid-template-columns:1fr;gap:8px}
+.code-feedback{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;text-align:center;font-size:.8rem}
+.code-feedback div{display:flex;flex-direction:column-reverse;padding:4px;border:1px solid var(--line);border-radius:8px}
+.code-feedback dd{margin:0;font-size:1.12rem;font-weight:800;color:var(--mint)}
+
+#story-line{width:100%;resize:vertical;min-height:92px;border:1px solid var(--line);background:#171124;color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit}
+.story-lines{padding-inline-start:1.55rem}
+.story-lines li{padding:5px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.story-lines small{color:var(--gold)}
+.story-lines p{margin:3px 0 6px}
+.story-twist{margin:8px 0 0}
+#story-copy{width:100%;min-height:100px;margin-top:8px;font:inherit;padding:8px;border-radius:10px}
+.round-guide{margin:10px 0 14px;padding:9px 12px;border:1px solid var(--line);border-inline-start:3px solid var(--gold);border-radius:10px;background:#2b2041}
+.round-guide strong{display:block;color:var(--gold)}
+.round-guide p{margin:3px 0 0;line-height:1.45}
+#friends-button{min-height:44px;padding:0 9px;font-size:.9rem}
+.friends-items{list-style:none;padding:0;margin:6px 0 14px}
+.friends-items li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.friends-items li div{display:flex;gap:6px;flex-wrap:wrap}
+.friends-items li button{min-height:44px;padding:6px 9px}
+@media(max-width:390px){.header-actions{gap:4px}#account-button,#friends-button{padding-inline:7px}header strong{white-space:nowrap}}
+.sketch-answer{display:block;margin-top:4px}
+.sketch-attempts li{flex-wrap:wrap;gap:8px}
+.sketch-judge{display:flex;flex-wrap:wrap;gap:6px}
+.sketch-judge button{min-height:44px}
+.round-reactions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.round-reactions button{min-width:52px;min-height:44px;padding:6px 8px}
+.round-reactions button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px}
+.match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.prediction-options{display:grid;gap:6px}
+.prediction-options .pick{min-height:44px;align-content:center}
+.prediction-saved{margin:10px 0;padding:10px 12px;border:1px solid #567386;border-radius:12px;background:#1d3443}
+.prediction-saved p{margin:0 0 5px;color:var(--mint);font-weight:750}
+.prediction-saved dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 9px;margin:0;overflow-wrap:anywhere}
+.prediction-saved dd{margin:0;font-weight:700}
+.prediction-saved dt{color:var(--muted)}
+.prediction-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-block:10px 12px;border:1px solid var(--line);border-radius:12px;background:#14263a;font-size:clamp(.82rem,3.3vw,.96rem);text-align:start}
+.prediction-table caption{text-align:start;color:var(--mint);font-weight:750;padding-block:0 6px}
+.prediction-table :is(th,td){padding:8px 6px;text-align:start;vertical-align:top;overflow-wrap:anywhere}
+.prediction-table thead th{color:var(--gold)}
+.prediction-table thead th:first-child{width:32%}
+.prediction-table thead th:nth-child(2){width:27%}
+.prediction-table tbody :is(th,td){border-top:1px solid var(--line)}
+.prediction-table tbody tr:nth-child(odd){background:#1b2e43}
+.prediction-seat{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.prediction-seat .avatar{width:26px;height:26px;line-height:26px;margin:0}
+.prediction-seat bdi{min-width:0;overflow-wrap:anywhere}
+.prediction-seat small,.prediction-guess small{display:block;color:var(--muted)}
+.prediction-guess [data-correct]{color:var(--mint);font-weight:750}
+.prediction-question{margin:0 0 12px;overflow-wrap:anywhere}
+.prediction-results li p{margin:4px 0;overflow-wrap:anywhere}
+.duel-board{display:grid;gap:4px;direction:ltr;margin:12px auto;max-width:360px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.duel-board button{padding:0;min-width:0;min-height:32px;aspect-ratio:1;font-size:clamp(1rem,5vw,2rem);border-radius:9px}
+.duel-board button:disabled{opacity:1}.duel-board .winning{outline:2px solid var(--gold)}
+__HOME_CSS__
+/* Shared application feedback and room flow. Keep status near the active task. */
+main{scroll-padding-block:90px 100px}
+#notice{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:3;margin:0 0 12px;box-shadow:0 8px 24px #100a1e80}
+.feedback-box:not(:empty){padding:12px 14px;border:1px solid #de8499;border-inline-start:4px solid #ffb0bf;border-radius:13px;background:#472533;color:#ffe4e9;font-size:.95rem;font-weight:700;line-height:1.55;overflow-wrap:anywhere}
+.feedback-box[data-kind=success]:not(:empty){background:#173c37;border-color:#84d9b6;color:#d9ffed}
+.feedback-box[data-kind=info]:not(:empty){background:#263746;border-color:#8db9d7;color:#e0f4ff}
+.feedback-box:empty{display:none}
+.field-hint{color:var(--muted);font-size:.88rem;margin:0 0 4px;line-height:1.5}
+form label{line-height:1.5}form input,form select,form textarea{font-size:1rem}
+input[aria-invalid=true],textarea[aria-invalid=true],select[aria-invalid=true]{border-color:#ffb0bf;box-shadow:0 0 0 1px #ffb0bf}
+button[aria-busy=true]{cursor:progress;opacity:.8}
+button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:12px;margin-inline-start:8px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:pending-spin .75s linear infinite}
+@keyframes pending-spin{to{transform:rotate(360deg)}}
+.lobby-eyebrow{font-size:.85rem;font-weight:800;color:var(--mint);margin:0 0 4px}
+.lobby-steps{list-style:none;padding:0;margin:12px 0 16px;display:grid;gap:8px}
+.lobby-steps li{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;color:var(--muted);line-height:1.45;font-size:.9rem}
+.lobby-steps li[aria-current=step]{border-color:var(--gold);color:var(--ink);font-weight:700}
+.lobby-steps li.is-complete{border-color:#659c87;color:var(--mint)}
+.step-marker{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#433451;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.lobby-player-count{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:15px 0 0;font-weight:800;color:var(--ink)}
+.player-list li{padding:8px 11px;min-width:0}
+.room-owner{display:block;width:fit-content;margin-block:4px;padding:2px 6px;border:1px solid #c2a56e;border-radius:7px;color:var(--gold);font-size:.77rem}
+[data-room-contact] button{display:block;width:100%;min-height:44px;margin-top:5px;padding:4px 8px;touch-action:manipulation}
+[data-room-contact] small{display:block;margin-top:5px;color:var(--muted)}
+.recent-match{margin-block:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#17283b}
+.recent-match h2,.recent-match p{margin:0 0 5px}
+.recent-match .player-list{margin-bottom:0}
+.player-list [data-player-presence],.friend-identity [data-player-presence]{display:flex;align-items:center;gap:5px;margin-top:2px;color:var(--muted);font-size:.76rem}
+.avatar{display:inline-block;width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover;background:#433451;vertical-align:middle;margin-inline-end:6px}
+.avatar.empty{color:var(--ink);font-weight:800;text-align:center;line-height:32px}
+#account-panel .sheet-head{padding-block:4px}
+#account-panel:has(#account-profile:not([hidden])) .sheet-inner{max-height:min(90dvh,760px)}
+#account-profile{display:grid;gap:12px;min-width:0}
+#account-profile h3,#account-profile p{margin:0}
+.account-hero{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;padding:14px;background:#18283c;border:1px solid var(--line);border-radius:18px}
+.account-hero #account-identity{font-size:1.25rem;color:var(--ink);overflow-wrap:anywhere}
+.account-hero #account-identity bdi{font-weight:850}
+.account-hero-avatar{display:grid;place-items:center}
+.account-hero-avatar .avatar{width:64px;height:64px;margin:0;border:1px solid var(--line);line-height:62px;font-size:1.5rem}
+.account-heading{margin-block:2px 0;font-size:.92rem;font-weight:850;color:var(--muted)}
+.account-card{min-width:0;margin:0;padding:0 12px;background:#231c35;border:1px solid var(--line);border-radius:14px}
+.account-card summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding-block:8px;font-weight:800;list-style:none}
+.account-card summary::-webkit-details-marker{display:none}
+.account-card summary::after{content:'＋';font-size:1.08rem;color:var(--gold);flex:none}
+.account-card[open] summary::after{content:'−'}
+.account-card .account-summary{flex:1;min-width:0}
+.account-card .account-secondary{display:block;margin-block-start:2px;color:var(--muted);font-size:.84rem;font-weight:500;overflow-wrap:anywhere}
+.account-card .account-secondary bdi{display:inline}
+.account-card-body{padding-block:10px 12px;border-block-start:1px solid var(--line)}
+.account-card-body input,.account-card-body select{width:100%;min-width:0;min-height:48px}
+.account-actions{display:flex;flex-wrap:wrap;gap:8px}
+.account-actions button{flex:1 1 130px}
+.account-photo-preview{margin:0 auto 4px;max-width:100%;text-align:center}
+.account-photo-preview img{display:block;width:min(100%,176px);height:auto;margin:auto;aspect-ratio:1;object-fit:cover;border:1px solid var(--line);border-radius:15px;background:var(--card)}
+.account-photo-preview figcaption{margin:6px 0 0;font-size:.85rem;color:var(--muted)}
+.account-card input[type=file]{padding:8px}
+.account-card .field-hint{margin:0}
+#account-logout{justify-self:start;margin-block-start:2px;background:transparent;color:var(--ink)}
+.friend-identity{display:grid!important;min-width:0;overflow-wrap:anywhere}
+.presence-dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#9aaabd}
+[data-status=online] .presence-dot{background:#71e9a7}
+[data-status=offline] .presence-dot{background:#f997a6}
+#room-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
+#round-chat{min-height:46px;padding:5px 10px;touch-action:manipulation}
+#room-players{min-width:0;margin:0;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
+#room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
+#room-players[open] [data-room-roster]{margin:0 0 9px}
+#room-players [data-room-roster]{max-height:min(42dvh,270px);overflow:auto;scrollbar-width:thin}
+#room-players .player-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+#room-players .player-list li{padding:6px;display:block;overflow-wrap:anywhere;font-size:.82rem}
+[data-player-game-status]{display:block;margin-block:3px 2px;color:#c7d7e7;font-size:.78rem}
+[data-player-game-status][data-progress="turn"]{color:var(--gold);font-weight:800}
+[data-player-game-status]:is([data-progress="done"],[data-progress="ready"]){color:var(--mint)}
+#screen{scroll-margin-block-start:12px}
+#screen :is(button,input,select,textarea):focus-visible{scroll-margin-block-end:calc(68px + env(safe-area-inset-bottom))}
+/* Keep each chat row at its natural height instead of shrinking the sticker
+   library under neighboring controls when the bottom sheet is short. */
+#chatbox .sheet-inner{grid-auto-rows:max-content;align-content:start}
+#photo-shelf{grid-auto-rows:max-content;align-content:start}
+#photo-shelf .sticker-tile{display:grid;gap:4px}
+#photo-shelf .sticker-tile .remove-sticker{position:static;min-height:44px;min-width:44px;width:100%;font-size:1rem}
+@media(max-width:380px){#photo-shelf{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#chatbox .chat-compose{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#chatbox .chat-compose input{min-width:0}
+#chatbox .chat-compose button,#chatbox .chat-tools button{min-height:44px;touch-action:manipulation}
+#chatbox .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#chatbox .chat-tools .tool{min-width:44px}
+#chatbox .recipient{display:flex;align-items:center;gap:6px;flex:1 1 105px;min-width:0}
+#chatbox .recipient select{min-width:0;flex:1}
+#chatbox #chat-latest{justify-self:start}
+@media(max-width:420px){#room-players .player-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.round-guide{padding:14px;line-height:1.55}.round-guide strong{font-size:1.08rem}.round-meta{gap:8px;flex-wrap:wrap}
+.mobile-nav button{min-height:44px;white-space:nowrap;touch-action:manipulation}
+.mobile-nav #pushButton{position:relative}
+.mobile-nav #pushButton[data-needs-permission=true]::after{content:'';position:absolute;inset-block-start:5px;inset-inline-end:5px;width:6px;height:6px;border-radius:50%;background:var(--gold)}
+select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:420px){.mobile-nav{gap:4px;padding-inline:6px}.mobile-nav button{padding-inline:5px;font-size:.82rem}.invite-item{grid-template-columns:minmax(0,1fr)}.invite-item button{width:100%}}
+@media(prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none;border-inline-end-color:currentColor}}
+</style>
+</head>
+<body><main>
+<header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
+<p id="connection-status" class="connection" role="status"></p>
+<p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+<div id="room-bar" hidden><details id="room-players"><summary id="room-players-title"><span aria-live="polite">اللاعبين في الأوضة</span></summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
+<section id="screen" class="card"></section>
+<nav class="mobile-nav" aria-label="التنقل في اللعبة">
+  <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
+  <button type="button" id="chatButton" hidden>الشات <span id="unread" hidden>●</span></button>
+  <button type="button" id="helpButton">الشرح</button>
+  <button type="button" id="soundButton">الصوت</button>
+  <button type="button" id="pushButton" hidden>تنبيه</button>
+</nav>
+<dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
+  <form id="account-form">
+    <p class="field-hint" id="account-register-note" hidden>الإيميل مطلوب للتسجيل. هنبعت لك عليه كود تأكيد من ٦ أرقام.</p>
+    <div class="account-field">
+      <label for="account-username">اسم المستخدم</label>
+      <p class="field-hint" id="username-help">اكتب اسم المستخدم اللي سجلت بيه.</p>
+      <input id="account-username" name="username" dir="auto" autocomplete="username" minlength="3" maxlength="22" spellcheck="false" autocapitalize="none" aria-describedby="username-help account-notice" required>
+    </div>
+    <div class="account-field">
+      <label for="account-password">كلمة السر</label>
+      <p class="field-hint" id="password-help">اكتب كلمة السر بالضبط زي ما عملتها.</p>
+      <div class="account-password-row">
+        <input id="account-password" name="password" dir="auto" type="password" autocomplete="current-password" minlength="5" maxlength="128" spellcheck="false" autocapitalize="none" aria-describedby="password-help account-notice" required>
+        <button id="account-password-toggle" type="button" aria-controls="account-password">إظهار</button>
+      </div>
+    </div>
+    <div class="account-field" id="account-signup-email-field" hidden>
+      <label for="account-signup-email">الإيميل (مطلوب)</label>
+      <p class="field-hint" id="account-signup-email-help">اكتب إيميل تقدر تفتح الوارد بتاعه.</p>
+      <input id="account-signup-email" name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" aria-describedby="account-signup-email-help account-notice" disabled>
+    </div>
+    <div class="account-field" id="account-gender-field" hidden>
+      <label for="account-gender">الوصف (مطلوب)</label>
+      <p class="field-hint" id="account-gender-help">لو مش حابب تحدد، اختار «مش متأكد».</p>
+      <select id="account-gender" name="gender" aria-describedby="account-gender-help account-notice" disabled><option value="">اختار…</option><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+    </div>
+    <button type="submit" class="primary" id="account-submit">سجّل دخول</button>
+  </form>
+  <p class="feedback-box" id="account-notice" data-action-feedback role="status" aria-atomic="true"></p>
+  <button type="button" id="account-forgot" aria-describedby="forgot-email-note">نسيت كلمة السر؟</button>
+  <p id="forgot-email-note" class="field-hint">دخولك العادي باسم المستخدم وكلمة السر. كود الاسترجاع للإيميل اللي أكّدته على حسابك قبل كده.</p>
+  <section id="account-recovery" hidden aria-labelledby="account-title">
+    <p class="field-hint" id="recovery-linked-note">كود الاسترجاع بيتبعت بس للإيميل اللي أكّدته على حسابك قبل كده.</p>
+    <details class="account-card" id="recovery-no-email">
+      <summary>حسابي من غير إيميل مؤكد</summary>
+      <div class="account-card-body">
+        <p>لو فاكر كلمة السر، سجّل باسم المستخدم وكلمة السر. لو حسابك لسه مفتوح على جهاز تاني، اربط إيميل من «حسابي» هناك.</p>
+        <p>لو نسيت كلمة السر ومفيش جلسة مفتوحة، استرجاع الحساب محتاج تحقق إداري من ملكيته.</p>
+        <button type="button" id="recovery-login">رجوع لتسجيل الدخول</button>
+      </div>
+    </details>
+    <form id="account-recovery-form" aria-describedby="recovery-linked-note">
+      <label for="recovery-username">اسم المستخدم</label>
+      <input id="recovery-username" name="username" minlength="3" maxlength="22" autocomplete="username" required>
+      <label for="recovery-email">الإيميل المرتبط بالحساب</label>
+      <input id="recovery-email" name="email" type="email" dir="ltr" autocomplete="email" maxlength="254" required>
+      <div id="recovery-fields" hidden>
+        <p class="field-hint">دور على «كود استرجاع كلمة السر في لمّة لعب» في الوارد أو الرسائل غير المرغوب فيها.</p>
+        <label for="recovery-code">كود الاسترجاع من ٨ أرقام</label>
+        <input id="recovery-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="8" maxlength="8">
+        <label for="recovery-password">كلمة السر الجديدة</label>
+        <input id="recovery-password" name="newPassword" type="password" autocomplete="new-password" minlength="5" maxlength="128">
+        <label for="recovery-repeat">اكتب كلمة السر الجديدة تاني</label>
+        <input id="recovery-repeat" name="repeatPassword" type="password" autocomplete="new-password" minlength="5" maxlength="128">
+      </div>
+      <button type="submit" id="recovery-submit" class="primary">ابعت كود الاسترجاع</button>
+    </form>
+    <div class="account-actions">
+      <button type="button" id="recovery-resend" hidden>ابعت كود جديد</button>
+      <button type="button" id="recovery-edit" hidden>صحّح الاسم أو الإيميل</button>
+    </div>
+    <button type="button" id="recovery-cancel">رجوع لتسجيل الدخول</button>
+  </section>
+  <p id="account-wait" class="tag" hidden><span>المحاولة متاحة بعد </span><span id="account-seconds" role="timer" dir="ltr">0:00</span></p>
+  <button type="button" id="account-mode">اعمل حساب جديد</button>
+  <div id="account-profile" hidden>
+    <section class="account-hero" aria-label="بيانات حسابك">
+      <span id="account-hero-avatar" class="account-hero-avatar" aria-hidden="true"></span>
+      <div><p class="field-hint">اسم المستخدم</p><p id="account-identity"></p></div>
+    </section>
+    <section id="account-email-nudge" class="account-card account-card-body" aria-labelledby="email-nudge-title" hidden>
+      <strong id="email-nudge-title">اربط إيميل لاسترجاع الحساب</strong>
+      <p class="field-hint">بعد تأكيد الإيميل، هنقدر نبعت لك عليه كود لو نسيت كلمة السر.</p>
+      <div class="account-actions">
+        <button type="button" id="account-email-begin" class="primary">اربط إيميلك</button>
+        <button type="button" id="account-email-later">العب كضيف</button>
+      </div>
+    </section>
+    <h3 class="account-heading">الدخول والأمان</h3>
+    <details id="account-email-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">الإيميل<span class="account-secondary" id="account-email-current"></span></span></summary>
+      <section class="account-card-body">
+        <p class="field-hint" id="account-email-unavailable" hidden>ربط الإيميل بالحساب لسه مش متاح. جرّب ترجع هنا بعدين.</p>
+        <form id="account-email-request" hidden>
+          <p class="field-hint" id="account-email-help">هنبعت كود تأكيد للإيميل الجديد. هنربطه بعد ما تدخل الكود.</p>
+          <label for="account-email-address">الإيميل الجديد</label>
+          <input id="account-email-address" name="email" type="email" dir="ltr" maxlength="254" autocomplete="email" spellcheck="false" autocapitalize="none" aria-describedby="account-email-help account-email-status" required>
+          <button type="submit" class="primary">ابعت كود التأكيد</button>
+        </form>
+        <form id="account-email-confirm" hidden>
+          <p class="field-hint">الكود اتبعت لـ <bdi id="account-email-pending"></bdi>.</p>
+          <label for="account-email-code">كود التأكيد</label>
+          <input id="account-email-code" name="code" dir="ltr" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" aria-describedby="account-email-status" required>
+          <div id="previous-email-field" hidden>
+            <label for="previous-email-code">كود الموافقة من إيميلك الحالي</label>
+            <input id="previous-email-code" name="previousCode" dir="ltr" inputmode="numeric" maxlength="6" aria-describedby="account-email-status">
+          </div>
+          <div class="account-actions">
+            <button type="submit" class="primary">أكّد الإيميل</button>
+            <button id="account-email-retry" type="button">غيّر الإيميل أو ابعت كود تاني</button>
+          </div>
+        </form>
+        <p class="feedback-box" id="account-email-status" role="status" aria-atomic="true"></p>
+      </section>
+    </details>
+    <details id="account-name-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">غيّر اسم المستخدم</span></summary>
+      <form id="legacy-name-form" class="account-card-body">
+        <p class="field-hint" id="legacy-name-help">من ٣ لـ٢٢ حرف إنجليزي أو رقم. ينفع تستخدم _ أو -.</p>
+        <label for="legacy-new-name">اسم المستخدم الجديد</label>
+        <input id="legacy-new-name" name="username" dir="ltr" minlength="3" maxlength="22" pattern="[A-Za-z0-9_\-]{3,22}" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="legacy-name-help legacy-name-status" required>
+        <button type="submit" class="primary">احفظ الاسم الجديد</button>
+        <p class="feedback-box" id="legacy-name-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details id="account-password-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">غيّر كلمة السر</span></summary>
+      <form id="account-password-form" class="account-card-body">
+        <p class="field-hint" id="profile-password-help">كلمة السر الجديدة من ٥ لـ١٢٨ خانة.</p>
+        <label for="profile-current-password">كلمة السر الحالية</label>
+        <input id="profile-current-password" name="currentPassword" type="password" minlength="5" maxlength="128" autocomplete="current-password" aria-describedby="profile-password-status" required>
+        <label for="profile-new-password">كلمة السر الجديدة</label>
+        <input id="profile-new-password" name="newPassword" type="password" minlength="5" maxlength="128" autocomplete="new-password" aria-describedby="profile-password-help profile-password-status" required>
+        <button class="primary" type="submit">احفظ كلمة السر</button>
+        <p class="feedback-box" id="profile-password-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <h3 class="account-heading">الملف الشخصي</h3>
+    <details id="account-picture-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">صورة حسابك</span></summary>
+      <form id="account-avatar-form" class="account-card-body">
+        <figure id="account-photo-figure" class="account-photo-preview" hidden>
+          <img id="account-photo-preview" alt="صورة الحساب" width="176" height="176">
+          <figcaption id="account-photo-caption"></figcaption>
+        </figure>
+        <label for="account-photo">اختار صورة</label>
+        <p id="account-photo-help" class="field-hint">بتظهر جنب اسمك في اللعب وعند أصحابك. الصورة لحد ١٠ ميجابايت.</p>
+        <input id="account-photo" name="photo" type="file" accept="image/*" aria-describedby="account-photo-help account-photo-status">
+        <div class="account-actions">
+          <button type="submit" class="primary" disabled>احفظ الصورة</button>
+          <button type="button" id="account-photo-remove" hidden>شيل الصورة</button>
+        </div>
+        <p class="feedback-box" id="account-photo-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details id="account-edit" class="account-card" name="account-settings">
+      <summary><span class="account-summary">الوصف<span id="account-gender-current" class="account-secondary"></span></span></summary>
+      <form id="account-edit-form" class="account-card-body">
+        <label for="profile-gender">الوصف</label>
+        <select id="profile-gender" name="gender" aria-describedby="account-edit-status" required><option value="male">ذكر</option><option value="female">أنثى</option><option value="unsure">مش متأكد</option></select>
+        <button id="account-edit-submit" class="primary" type="submit">احفظ الوصف</button>
+        <p class="feedback-box" id="account-edit-status" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <details class="account-card" id="account-delete-card" name="account-settings">
+      <summary>حذف الحساب</summary>
+      <form id="account-delete-form" class="account-card-body">
+        <p>الحساب هيتحذف نهائي، وهتتقفل جلساتك. اسمك وصورتك وقائمة الأصحاب هيتشالوا، ورسايلك في الأوض هتتحذف.</p>
+        <label for="delete-password">كلمة السر الحالية</label>
+        <input id="delete-password" name="currentPassword" type="password" autocomplete="current-password" minlength="5" maxlength="128" aria-describedby="account-delete-status" required>
+        <label><input name="confirm" type="checkbox" required>فاهم إن حذف الحساب نهائي وعايز أكمل.</label>
+        <button type="submit" class="danger">احذف حسابي نهائي</button>
+        <p id="account-delete-status" class="feedback-box" role="status" aria-atomic="true"></p>
+      </form>
+    </details>
+    <button type="button" id="account-logout">سجّل خروج</button>
+  </div>
+</div></dialog>
+<dialog id="friends-panel" aria-labelledby="friends-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="friends-title">الأصحاب والدعوات</h2><button type="button" data-close>رجوع</button></div>
+  <form id="friends-add">
+    <label for="friend-username">اسم المستخدم بتاع صاحبك</label>
+    <input id="friend-username" name="username" minlength="3" maxlength="22" dir="auto" autocomplete="off" autocapitalize="none" required>
+    <button type="submit">ابعت طلب إضافة</button>
+  </form>
+  <p id="friends-notice" class="feedback-box" data-action-feedback role="status"></p><div id="friends-list"></div>
+</div></dialog>
+<dialog id="help" aria-labelledby="help-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="help-title">طريقة اللعب</h2><button type="button" data-close>رجوع</button></div>
+  <ol id="help-items">
+    <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
+    <li><strong>سهرة مفاجآت</strong> · نوع التحدي بيتبدّل بين الرسم والشفرة والذاكرة والكلمات وألعاب تانية.</li>
+    <li><strong>حكاية بتتشقلب</strong> · كل لاعب يشوف آخر جملة ويكمّلها باستخدام كلمة مفاجأة. في الآخر بتظهر القصة كلها.</li>
+    <li><strong>توقّع صاحبك</strong> · كل واحد يختار لنفسه ويتوقّع اختيار لاعب تاني. النتيجة بتظهر بعد الردود.</li>
+    <li><strong>على نفس الكلمة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
+    <li><strong>ارسم وخمّن</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
+    <li><strong>كود الفريق</strong> · خمّنوا ٤ رموز في ٦ محاولات. كل تخمين يبيّن كام رمز صح وكام رمز في مكان تاني.</li>
+    <li><strong>اللقطة اختفت</strong> · احفظوا ٤ رموز في ٧ ثواني. بعد ما يختفوا، كل واحد يعيد ترتيبهم لوحده.</li>
+    <li><strong>حل التلميح</strong> · واحد معاه الاختيارات والباقي معاهم التلميح. ابعتوا التلميح في الشات. الحل من أول مرة بنقطتين، ومن التانية بنقطة.</li>
+    <li><strong>نفس الموجة</strong> · اختاروا في سرّكم. لو ثلثينكم اختاروا نفس الإجابة، تكسبوا نقطتين.</li>
+    <li><strong>سؤال سريع وأقرب رقم</strong> · كل واحد يجاوب. تاخدوا نقطة لو نص المجموعة جاوب صح أو قرّب، ونقطتين لو ثلثينها عملوا كده.</li>
+    <li><strong>مين فينا؟</strong> · صوّتوا لاسم من الأوضة. لو ثلثينكم اختاروا نفس الشخص، تكسبوا نقطتين.</li>
+    <li><strong>رتّبها</strong> · اضغط على الكروت بالترتيب المطلوب وبعدين ثبّت إجابتك. نقاطها زي «سؤال سريع».</li>
+    <li>الجولة ليها عدّاد دقيقة. لو الوقت عدى، لسه تقدروا تجاوبوا. بعد كل نتيجة اضغطوا «جاهز». صاحب الأوضة يقدر يكمّل لو حد اتأخر. الأوضة صالحة لمدة ٢٤ ساعة.</li>
+  </ol>
+  <details><summary>إضافة اللعبة للشاشة الرئيسية</summary><p>على iPhone افتح اللعبة في Safari، واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». على Android افتح قائمة Chrome واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p></details>
+</div></dialog>
+<dialog id="chatbox" aria-labelledby="chat-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <div class="messages" id="messages" role="log" aria-label="الرسائل"></div>
+  <button type="button" id="chat-latest" hidden>آخر الرسائل ↓</button>
+  <div class="chat-tools">
+    <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
+    <button type="button" id="chat-attach" class="tool" aria-label="أرفق صورة أو فيديو">📎</button>
+    <button type="button" id="sticker-toggle" class="tool" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
+  </div>
+  <form class="chat-compose" id="chat">
+    <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" enterkeyhint="send" required>
+    <button class="primary" type="submit">ابعت</button>
+  </form>
+  <input type="file" id="chat-file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" hidden>
+  <div class="attachment" id="attachment" hidden><span id="attachment-name"></span><button type="button" class="primary" id="send-media">ابعت الملف</button><button type="button" id="cancel-media">إلغاء</button></div>
+  <div class="sticker-panel" id="stickers" hidden>
+    <div class="sticker-tabs" aria-label="أقسام الملصقات">
+      <button type="button" data-sticker-tab="photos" aria-pressed="true">ملصقاتك</button>
+      <button type="button" data-sticker-tab="emoji" aria-pressed="false">إيموجي</button>
+    </div>
+    <div id="photo-panel">
+      <div class="sticker-tabs"><button type="button" id="add-sticker">إضافة صورة</button><button type="button" id="paste-sticker">لصق قصاصة</button></div>
+      <input type="file" accept="image/*" id="sticker-file" hidden>
+      <div class="sticker-grid spaced" id="photo-shelf"></div>
+    </div>
+    <div class="sticker-grid" id="emoji-shelf" hidden></div>
+  </div>
+  <p class="feedback-box" id="chat-status" data-action-feedback role="status" aria-atomic="true"></p>
+</div></dialog>
+
+<dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
+  <label for="sound-volume">مستوى الصوت <output id="sound-level" for="sound-volume"></output></label>
+  <input id="sound-volume" type="range" min="0" max="100" step="5">
+  <p id="sound-status" role="status"></p>
+  <div class="row"><button type="button" id="sound-mute" aria-pressed="false">اكتم الصوت</button><button type="button" id="sound-preview">جرّب الصوت</button></div>
+</div></dialog>
+
+<dialog id="topics" aria-labelledby="topics-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="topics-title">مواضيع الماتش</h2><button type="button" data-close>رجوع</button></div>
+  <div class="row"><button type="button" id="topics-all">اختار الكل</button><button type="button" id="topics-clear">امسح الاختيار</button></div>
+  <p>لو اخترت مواضيع أكتر من عدد الجولات، كل ماتش هياخد عيّنة منها.</p><div class="topic-grid" id="topic-grid"></div>
+
+  <details class="web-topic-tools" id="web-topic-tools"><summary>ابحث عن موضوع على الإنترنت</summary>
+    <form id="wiki-search-form" class="wiki-search">
+      <label for="wiki-query">عايز تلعب في موضوع إيه؟</label>
+      <div class="wiki-query-row"><input id="wiki-query" name="query" type="search" placeholder="مثلاً الفضاء أو تاريخ السينما" minlength="2" maxlength="80" required><button>ابحث</button></div>
+    </form>
+    <p id="wiki-status" class="feedback-box" data-kind="info" data-action-feedback role="status"></p>
+    <div id="wiki-results" class="wiki-results"></div>
+  </details>
+  <button class="primary" type="button" id="topics-apply">ثبّت الاختيار</button>
+</div></dialog>
+<dialog id="change-game-panel" aria-labelledby="change-game-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="change-game-title">غيّر اللعبة</h2><button type="button" data-close>رجوع</button></div>
+  <p id="change-game-note"></p>
+  <form id="change-game-form"><div id="change-game-options"></div><button type="submit" class="primary">ثبّت اللعبة</button></form>
+  <p class="feedback-box" data-action-feedback role="status"></p>
+</div></dialog>
+<dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <p>لو الصفحة في الخلفية، التنبيه هيوصلك عند بداية الجولة أو لو دورك اتأخر. اضغط عليه عشان ترجع لنفس الأوضة.</p>
+  <p id="push-status" class="feedback-box" data-kind="info" data-action-feedback role="status"></p>
+  <button class="primary" type="button" id="push-switch" disabled>فعّل التنبيهات</button>
+</div></dialog>
+</main>
+<script>
+const pagesApiOrigin=__PAGES_API_ORIGIN__;
+let pagesSession=null;
+function apiFetch(path,options={}){
+ if(!pagesApiOrigin)return fetch(path,options);
+ const headers=new Headers(options.headers);
+ if(pagesSession&&!headers.has('Authorization'))headers.set('Authorization','Bearer '+pagesSession);
+ return fetch(new URL(path,pagesApiOrigin),{...options,headers,credentials:'omit'});
+}
+let profile=null;
+const screen=document.querySelector('#screen'), notice=document.querySelector('#notice');
+const connectionNotice=document.querySelector('#connection-status');
+let pollTimer, pollController=null, failures=0;
+const query=new URL(location.href).searchParams;
+const codeOnly=query.get('join')==='code';
+const embeddedCode=new URLSearchParams(location.hash.slice(1)).get('code');
+const linkCode=/^[a-f0-9]{12}$/i.test(embeddedCode??'')?embeddedCode:'';
+let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
+let ordering=[], orderingKey='';
+const chatbox=document.querySelector('#chatbox');
+const help=document.querySelector('#help');
+const messages=document.querySelector('#messages');
+const chatLatest=document.querySelector('#chat-latest');
+const chatAtEnd=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<32;
+function showLatestChat(){
+ messages.scrollTop=messages.scrollHeight;
+ chatLatest.hidden=true;
+}
+chatLatest.onclick=showLatestChat;
+messages.addEventListener('scroll',()=>{if(chatAtEnd())chatLatest.hidden=true;},{passive:true});
+const chatRecipient=document.querySelector('#chat-recipient');
+const chatButton=document.querySelector('#chatButton');
+const gameButton=document.querySelector('#gameButton');
+const unread=document.querySelector('#unread');
+const homeLink=document.querySelector('#home-link');
+const stickerPicker=document.querySelector('#stickers');
+const stickerToggle=document.querySelector('#sticker-toggle');
+const stickerArt={
+ spark:['✨','إشارة'],laugh:['😂','ضحك'],heart:['💜','قلب'],think:['🤔','بفكر'],
+ clap:['👏','برافو'],rocket:['🚀','يلا بينا'],eyes:['👀','شايفك'],fire:['🔥','ولّعت']
+};
+
+
+const mediaInput=document.querySelector('#chat-file');
+const attachmentBox=document.querySelector('#attachment');
+const attachmentName=document.querySelector('#attachment-name');
+const sendMediaButton=document.querySelector('#send-media');
+const chatFiles=new Map();
+let pendingAttachment=null;
+const mediaExtensions={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'};
+const supportedMedia=new Set(Object.values(mediaExtensions));
+function mediaRequest(path,id,options={}){
+ const headers={'X-Chat-Room':invite,'X-Chat-Media':id,Authorization:'Bearer '+key,...options.headers};
+ return apiFetch(path,{...options,method:'POST',headers,signal:AbortSignal.timeout?.(45000)});
+}
+function mediaFileId(){
+ return [...crypto.getRandomValues(new Uint8Array(12))].map(number=>number.toString(16).padStart(2,'0')).join('');
+}
+function showAttachment(file){
+ if(!file)return;
+ const type=supportedMedia.has(file.type)?file.type:mediaExtensions[file.name.split('.').at(-1).toLowerCase()];
+ if(!type){showError('اختار صورة أو فيديو MP4 أو WebM أو MOV.');return;}
+ if(file.size>8*1024*1024){showError('الحد الأقصى للملف ٨ ميجابايت.');return;}
+ pendingAttachment={file,type,id:mediaFileId()};
+ attachmentName.textContent=file.name;
+ attachmentBox.hidden=false;
+ setStickerPanel(false);
+ showError();
+}
+function clearAttachment(){
+ pendingAttachment=null;
+ attachmentBox.hidden=true;
+ mediaInput.value='';
+}
+async function postAttachment(){
+ if(busy||!pendingAttachment)return;
+ const upload=pendingAttachment;
+ const to=target(chatRecipient.value);
+ const headers={'Content-Type':upload.type};
+ if(to!==null)headers['X-Chat-To']=String(to);
+ busy=true;
+ sendMediaButton.disabled=true;
+ document.querySelector('#cancel-media').disabled=true;
+ sendMediaButton.textContent='بنبعت…';
+ pollController?.abort();
+ try{
+   if(polling)await polling;
+   const response=await mediaRequest('/chat-media/upload',upload.id,{headers,body:upload.file});
+   const data=await readApiReply(response);
+   state=requireRoomState(data);
+   failures=0;reconnecting();draw();clearAttachment();showError();
+   localTransition('sticker',state);
+ }catch(error){
+   setFeedback(document.querySelector('#chat-status'),userFacingError(error,'اضغط ابعت الملف عشان تحاول تاني.'));
+ }finally{
+   busy=false;sendMediaButton.disabled=false;document.querySelector('#cancel-media').disabled=false;
+   sendMediaButton.textContent='ابعت الملف';
+   scheduleSync(0);
+ }
+}
+async function loadChatFile(id){
+ if(chatFiles.has(id))return chatFiles.get(id);
+ const pending=(async()=>{
+   const response=await mediaRequest('/chat-media/file',id);
+   if(!response.ok)throw new Error('File unavailable');
+   const blob=await response.blob();
+   if(!state?.chat.some(entry=>entry.mediaId===id))throw new Error('File removed');
+   return {url:URL.createObjectURL(blob),type:blob.type};
+ })();
+ chatFiles.set(id,pending);
+ pending.catch(()=>{if(chatFiles.get(id)===pending)chatFiles.delete(id);});
+ return pending;
+}
+async function showChatImage(image){
+ try{
+   const asset=await loadChatFile(image.dataset.mediaImage);
+   if(image.isConnected){
+     image.src=asset.url;
+     image.closest('.image-original').href=asset.url;
+   }
+ }catch{if(image.isConnected)image.alt='الصورة مش متاحة';}
+}
+const mediaObserver=typeof IntersectionObserver==='function'
+ ?new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){
+     mediaObserver.unobserve(entry.target);
+     showChatImage(entry.target);
+   }
+ },{root:messages,rootMargin:'45px'}):null;
+function bindChatFiles(){
+ const active=new Set(state?.chat.map(entry=>entry.mediaId).filter(Boolean));
+ for(const [id,task] of chatFiles){
+   if(!active.has(id)){
+     chatFiles.delete(id);
+     task.then(file=>URL.revokeObjectURL(file.url)).catch(()=>{});
+   }
+ }
+ if(openDialog!==chatbox)return;
+ mediaObserver?.disconnect();
+ for(const image of messages.querySelectorAll('img[data-media-image]:not([src])')){
+   if(mediaObserver)mediaObserver.observe(image);else showChatImage(image);
+ }
+}
+async function showChatVideo(button){
+ const id=button.dataset.video;
+ button.disabled=true;
+ button.textContent='بنفتح الفيديو…';
+ try{
+   const file=await loadChatFile(id);
+   if(!button.isConnected)return;
+   const player=document.createElement('video');
+   player.controls=true;
+   player.playsInline=true;
+   player.preload='metadata';
+   player.src=file.url;
+   player.setAttribute('aria-label','فيديو في الشات');
+   const download=document.createElement('a');
+   download.href=file.url;
+   download.download='lammet-leab.'+({ 'video/webm':'webm','video/quicktime':'mov'}[file.type]??'mp4');
+   download.className='media-download';
+   download.textContent='نزّل الفيديو';
+   button.replaceWith(player,download);
+ }catch{
+   button.disabled=false;
+   button.textContent='جرّب تفتح الفيديو تاني';
+ }
+}
+function messageActions(entry,own){
+ if(!own||!Number.isSafeInteger(entry.id))return '';
+ return '<details class="message-menu"><summary aria-label="خيارات رسالتك">⋯</summary>'+
+   '<button type="button" data-delete="'+entry.id+'">حذف للجميع</button></details>';
+}
+
+const photoShelf=document.querySelector('#photo-shelf');
+const photoInput=document.querySelector('#sticker-file');
+const photoURLs=new Map();
+const stickerEncodedLimit=__STICKER_LIMIT__;
+let personalStickers=[];
+try{
+ const collection=JSON.parse(localStorage.getItem('eshara:stickers')??'[]');
+ if(Array.isArray(collection))personalStickers=collection.filter(x=>typeof x==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+=*$/.test(x)).slice(0,12);
+}catch{}
+function keepStickers(){
+ try{localStorage.setItem('eshara:stickers',JSON.stringify(personalStickers));return true;}
+ catch{return false;}
+}
+function renderShelf(){
+ photoShelf.innerHTML=personalStickers.length?personalStickers.map((data,index)=>
+   '<div class="sticker-tile"><button type="button" data-photo="'+index+'" aria-label="ابعت الملصق '+digit(index+1)+'"><img src="'+safe(data)+'" alt=""></button>'+
+   '<button type="button" class="remove-sticker" data-remove-photo="'+index+'" aria-label="احذف الملصق '+digit(index+1)+'">×</button></div>').join('')
+   :'<p class="empty-stickers">اختار صورة أو الصق قصاصة جاهزة. هتظهر هنا وتقدر تستخدمها تاني.</p>';
+}
+async function prepareSticker(file){
+ if(!file||file.size>15*1024*1024)throw Error('اختار صورة حجمها أقل من ١٥ ميجا.');
+ const url=URL.createObjectURL(file);
+ try{
+   const image=new Image();
+   image.src=url;
+   await image.decode();
+   if(!image.naturalWidth||!image.naturalHeight)throw Error();
+   const canvas=document.createElement('canvas');
+   const context=canvas.getContext('2d');
+   const max=Math.max(image.naturalWidth,image.naturalHeight);
+
+   for(const size of new Set([512,448,384,320,256,192].map(size=>Math.min(size,max)))){
+     const scale=size/max;
+     canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+     context.imageSmoothingQuality='high';
+     context.drawImage(image,0,0,canvas.width,canvas.height);
+     for(const quality of [.94,.86,.76]){
+       const data=canvas.toDataURL('image/webp',quality);
+       if(data.length-data.indexOf(',')-1<=stickerEncodedLimit)return data;
+       if(!data.startsWith('data:image/webp;'))break;
+     }
+   }
+   throw Error('الصورة معقدة وحجمها كبير. جرّب قصاصة أصغر.');
+ }finally{URL.revokeObjectURL(url);}
+}
+function savedStickerData(file){
+ if(!['image/webp','image/png'].includes(file.type)||Math.ceil(file.size/3)*4>stickerEncodedLimit)return null;
+ return new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(reader.error);
+   reader.readAsDataURL(file);
+ });
+}
+function openStickerInShelf(index){
+ if(openDialog!==chatbox)return;
+ setStickerPanel(true);
+ showStickerTab('photos');
+ const previous=photoShelf.querySelector('[aria-current]');
+ previous?.removeAttribute('aria-current');
+ const button=photoShelf.querySelector('[data-photo="'+index+'"]');
+ if(button){
+   button.setAttribute('aria-current','true');
+   button.focus({preventScroll:true});
+   button.scrollIntoView({block:'nearest'});
+ }
+}
+async function addPhoto(file,fromChat=false){
+ if(!file)return;
+ try{
+   const original=await savedStickerData(file);
+   const data=original&&(fromChat||personalStickers.includes(original))?original:await prepareSticker(file);
+   const existing=personalStickers.indexOf(data);
+   if(existing>=0){
+     openStickerInShelf(existing);
+     setFeedback(document.querySelector('#chat-status'),'فتحنا الملصق المحفوظ. دوس عليه عشان تبعته.','info');
+     return;
+   }
+   if(personalStickers.length>=12){showError('مكتبتك فيها ١٢ ملصق. احذف واحد عشان تضيف غيره.');return;}
+   personalStickers.unshift(data);
+   const saved=keepStickers();
+   renderShelf();
+   openStickerInShelf(0);
+   showError(saved?'الملصق جاهز. اضغط عليه عشان تبعته.':'الملصق جاهز للجلسة دي. المتصفح ما قدرش يحفظه.',saved?'success':'info');
+ }catch(error){
+   const message=error instanceof Error&&/^[؀-ۿ]/.test(error.message)?error.message:'الصورة ما اتفتحتش. جرّب PNG أو WebP أو صورة عادية.';
+   setFeedback(document.querySelector('#chat-status'),message);
+ }
+}
+function setStickerPanel(open){
+ stickerPicker.hidden=!open;
+ stickerToggle.setAttribute('aria-expanded',String(open));
+ if(open)document.querySelector('#chat').elements.message.blur();
+}
+function showStickerTab(name){
+ for(const tab of stickerPicker.querySelectorAll('[data-sticker-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.stickerTab===name));
+ document.querySelector('#photo-panel').hidden=name!=='photos';
+ document.querySelector('#emoji-shelf').hidden=name!=='emoji';
+}
+async function readRoomSticker(id){
+ const response=await apiRequest('sticker-image',{imageId:id});
+ if(!response.ok)await readApiReply(response);
+ const blob=await response.blob();
+ if(!['image/png','image/webp'].includes(blob.type)||!state?.chat.some(entry=>entry.imageId===id))throw new GameReplyError('الملصق مش متاح في الأوضة دي دلوقتي.',404);
+ return blob;
+}
+async function openChatSticker(button){
+ button.disabled=true;
+ button.setAttribute('aria-busy','true');
+ try{await addPhoto(await readRoomSticker(button.dataset.openSticker),true);}
+ catch(error){setFeedback(document.querySelector('#chat-status'),userFacingError(error,'لو كنت حفظت الملصق قبل كده، افتح «ملصقاتك» واختاره من هناك.'));}
+ finally{button.disabled=false;button.removeAttribute('aria-busy');}
+}
+function bindPhotoImages(){
+ if(openDialog!==chatbox)return;
+ const visible=new Set(state.chat.filter(entry=>entry.imageId).map(entry=>entry.imageId));
+ for(const [id,url] of photoURLs){
+   if(!visible.has(id)&&url){URL.revokeObjectURL(url);photoURLs.delete(id);}
+ }
+ for(const img of messages.querySelectorAll('img[data-image-id]')){
+   const id=img.dataset.imageId;
+   if(!visible.has(id))continue;
+   if(photoURLs.has(id)){
+     const source=photoURLs.get(id);
+     if(source&&img.src!==source)img.src=source;
+     continue;
+   }
+   photoURLs.set(id,null);
+   readRoomSticker(id).then(blob=>{
+     photoURLs.set(id,URL.createObjectURL(blob));
+     bindPhotoImages();
+   }).catch(()=>photoURLs.delete(id));
+ }
+}
+
+let openDialog=null, readChat=0, recipientMarkup='', lastRoom='', recent=[];
+try{
+ lastRoom=localStorage.getItem('eshara:last-room')??'';
+ const saved=JSON.parse(localStorage.getItem('eshara:recent')??'[]');
+ if(Array.isArray(saved))recent=saved.slice(-240);
+}catch{}
+function remember(s){
+ if(!Array.isArray(s.recent))return;
+ if(recent.length===s.recent.length&&recent.every((item,i)=>item===s.recent[i]))return;
+ recent=s.recent;
+ try{localStorage.setItem('eshara:recent',JSON.stringify(recent));}catch{}
+}
+if(history.state?.sheet) history.replaceState(null,'');
+let sheetOpener=null, sheetBackPending=false;
+function openSheet(dialog,opener=document.activeElement){
+ if(openDialog===dialog)return;
+ if(openDialog)openDialog.close();
+ else{
+   sheetOpener=opener;
+   if(!history.state?.sheet&&!sheetBackPending)history.pushState({sheet:true},'');
+ }
+ openDialog=dialog;
+ dialog.querySelector('[data-sheet-connection]').textContent=connectionNotice.textContent;
+ dialog.showModal();
+ if(dialog===chatbox){setStickerPanel(false);drawChat(state);showLatestChat();}
+}
+function dismissSheet(fromHistory=false){
+ if(!openDialog)return;
+ const dialog=openDialog;
+ if(dialog===accountPanel&&emailRequired()&&!fromHistory){
+   setFeedback(accountNotice,'أكّد إيميلك عشان تكمّل، أو سجّل خروج والعب كضيف.','info');
+   return;
+ }
+ openDialog=null;
+ dialog.close();
+ if(sheetOpener?.isConnected&&!sheetOpener.closest('[hidden]')&&!sheetOpener.disabled)sheetOpener.focus({preventScroll:true});
+ sheetOpener=null;
+ if(!fromHistory&&history.state?.sheet&&!sheetBackPending){
+   sheetBackPending=true;
+   history.back();
+ }
+}
+window.addEventListener('popstate',()=>{
+ if(sheetBackPending){
+   sheetBackPending=false;
+   if(openDialog&&!history.state?.sheet)history.pushState({sheet:true},'');
+ }else if(openDialog)dismissSheet(true);
+});
+for(const dialog of document.querySelectorAll('dialog')){
+ const connection=document.createElement('p');
+ connection.dataset.sheetConnection='';
+ connection.setAttribute('role','status');
+ dialog.querySelector('.sheet-head').after(connection);
+ dialog.querySelector('[data-close]').onclick=()=>{
+   if(dialog===accountPanel&&emailRequired())changeAccount({action:'logout'});
+   else dismissSheet();
+ };
+ dialog.addEventListener('cancel',event=>{event.preventDefault();dismissSheet();});
+ const surface=dialog.querySelector('.sheet-inner');
+ const outsideSheet=event=>{
+   const {left,right,top,bottom}=surface.getBoundingClientRect();
+   return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom;
+ };
+ let outsidePress=null;
+ dialog.addEventListener('pointerdown',event=>{
+   if(event.isPrimary&&event.button===0){
+     outsidePress=outsideSheet(event)?{id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+   }
+ });
+ dialog.addEventListener('pointercancel',event=>{if(outsidePress?.id===event.pointerId)outsidePress=null;});
+ dialog.addEventListener('close',()=>{outsidePress=null;});
+ dialog.addEventListener('click',event=>{
+   const press=outsidePress;
+   outsidePress=null;
+   if(press&&outsideSheet(event)&&Math.hypot(event.clientX-press.x,event.clientY-press.y)<12&&openDialog===dialog)dismissSheet();
+ });
+}
+const storageKey=()=> 'eshara:'+invite;
+if(!query.has('join')){
+ try{key=JSON.parse(sessionStorage.getItem(storageKey())??localStorage.getItem(storageKey()));}catch{}
+}
+const safe=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const digit=n=>Number(n).toLocaleString('ar-EG');
+
+const topicLabels=__TOPIC_LABELS__;
+const topicIds=Object.keys(topicLabels);
+let savedWebTopics=[];
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:web-topics')??'[]');
+ if(Array.isArray(saved))savedWebTopics=saved.filter(topic=>topic&&/^wiki-[1-9][0-9]{0,11}$/.test(topic.id)&&typeof topic.title==='string'&&Number.isInteger(topic.count)).slice(0,12);
+}catch{}
+for(const topic of savedWebTopics){topicLabels[topic.id]=topic.title;if(!topicIds.includes(topic.id))topicIds.push(topic.id);}
+const topicDialog=document.querySelector('#topics');
+const topicGrid=document.querySelector('#topic-grid');
+const topicApply=document.querySelector('#topics-apply');
+let selectedTopics=[...topicIds];
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:topics')??'null');
+ if(Array.isArray(saved)&&saved.length)selectedTopics=topicIds.filter(id=>saved.includes(id));
+ if(!selectedTopics.length)selectedTopics=topicIds;
+}catch{}
+function clearTopicForm(all){
+ for(const box of topicGrid.querySelectorAll('input'))box.checked=all;
+ countTopics();
+}
+function countTopics(){
+ const count=topicGrid.querySelectorAll('input:checked').length;
+ topicApply.disabled=count===0;
+ topicApply.textContent=count===topicIds.length?'ثبّت الاختيار · الكل':'ثبّت الاختيار · '+digit(count);
+}
+function renderTopicChoices(selected){
+ topicGrid.innerHTML=topicIds.map(id=>{
+   const input='<input type="checkbox" value="'+id+'" '+(selected.includes(id)?'checked':'')+'><span>'+safe(topicLabels[id])+'</span>';
+   if(!id.startsWith('wiki-'))return '<label class="topic-option">'+input+'</label>';
+   return '<div class="topic-option saved-topic"><label>'+input+'</label><button type="button" data-remove-topic="'+id+'" aria-label="احذف '+safe(topicLabels[id])+' من المحفوظات">×</button></div>';
+ }).join('');
+ countTopics();
+}
+const accountPanel=document.querySelector('#account-panel');
+const accountForm=document.querySelector('#account-form');
+const accountButton=document.querySelector('#account-button');
+const accountMode=document.querySelector('#account-mode');
+const accountSubmit=document.querySelector('#account-submit');
+const accountGender=accountForm.elements.gender;
+const signupEmailField=document.querySelector('#account-signup-email-field');
+const signupEmailInput=accountForm.elements.email;
+const offlineAccount=document.documentElement.hasAttribute('data-local-offline');
+const accountPassword=accountForm.elements.password;
+const accountPasswordToggle=document.querySelector('#account-password-toggle');
+const accountNotice=document.querySelector('#account-notice');
+const accountLogout=document.querySelector('#account-logout');
+const accountDeleteForm=document.querySelector('#account-delete-form');
+const accountDeleteStatus=document.querySelector('#account-delete-status');
+const accountEdit=document.querySelector('#account-edit');
+const accountEditForm=document.querySelector('#account-edit-form');
+const accountPictureEdit=document.querySelector('#account-picture-edit');
+const accountPasswordEdit=document.querySelector('#account-password-edit');
+const accountPasswordForm=document.querySelector('#account-password-form');
+const accountEmailEdit=document.querySelector('#account-email-edit');
+const accountEmailRequestForm=document.querySelector('#account-email-request');
+const accountEmailConfirmForm=document.querySelector('#account-email-confirm');
+const accountEmailStatus=document.querySelector('#account-email-status');
+const accountEmailRetry=document.querySelector('#account-email-retry');
+let accountEmailAvailable=false,accountEmailPending='';
+const accountForgot=document.querySelector('#account-forgot');
+const recoveryPanel=document.querySelector('#account-recovery');
+const recoveryForm=document.querySelector('#account-recovery-form');
+const recoveryFields=document.querySelector('#recovery-fields');
+const recoverySubmit=document.querySelector('#recovery-submit');
+const recoveryResend=document.querySelector('#recovery-resend');
+const recoveryEdit=document.querySelector('#recovery-edit');
+const recoveryNoEmail=document.querySelector('#recovery-no-email');
+const emailNudge=document.querySelector('#account-email-nudge');
+const emailBegin=document.querySelector('#account-email-begin');
+const emailRequired=()=>Boolean(profile&&!profile.email&&accountEmailAvailable);
+const adminIntent=!pagesApiOrigin&&query.get('admin')==='1';
+function promptForEmail(){
+ if(!emailRequired())return false;
+ openSheet(accountPanel,accountButton);
+ accountEmailEdit.open=true;
+ renderAccountEmail();
+ setFeedback(accountNotice,'أكّد إيميلك عشان تكمّل، أو سجّل خروج والعب كضيف.','info');
+ const field=accountEmailPending?accountEmailConfirmForm.elements.code:accountEmailRequestForm.elements.email;
+ field.focus();
+ return true;
+}
+const waitNotice=document.querySelector('#account-wait');
+const waitSeconds=document.querySelector('#account-seconds');
+let recovering=false,recoveryCodeSent=false,accountWaitUntil=0,accountWaitTimer;
+const normalizeCode=value=>value.trim().replace(/[٠-٩]/g,digit=>'٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/[۰-۹]/g,digit=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+function renderAccountWait(){
+ const remaining=Math.max(0,Math.ceil((accountWaitUntil-Date.now())/1000));
+ const waiting=remaining>0;
+ waitNotice.hidden=!waiting;
+ waitSeconds.textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+ accountSubmit.disabled=recoverySubmit.disabled=recoveryResend.disabled=waiting||accountBusy;
+ if(!waiting)clearInterval(accountWaitTimer);
+}
+function startAccountWait(error){
+ if(error?.httpStatus!==429||!Number.isInteger(error.retryAfter)||error.retryAfter<1||error.retryAfter>60)return;
+ accountWaitUntil=Date.now()+1000*error.retryAfter;
+ clearInterval(accountWaitTimer);
+ renderAccountWait();
+ accountWaitTimer=setInterval(renderAccountWait,250);
+}
+function renderRecovery(){
+ recoveryPanel.hidden=!recovering;
+ recoveryFields.hidden=!recoveryCodeSent;
+ for(const field of recoveryFields.querySelectorAll('input')){
+   field.disabled=!recoveryCodeSent;
+   field.required=recoveryCodeSent;
+ }
+ recoveryForm.elements.username.readOnly=recoveryForm.elements.email.readOnly=recoveryCodeSent;
+ recoveryResend.hidden=recoveryEdit.hidden=!recoveryCodeSent;
+ recoverySubmit.textContent=recoveryCodeSent?'احفظ كلمة السر الجديدة':'ابعت كود الاسترجاع';
+ renderAccountWait();
+}
+function leaveRecovery(){
+ recovering=recoveryCodeSent=false;
+ recoveryForm.reset();
+ recoveryNoEmail.open=false;
+ renderAccount();
+}
+
+const accountNameEdit=document.querySelector('#account-name-edit');
+const legacyNameForm=document.querySelector('#legacy-name-form');
+const legacyNameStatus=document.querySelector('#legacy-name-status');
+const needsNewUsername=()=>Boolean(profile&&!/^[A-Za-z0-9_-]{3,22}$/.test(profile.username));
+const avatarForm=document.querySelector('#account-avatar-form');
+const avatarRemove=document.querySelector('#account-photo-remove');
+const avatarStatus=document.querySelector('#account-photo-status');
+const avatarPreview=document.querySelector('#account-photo-preview');
+const avatarFigure=document.querySelector('#account-photo-figure');
+const avatarCaption=document.querySelector('#account-photo-caption');
+const avatarSave=avatarForm.querySelector('[type=submit]');
+let avatarDraft=null,avatarDraftUrl='',avatarSelection=0;
+function clearAvatarDraft(){
+ avatarSelection++;
+ avatarDraft=null;
+ if(avatarDraftUrl)URL.revokeObjectURL(avatarDraftUrl);
+ avatarDraftUrl='';
+ avatarSave.disabled=true;
+}
+function renderAvatarPreview(){
+ const src=avatarDraftUrl||(profile?.avatar?avatarImageUrl(profile.avatar):'');
+ avatarFigure.hidden=!src;
+ if(src&&avatarPreview.getAttribute('src')!==src)avatarPreview.src=src;
+ if(!src)avatarPreview.removeAttribute('src');
+ avatarPreview.alt=avatarDraft?'معاينة الصورة الجديدة':'صورة حسابك الحالية';
+ avatarCaption.textContent=avatarDraft?'معاينة الصورة الجديدة · اضغط احفظ الصورة عشان تستبدلها':'صورة حسابك الحالية';
+}
+let registering=false;
+let accountBusy=false;
+function showAccountPassword(visible){
+ accountPassword.type=visible?'text':'password';
+ accountPasswordToggle.textContent=visible?'إخفاء':'إظهار';
+ accountPasswordToggle.setAttribute('aria-label',visible?'إخفاء كلمة السر':'إظهار كلمة السر');
+}
+accountPasswordToggle.onclick=()=>showAccountPassword(accountPassword.type==='password');
+accountPanel.addEventListener('close',()=>{
+ showAccountPassword(false);
+ if(recovering)leaveRecovery();
+ for(const field of accountPanel.querySelectorAll('#account-profile input[type=password]'))field.value='';
+});
+showAccountPassword(false);
+function renderAccount(){
+ resetSocial();
+ accountButton.textContent=profile?'حسابي':'دخول';
+ accountForm.hidden=accountMode.hidden=Boolean(profile)||recovering;
+ accountForgot.hidden=Boolean(profile)||registering||recovering;
+ document.querySelector('#forgot-email-note').hidden=accountForgot.hidden;
+ accountPanel.querySelector('[data-close]').textContent=emailRequired()?'سجّل خروج':'رجوع';
+ renderRecovery();
+ document.querySelector('#account-profile').hidden=!profile;
+ document.querySelector('#account-identity').innerHTML=profile?'<bdi>'+safe(profile.username)+'</bdi>':'';
+ document.querySelector('#account-hero-avatar').innerHTML=profile?avatarMarkup(profile.avatar,profile.username):'';
+ document.querySelector('#account-gender-current').textContent=({male:'ذكر',female:'أنثى',unsure:'مش متأكد'}[profile?.gender]??'');
+ if(needsNewUsername())accountNameEdit.open=true;
+ avatarRemove.hidden=!profile?.avatar;
+ if(profile&&!accountEdit.open)accountEditForm.elements.gender.value=profile.gender;
+ if(!profile){
+   for(const section of [accountNameEdit,accountPictureEdit,accountEdit,accountPasswordEdit,accountEmailEdit,accountDeleteForm.closest('details')])section.open=false;
+   for(const form of [legacyNameForm,avatarForm,accountEditForm,accountPasswordForm,accountEmailRequestForm,accountEmailConfirmForm,accountDeleteForm])form.reset();
+   for(const status of document.querySelectorAll('#account-profile .feedback-box'))status.textContent='';
+   accountEmailPending='';
+   clearAvatarDraft();
+ }
+ renderAvatarPreview();
+ renderAccountEmail();
+ document.querySelector('#account-gender-field').hidden=!registering;
+ accountGender.disabled=!registering;
+ accountGender.required=registering;
+ document.querySelector('#account-title').textContent=profile?'حسابك':recovering?'استرجاع كلمة السر':registering?'إنشاء حساب جديد':'تسجيل الدخول';
+ const requiresSignupEmail=registering&&!offlineAccount;
+ signupEmailField.hidden=signupEmailInput.disabled=!requiresSignupEmail;
+ signupEmailInput.required=requiresSignupEmail;
+ document.querySelector('#account-register-note').hidden=!requiresSignupEmail;
+ document.querySelector('#username-help').textContent=registering
+   ?'اختار اسم جديد مش مستخدم قبل كده. من ٣ لـ٢٢ خانة: حروف إنجليزي، أرقام 0–9، أو _ و -، من غير مسافات. الكابتل والسمول نفس الاسم. مثال: Tarek_7'
+   :'اكتب اسم المستخدم اللي سجلت بيه.';
+ document.querySelector('#password-help').textContent=registering
+   ?'من ٥ لـ١٢٨ خانة. ينفع عربي أو إنجليزي، وأرقام أو رموز لو حبيت. مفيش شرط كابتل أو سمول، لكن وقت الدخول لازم تكتبها بنفس الحروف بالضبط.'
+   :'اكتب كلمة السر بالضبط زي ما عملتها.';
+ accountPassword.autocomplete=registering?'new-password':'current-password';
+ accountSubmit.textContent=registering?'اعمل الحساب':'سجّل دخول';
+ accountMode.textContent=registering?'عندي حساب':'اعمل حساب جديد';
+ const playerName=screen.querySelector('#name');
+ if(playerName){
+   if(profile||playerName.readOnly)playerName.value=profile?.username??'';
+   playerName.readOnly=Boolean(profile);
+ }
+}
+async function accountAction(body){
+ const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+ const response=await apiFetch('/account',{...options,signal:AbortSignal.timeout?.(12000)});
+ return readApiReply(response);
+}
+function acceptAccountReply(result,action){
+ if(!Object.hasOwn(result,'profile'))throw new GameReplyError('',502);
+ if(typeof result.emailLinkAvailable==='boolean')accountEmailAvailable=result.emailLinkAvailable;
+ if(pagesApiOrigin&&['register','login','logout','account-delete'].includes(action))pagesSession=result.sessionToken??null;
+ return result.profile;
+}
+async function accountRequest(body){
+ return acceptAccountReply(await accountAction(body),body?.action);
+}
+function renderAccountEmail(){
+ const current=document.querySelector('#account-email-current');
+ emailNudge.hidden=!profile||Boolean(profile.email)||!accountEmailAvailable||accountEmailEdit.open;
+ if(profile?.email){
+   const address=document.createElement('bdi');
+   address.dir='ltr';
+   address.textContent=profile.email;
+   current.replaceChildren(address);
+ }else current.textContent='مفيش إيميل مربوط';
+ document.querySelector('#account-email-unavailable').hidden=accountEmailAvailable;
+ document.querySelector('#account-email-pending').textContent=accountEmailPending;
+ accountEmailRequestForm.hidden=!accountEmailAvailable||Boolean(accountEmailPending);
+ accountEmailConfirmForm.hidden=!accountEmailAvailable||!accountEmailPending;
+ const previous=document.querySelector('#previous-email-field');
+ previous.hidden=!profile?.email;
+ previous.querySelector('input').disabled=previous.hidden;
+ previous.querySelector('input').required=!previous.hidden;
+}
+async function submitAccountEmail(form,action){
+ if(accountBusy||!profile||!accountEmailAvailable)return;
+ const payload=Object.fromEntries(new FormData(form));
+ if(action==='email-confirm'){
+   payload.code=normalizeCode(payload.code);
+   if(payload.previousCode)payload.previousCode=normalizeCode(payload.previousCode);
+   if(!/^\d{6}$/.test(payload.code)){
+     setFeedback(accountEmailStatus,'اكتب كود التأكيد المكوّن من ٦ أرقام.');
+     form.elements.code.focus();
+     return;
+   }
+ }
+ accountBusy=true;
+ const button=form.querySelector('[type=submit]');
+ button.disabled=accountEmailRetry.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ setFeedback(accountEmailStatus,action==='email-request'?'بنبعت كود التأكيد…':'بنتأكد من الكود…','info');
+ try{
+   const result=await accountAction({action,...payload});
+   if(action==='email-request'){
+     if(result.sent!==true)throw new GameReplyError('',502);
+     accountEmailPending=payload.email.trim();
+     accountEmailConfirmForm.reset();
+     renderAccountEmail();
+     setFeedback(accountEmailStatus,'');
+     if(accountPanel.open&&accountEmailEdit.open)accountEmailConfirmForm.elements.code.focus();
+   }else{
+     if(typeof result.profile?.email!=='string')throw new GameReplyError('',502);
+     profile={...profile,...result.profile};
+     accountEmailPending='';
+     accountEmailRequestForm.reset();
+     accountEmailConfirmForm.reset();
+     renderAccount();
+     setFeedback(accountEmailStatus,'الإيميل اتأكد واتربط بحسابك.','success');
+     if(adminIntent){location.assign('/admin');return;}
+     if(accountPanel.open&&accountEmailEdit.open)accountEmailEdit.querySelector('summary').focus();
+   }
+ }catch(error){
+   setFeedback(accountEmailStatus,userFacingError(error));
+ }finally{
+   accountBusy=false;
+   button.disabled=accountEmailRetry.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+}
+for(const [form,action] of [[accountEmailRequestForm,'email-request'],[accountEmailConfirmForm,'email-confirm']]){
+ form.onsubmit=event=>{event.preventDefault();submitAccountEmail(form,action);};
+}
+accountEmailRetry.onclick=()=>{
+ accountEmailPending='';
+ accountEmailConfirmForm.reset();
+ setFeedback(accountEmailStatus,'');
+ renderAccountEmail();
+ accountEmailRequestForm.elements.email.focus();
+};
+async function changeAccount(payload){
+ if(accountBusy||(payload.action!=='logout'&&Date.now()<accountWaitUntil))return;
+ accountBusy=true;
+ accountSubmit.disabled=accountLogout.disabled=accountMode.disabled=true;
+ const activeButton=payload.action==='logout'?accountLogout:accountSubmit;
+ activeButton.setAttribute('aria-busy','true');
+ accountNotice.textContent='';
+ try{
+   const result=await accountAction(payload);
+   profile=acceptAccountReply(result,payload.action);
+   const signup=(payload.action==='register'&&emailRequired())?result.signupEmailVerification:null;
+   if(typeof signup?.email==='string'){
+     accountEmailRequestForm.elements.email.value=signup.email;
+     accountEmailPending=signup.sent===true?signup.email:'';
+   }
+   accountForm.reset();
+   registering=false;
+   renderAccount();
+   if(signup?.sent===false)setFeedback(accountEmailStatus,'الحساب اتعمل، بس الكود ما اتبعتش. اضغط «ابعت كود التأكيد» عشان تحاول تاني.');
+   if(adminIntent&&payload.action==='login'&&profile&&!emailRequired()){
+     location.assign('/admin');
+     return;
+   }
+   if(openDialog===accountPanel){
+     if(promptForEmail())return;
+     if(adminIntent&&payload.action==='logout')accountForm.elements.username.focus();
+     else if(needsNewUsername())legacyNameForm.elements.username.focus();
+     else dismissSheet();
+   }
+ }catch(error){
+   startAccountWait(error);
+   if(error.code==='signup-email-invalid'){
+     signupEmailInput.setAttribute('aria-invalid','true');
+     signupEmailInput.focus();
+   }
+   setFeedback(accountNotice,userFacingError(error,'حاول تاني من نفس الشاشة.'));
+   if(openDialog===accountPanel)accountNotice.scrollIntoView({block:'nearest'});
+ }finally{
+   accountBusy=false;
+   activeButton.removeAttribute('aria-busy');
+   accountLogout.disabled=accountMode.disabled=false;
+   renderAccountWait();
+ }
+}
+accountButton.onclick=()=>{accountNotice.textContent='';openSheet(accountPanel,accountButton);};
+accountMode.onclick=()=>{
+ registering=!registering;
+ accountNotice.textContent='';
+ for(const field of accountForm.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
+ showAccountPassword(false);
+ renderAccount();
+ accountForm.elements.username.focus();
+};
+emailBegin.onclick=()=>{
+ accountEmailEdit.open=true;
+ renderAccountEmail();
+ const field=accountEmailPending?accountEmailConfirmForm.elements.code:accountEmailRequestForm.elements.email;
+ field.focus();
+};
+accountEmailEdit.addEventListener('toggle',renderAccountEmail);
+document.querySelector('#account-email-later').onclick=()=>changeAccount({action:'logout'});
+accountForgot.onclick=()=>{
+ if(accountBusy)return;
+ recovering=true;
+ registering=false;
+ recoveryForm.elements.username.value=accountForm.elements.username.value;
+ accountNotice.textContent='';
+ accountForm.elements.password.value='';
+ renderAccount();
+ (recoveryForm.elements.username.value?recoveryForm.elements.email:recoveryForm.elements.username).focus();
+};
+function backToAccountLogin(){
+ if(accountBusy)return;
+ leaveRecovery();
+ accountNotice.textContent='';
+ accountForgot.focus();
+}
+for(const id of ['recovery-cancel','recovery-login'])document.querySelector('#'+id).onclick=backToAccountLogin;
+recoveryEdit.onclick=()=>{
+ if(accountBusy)return;
+ recoveryCodeSent=false;
+ for(const name of ['code','newPassword','repeatPassword'])recoveryForm.elements[name].value='';
+ setFeedback(accountNotice,'');
+ renderRecovery();
+ recoveryForm.elements.username.focus();
+};
+async function recoverPassword(resend=false){
+ if(!recovering||accountBusy||Date.now()<accountWaitUntil)return;
+ const {username,email,code,newPassword,repeatPassword}=Object.fromEntries(new FormData(recoveryForm));
+ const requestCode=resend||!recoveryCodeSent;
+ if(!requestCode&&newPassword!==repeatPassword){
+   setFeedback(accountNotice,'كلمتي السر مختلفتين. اكتب نفس كلمة السر في الخانتين.');
+   recoveryForm.elements.repeatPassword.focus();
+   return;
+ }
+ accountBusy=true;
+ renderAccountWait();
+ setFeedback(accountNotice,requestCode?'بنبعت كود الاسترجاع…':'بنتأكد من الكود…','info');
+ try{
+   const result=await accountAction(requestCode?{action:'password-reset-request',username,email}:{action:'password-reset-confirm',username,email,code:normalizeCode(code),newPassword});
+   if(!recovering)return;
+   if(requestCode&&result.sent===true){
+     recoveryCodeSent=true;
+     renderRecovery();
+     setFeedback(accountNotice,'الكود هيوصل لو الاسم والإيميل متطابقين مع حساب مؤكد. لو البيانات مختلفة، اختار «صحّح الاسم أو الإيميل».','info');
+     recoveryForm.elements.code.focus();
+   }else if(!requestCode&&result.reset===true){
+     leaveRecovery();
+     accountForm.elements.username.value=username;
+     setFeedback(accountNotice,'كلمة السر اتغيّرت. سجّل دخول بكلمة السر الجديدة.','success');
+     accountPassword.focus();
+   }else throw new GameReplyError('',502);
+ }catch(error){
+   if(recovering){startAccountWait(error);setFeedback(accountNotice,userFacingError(error));}
+ }finally{
+   accountBusy=false;
+   renderAccountWait();
+ }
+}
+recoveryForm.onsubmit=event=>{event.preventDefault();recoverPassword();};
+recoveryResend.onclick=()=>recoverPassword(true);
+accountForm.onsubmit=event=>{
+ event.preventDefault();
+ changeAccount({action:registering?'register':'login',...Object.fromEntries(new FormData(accountForm))});
+};
+accountLogout.onclick=()=>changeAccount({action:'logout'});
+accountDeleteForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(accountBusy||!profile)return;
+ accountBusy=true;
+ const button=accountDeleteForm.querySelector('[type=submit]');
+ button.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ setFeedback(accountDeleteStatus,'بنحذف الحساب…','info');
+ try{
+   const result=await accountAction({action:'account-delete',currentPassword:accountDeleteForm.elements.currentPassword.value,confirm:accountDeleteForm.elements.confirm.checked});
+   if(result.deleted!==true||result.profile!==null)throw new GameReplyError('',502);
+   profile=acceptAccountReply(result,'account-delete');
+   try{
+     if(invite){localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());}
+     localStorage.removeItem('eshara:last-room');
+   }catch{}
+   invite='';key=null;state=null;lastRoom='';
+   history.replaceState(history.state,'',location.pathname);
+   accountDeleteForm.reset();
+   renderAccount();
+   draw();
+   setFeedback(accountNotice,'حسابك اتحذف واتقفلت جلساتك.','success');
+ }catch(error){
+   startAccountWait(error);
+   setFeedback(accountDeleteStatus,userFacingError(error));
+ }finally{
+   accountBusy=false;
+   button.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+   renderAccountWait();
+ }
+};
+
+async function avatarJpeg(file){
+ if(!file)throw new GameReplyError('اختار صورة الأول.',400);
+ if(file.size>10*1024*1024)throw new GameReplyError('اختار صورة أصغر من ١٠ ميجابايت.',413);
+ let image;
+ try{image=await createImageBitmap(file);}
+ catch{throw new GameReplyError('الصورة دي مش بتتفتح. جرّب JPG أو PNG.',400);}
+ try{
+   const canvas=document.createElement('canvas');
+   const size=Math.min(image.width,image.height);
+   canvas.width=canvas.height=Math.min(320,size);
+   canvas.getContext('2d',{alpha:false}).drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,canvas.width,canvas.height);
+   for(const quality of [.90,.78,.63]){
+     const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+     if(jpeg?.size<=70*1024)return jpeg;
+   }
+   throw new GameReplyError('الصورة كبيرة بعد التصغير. جرّب واحدة تانية.',413);
+ }finally{image.close();}
+}
+async function saveAvatar(remove){
+ if(accountBusy||!profile||(!remove&&!avatarDraft))return;
+ accountBusy=true;
+ const button=remove?avatarRemove:avatarSave;
+ for(const control of avatarForm.elements)control.disabled=true;
+ accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ avatarStatus.dataset.kind='info';
+ avatarStatus.textContent='بنحفظ الصورة…';
+ try{
+   const body=remove?undefined:avatarDraft;
+   const response=await apiFetch('/account/avatar',{
+     method:remove?'DELETE':'POST',body,signal:AbortSignal.timeout(12000),
+     ...(body?{headers:{'Content-Type':'image/jpeg'}}:{})
+   });
+   const data=await readApiReply(response);
+   if(!Object.hasOwn(data,'avatar'))throw new GameReplyError('',502);
+   profile={...profile,avatar:data.avatar};
+   avatarForm.reset();
+   clearAvatarDraft();
+   renderAccount();
+   avatarStatus.dataset.kind='success';
+   avatarStatus.textContent=remove?'الصورة اتشالت.':'صورتك اتحفظت.';
+ }catch(error){setFeedback(avatarStatus,userFacingError(error));}
+ finally{
+   accountBusy=false;
+   for(const control of avatarForm.elements)control.disabled=false;
+   avatarSave.disabled=!avatarDraft;
+   accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+}
+avatarForm.elements.photo.onchange=async event=>{
+ const file=event.target.files[0];
+ clearAvatarDraft();
+ renderAvatarPreview();
+ if(!file){setFeedback(avatarStatus,'');return;}
+ const selection=avatarSelection;
+ setFeedback(avatarStatus,'بنجهّز المعاينة…','info');
+ try{
+   const jpeg=await avatarJpeg(file);
+   if(selection!==avatarSelection||!profile)return;
+   avatarDraftUrl=URL.createObjectURL(jpeg);
+   avatarDraft=jpeg;
+   avatarSave.disabled=false;
+   renderAvatarPreview();
+   setFeedback(avatarStatus,'');
+ }catch(error){if(selection===avatarSelection)setFeedback(avatarStatus,userFacingError(error));}
+};
+avatarForm.onsubmit=event=>{event.preventDefault();saveAvatar(false);};
+avatarRemove.onclick=()=>saveAvatar(true);
+legacyNameForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(accountBusy||!profile)return;
+ accountBusy=true;
+ const button=legacyNameForm.querySelector('[type=submit]');
+ button.disabled=accountLogout.disabled=true;
+ button.setAttribute('aria-busy','true');
+ legacyNameStatus.textContent='';
+ try{
+   profile=await accountRequest({action:'profile-rename',...Object.fromEntries(new FormData(legacyNameForm))});
+   legacyNameForm.reset();
+   renderAccount();
+   accountNameEdit.open=false;
+   accountNotice.dataset.kind='success';
+   accountNotice.textContent='اسم المستخدم اتحدّث. استخدم الاسم الجديد في تسجيل الدخول.';
+ }catch(error){
+   setFeedback(legacyNameStatus,userFacingError(error));
+   if(error.code==='username-taken'){
+     legacyNameForm.elements.username.setAttribute('aria-invalid','true');
+     legacyNameForm.elements.username.focus({preventScroll:true});
+   }
+ }finally{
+   accountBusy=false;
+   button.disabled=accountLogout.disabled=false;
+   button.removeAttribute('aria-busy');
+ }
+};
+for(const [form,statusId,success] of [
+ [accountEditForm,'account-edit-status','الوصف اتحفظ.'],
+ [accountPasswordForm,'profile-password-status','كلمة السر اتغيّرت. استخدم الكلمة الجديدة في تسجيل الدخول.']
+]){
+ const status=document.querySelector('#'+statusId);
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   if(accountBusy||!profile)return;
+   const fields=Object.fromEntries(new FormData(form));
+   accountBusy=true;
+   const button=form.querySelector('[type=submit]');
+   button.disabled=accountLogout.disabled=true;
+   button.setAttribute('aria-busy','true');
+   setFeedback(status,'بنحفظ التعديل…','info');
+   try{
+     profile={...profile,...await accountRequest({action:'profile-edit',gender:profile.gender,...fields})};
+     if(form===accountPasswordForm)form.reset();
+     renderAccount();
+     setFeedback(status,success,'success');
+   }catch(error){setFeedback(status,userFacingError(error));}
+   finally{
+     accountBusy=false;
+     button.disabled=accountLogout.disabled=false;
+     button.removeAttribute('aria-busy');
+   }
+ };
+}
+window.addEventListener('pageshow',async()=>{
+ if(accountBusy)return;
+ try{
+   const found=await accountRequest();
+   if(!accountBusy){
+     profile=found;
+     renderAccount();
+     if(!promptForEmail()&&adminIntent){
+       openSheet(accountPanel,accountButton);
+       if(profile)setFeedback(accountNotice,'لوحة الإدارة محتاجة تسجيل دخول حديث بحساب المدير. سجّل خروج وادخل تاني.','info');
+     }
+   }
+ }catch{}
+});
+__SOCIAL_CLIENT__
+function openTopics(opener){renderTopicChoices(selectedTopics);openSheet(topicDialog,opener);}
+document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
+document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
+topicGrid.onchange=countTopics;
+topicApply.onclick=()=>{
+ selectedTopics=Array.from(topicGrid.querySelectorAll('input:checked'),box=>box.value);
+ try{localStorage.setItem('eshara:topics',JSON.stringify(selectedTopics));}catch{}
+ const label=document.querySelector('#topic-button span');
+ if(label)label.textContent=topicSelectionLabel();
+ dismissSheet();
+};
+function topicSelectionLabel(){
+ if(selectedTopics.length===topicIds.length)return 'الكل';
+ if(selectedTopics.length===1)return topicLabels[selectedTopics[0]];
+ return digit(selectedTopics.length)+' مواضيع';
+}
+
+let wikiBusy=false;
+function wikiMessage(text,kind='info'){
+ setFeedback(document.querySelector('#wiki-status'),text,kind);
+}
+function selectedInDrawer(){
+ return Array.from(topicGrid.querySelectorAll('input:checked'),box=>box.value);
+}
+function saveWebTopics(){
+ try{localStorage.setItem('eshara:web-topics',JSON.stringify(savedWebTopics));}catch{}
+}
+document.querySelector('#wiki-search-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(wikiBusy)return;
+ const form=event.currentTarget;
+ const results=document.querySelector('#wiki-results');
+ const query=String(new FormData(form).get('query')).trim();
+ wikiBusy=true;
+ form.querySelector('button').disabled=true;
+ results.replaceChildren();
+ wikiMessage('بندور في ويكيبيديا العربية…');
+ try{
+   const data=await api('topic-search',{query});
+   wikiMessage(data.results.length?'اختار موضوع نحضّر له أسئلة.':'مفيش نتائج قريبة. جرّب اسم موضوع أوسع.');
+   results.innerHTML=data.results.map(result=>'<button type="button" class="wiki-result" data-wiki-page="'+result.id+'"><strong>'+safe(result.title)+'</strong>'+
+     (result.snippet?'<small>'+safe(result.snippet)+'</small>':'')+'</button>').join('');
+ }catch(error){
+   wikiMessage(userFacingError(error,'جرّب البحث تاني.'),'error');
+ }finally{wikiBusy=false;form.querySelector('button').disabled=false;}
+});
+document.querySelector('#wiki-results').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-wiki-page]');
+ if(!button||wikiBusy)return;
+ const pageId=Number(button.dataset.wikiPage);
+ if(savedWebTopics.length>=12&&!savedWebTopics.some(topic=>topic.id==='wiki-'+pageId)){
+   wikiMessage('عندك ١٢ موضوع محفوظ. احذف واحد عشان تضيف موضوع جديد.');
+   return;
+ }
+ wikiBusy=true;button.disabled=true;
+ wikiMessage('بنقرأ المصادر ونجهّز أسئلة…');
+ try{
+   const {topic}=await api('topic-import',{pageId});
+   const checked=selectedInDrawer();
+   savedWebTopics=[topic,...savedWebTopics.filter(item=>item.id!==topic.id)];
+   topicLabels[topic.id]=topic.title;
+   if(!topicIds.includes(topic.id))topicIds.push(topic.id);
+   saveWebTopics();
+   renderTopicChoices([...checked,topic.id]);
+   wikiMessage('اتحفظ «'+topic.title+'» واتختار للماتش. جاهز بـ '+digit(topic.count)+' سؤال.');
+ }catch(error){
+   wikiMessage(userFacingError(error,'جرّب اختيار الموضوع تاني.'),'error');
+ }finally{wikiBusy=false;button.disabled=false;}
+});
+topicGrid.addEventListener('click',event=>{
+ const button=event.target.closest('[data-remove-topic]');
+ if(!button)return;
+ const id=button.dataset.removeTopic;
+ const checked=selectedInDrawer().filter(key=>key!==id);
+ savedWebTopics=savedWebTopics.filter(topic=>topic.id!==id);
+ topicIds.splice(topicIds.indexOf(id),1);
+ delete topicLabels[id];
+ selectedTopics=selectedTopics.filter(key=>key!==id);
+ if(!selectedTopics.length)selectedTopics=[...topicIds];
+ try{localStorage.setItem('eshara:topics',JSON.stringify(selectedTopics));}catch{}
+ saveWebTopics();renderTopicChoices(checked);
+});
+
+const pushDialog=document.querySelector('#notifications');
+const pushSwitch=document.querySelector('#push-switch');
+const pushStatus=document.querySelector('#push-status');
+const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+let pushManager=null, serverPushKey=null, pushKnown=false, pushBusy=false;
+let pushAutoAttempt='', registeredPushRoom='';
+function pushPreference(room=invite){
+ try{return localStorage.getItem('eshara:push:'+room);}catch{return null;}
+}
+function pushEnabled(){
+ return Boolean(invite&&registeredPushRoom===invite&&pushPreference()!=='off');
+}
+
+let devicePushEndpoint='', presenceAt=0, presenceRoom='', presenceStamp=0;
+function publishPresence(visible,force=false){
+ if(!devicePushEndpoint||!key||!invite||!pushEnabled())return;
+ const now=Date.now();
+ if(!force&&presenceRoom===invite&&now-presenceAt<23000)return;
+ presenceRoom=invite;presenceAt=now;
+ presenceStamp=Math.max(now,presenceStamp+1);
+ const stamp=presenceStamp;
+ apiFetch('/api',{
+   method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+   body:JSON.stringify({action:'push-presence',id:invite,token:key,endpoint:devicePushEndpoint,visible,stamp})
+ }).catch(()=>{if(presenceStamp===stamp)presenceAt=0;});
+}
+window.addEventListener('pagehide',()=>publishPresence(false,true));
+window.addEventListener('pageshow',()=>publishPresence(!document.hidden,true));
+
+function updatePushUi(){
+ pushStatus.dataset.kind='info';
+ const turnedOn=pushEnabled();
+ pushSwitch.textContent=turnedOn?'اقفل التنبيهات':'فعّل التنبيهات';
+ pushSwitch.disabled=!pushManager||!serverPushKey||pushBusy||!state;
+ if(!pushSupported){
+   pushStatus.textContent='لو على iPhone، ضيف اللعبة للشاشة الرئيسية وافتحها من الأيقونة عشان تقدر تفعّل التنبيهات.';
+ }else if(Notification.permission==='denied'){
+   pushStatus.textContent='المتصفح مانع التنبيهات. اسمح بيها من إعدادات الموقع.';
+ }else if(!pushKnown){
+   pushStatus.textContent='بنتأكد إن التنبيهات متاحة…';
+ }else if(!serverPushKey){
+   pushStatus.textContent='التنبيهات مش متاحة حاليًا.';
+ }else{
+   pushStatus.textContent=turnedOn?'هننبّهك لو حصل جديد وإنت برّه الأوضة.':pushPreference()==='off'?'إنت قفلت التنبيهات للأوضة دي.':'اسمح بالتنبيهات مرة واحدة عشان توصلك جولات ونتايج الأوضة وإنت برّه.';
+ }
+}
+function decodePushKey(value){
+ const binary=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));
+ return Uint8Array.from(binary,char=>char.charCodeAt(0));
+}
+async function setRoomPush(turnedOn){
+ if(pushBusy||!pushManager||!serverPushKey||!state||!invite||!key)return;
+ const room=invite,player=key;
+ pushBusy=true;
+ try{
+   const subscription=turnedOn?await pushManager.getSubscription():await pushManager.subscribe({
+     userVisibleOnly:true,applicationServerKey:decodePushKey(serverPushKey)
+   });
+   if(invite!==room||key!==player)return;
+   if(subscription)await api(turnedOn?'push-off':'push-on',{subscription:subscription.toJSON()});
+   if(invite!==room||key!==player)return;
+   try{localStorage.setItem('eshara:push:'+room,turnedOn?'off':'on');}catch{}
+   registeredPushRoom=turnedOn?'':room;
+   devicePushEndpoint=subscription?.endpoint??'';
+   if(!turnedOn)publishPresence(!document.hidden,true);
+   updatePushUi();
+ }catch(error){
+   updatePushUi();
+   if(Notification.permission!=='denied')setFeedback(pushStatus,userFacingError(error,'جرّب تاني من إعدادات التنبيهات.'));
+ }finally{pushBusy=false;pushSwitch.disabled=!pushManager||!serverPushKey||!state;}
+}
+pushSwitch.onclick=()=>setRoomPush(pushEnabled());
+function autoRoomPush(){
+ if(!pushSupported||Notification.permission!=='granted'||document.hidden||
+    pushBusy||!pushManager||!serverPushKey||!state||!invite||!key||
+    pushEnabled()||pushPreference()==='off'||pushAutoAttempt===invite)return;
+ pushAutoAttempt=invite;
+ void setRoomPush(false);
+}
+async function registerNotifications(){
+ if(!('serviceWorker' in navigator))return;
+ try{
+   await navigator.serviceWorker.register('/sw.js');
+   if(pushSupported){
+     const registration=await navigator.serviceWorker.ready;
+     pushManager=registration.pushManager;
+     devicePushEndpoint=(await pushManager.getSubscription())?.endpoint??'';
+     publishPresence(!document.hidden,true);
+     const response=await apiFetch('/push-key');
+     serverPushKey=(await response.json()).key;
+   }
+ }catch{}finally{pushKnown=true;updatePushUi();autoRoomPush();}
+}
+
+
+const soundDialog=document.querySelector('#sound');
+const soundVolume=document.querySelector('#sound-volume');
+const soundMute=document.querySelector('#sound-mute');
+const soundLevel=document.querySelector('#sound-level');
+__SOUND_ENGINE__
+
+let audioContext=null, audioBus=null, audioVolume=.65, audioMuted=false, soundState=null;
+let media=null, mediaURL=null, mediaReady=false;
+try{
+ const saved=JSON.parse(localStorage.getItem('eshara:audio')??'null');
+ if(saved&&Number.isFinite(saved.volume))audioVolume=Math.max(0,Math.min(1,saved.volume));
+ if(saved&&typeof saved.muted==='boolean')audioMuted=saved.muted;
+}catch{}
+function activateAudio(){
+ if(audioMuted||audioVolume===0)return;
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(!Context)return;
+ try{
+   if(!audioContext){
+     audioContext=new Context({latencyHint:'interactive'});
+     audioBus=audioContext.createGain();
+     audioBus.gain.value=audioVolume;
+     const limiter=audioContext.createDynamicsCompressor();
+     limiter.threshold.value=-7;
+     limiter.knee.value=12;
+     limiter.ratio.value=4;
+     audioBus.connect(limiter);
+     limiter.connect(audioContext.destination);
+   }
+   if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
+ }catch{}
+}
+function mediaCue(samples){
+ media??=new Audio();
+ if(mediaURL)URL.revokeObjectURL(mediaURL);
+ mediaURL=URL.createObjectURL(new Blob([cueWav(samples)],{type:'audio/wav'}));
+ media.src=mediaURL;
+ media.volume=audioVolume;
+ media.muted=audioMuted;
+ return media.play().then(()=>{mediaReady=true;});
+}
+function playSound(event,context=state,gesture=false){
+ if(audioMuted||audioVolume===0)return false;
+ if(audioContext?.state==='running'){
+   const samples=renderCue(event,context,audioContext.sampleRate);
+   const buffer=audioContext.createBuffer(1,samples.length,audioContext.sampleRate);
+   buffer.getChannelData(0).set(samples);
+   const source=audioContext.createBufferSource();
+   source.buffer=buffer;
+   source.connect(audioBus);
+   source.onended=()=>source.disconnect();
+   source.start();
+   return true;
+ }
+ if(gesture||mediaReady)return mediaCue(renderCue(event,context));
+ return false;
+}
+function localCue(event,context=state){
+ activateAudio();
+ const result=playSound(event,context,true);
+ if(result instanceof Promise)result.catch(()=>{});
+}
+function updateAudioControls(){
+ soundVolume.value=Math.round(audioVolume*100);
+ soundLevel.value=digit(Math.round(audioVolume*100))+'٪';
+ soundMute.textContent=audioMuted?'شغّل الصوت':'اكتم الصوت';
+ soundMute.setAttribute('aria-pressed',String(audioMuted));
+ document.querySelector('#soundButton').textContent=audioMuted||audioVolume===0?'الصوت مقفول':'الصوت';
+ if(audioBus)audioBus.gain.value=audioMuted?0:audioVolume;
+ if(media){media.muted=audioMuted;media.volume=audioVolume;}
+}
+function saveAudio(){
+ try{localStorage.setItem('eshara:audio',JSON.stringify({volume:audioVolume,muted:audioMuted}));}catch{}
+ updateAudioControls();
+}
+function soundFor(s){
+ if(!s){soundState=null;return;}
+ const latest=s.chat.filter(entry=>entry.i!==s.i).at(-1)?.id??0;
+ const previous=soundState;
+ soundState={round:s.round,phase:s.phase,stage:s.stage,latest,tries:s.guesses.length,hasArt:Boolean(s.art)};
+ if(!previous)return;
+ if(s.phase==='reveal'&&previous.phase!=='reveal'){
+   const success=isDuel(s)?s.winner===s.i:s.kind==='bluff'?(s.results?.[s.i]?.points??0)>0:s.earned>0;
+   localTransition(success?'win':'result',s);
+ }else if(s.phase==='play'&&(previous.phase!=='play'||previous.round!==s.round))localTransition('round',s);
+ else if(s.phase==='end'&&previous.phase!=='end')localTransition('win',s);
+ else if(s.kind==='bluff'&&s.phase==='play'&&previous.stage==='write'&&s.stage==='vote')localTransition('round',s);
+ else if(s.kind==='sketch'&&s.phase==='play'&&s.art&&!previous.hasArt)localTransition('message',s);
+ else if(s.kind==='puzzle'&&s.phase==='play'&&s.guesses.length>previous.tries)localTransition('miss',s);
+ else if(latest>previous.latest)localTransition('message',s);
+}
+function localTransition(event,s){
+ if(document.hidden)return;
+ const result=playSound(event,s);
+ if(result instanceof Promise)result.catch(()=>{});
+}
+document.addEventListener('click',activateAudio,{capture:true});
+document.addEventListener('keydown',activateAudio);
+soundVolume.oninput=()=>{audioVolume=Number(soundVolume.value)/100;saveAudio();};
+soundMute.onclick=()=>{audioMuted=!audioMuted;saveAudio();if(!audioMuted)localCue('ready');};
+document.querySelector('#sound-preview').onclick=async()=>{
+ const label=document.querySelector('#sound-status');
+ if(audioMuted||audioVolume===0){label.textContent='شغّل الصوت وارفع المستوى قبل التجربة.';return;}
+ activateAudio();
+ try{
+   const result=playSound('win',state,true);
+   if(result instanceof Promise)await result;
+   if(!result)throw Error();
+   label.textContent='نغمة النجاح اتشغّلت.';
+ }catch{label.textContent='المتصفح ما سمحش بالصوت. جرّب تاني من الصفحة المفتوحة.';}
+};
+updateAudioControls();
+
+function setFeedback(node,message,kind='error'){
+ node.dataset.kind=kind;
+ if(node.textContent!==message)node.textContent=message;
+ if(kind==='error'&&message&&node.closest('dialog:not([open])')){
+   notice.dataset.kind=kind;
+   notice.textContent=message;
+ }
+}
+function showError(message='',kind='error',field=null,target=null){
+ const inline=target??openDialog?.querySelector('[data-action-feedback]');
+ setFeedback(inline??notice,message,kind);
+
+ if(field){field.setAttribute('aria-invalid','true');field.focus({preventScroll:true});}
+ if(!message)for(const field of screen.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
+}
+class GameReplyError extends Error {
+ constructor(message,httpStatus,retryAfter,code){
+   super(message);
+   this.httpStatus=httpStatus;
+   this.retryAfter=retryAfter;
+   this.code=code;
+ }
+}
+function userFacingError(error,next='جرّب تاني من نفس الشاشة.'){
+ if(navigator.onLine===false)return 'مفيش اتصال بالنت دلوقتي. ارجع اتصل وحاول تاني.';
+ if(error?.httpStatus===429&&error.retryAfter)return error.message;
+ if(error?.httpStatus===429)return 'طلبات كتير في وقت قصير. استنى شوية وحاول تاني.';
+ if(error?.httpStatus>=500)return 'في مشكلة مؤقتة في السيرفر. استنى شوية وحاول تاني.';
+ if(error?.name==='AbortError'||error?.name==='TimeoutError')return 'الرد اتأخر. '+next;
+ if(error instanceof GameReplyError&&typeof error.message==='string'&&/[\u0600-\u06ff]/.test(error.message))return error.message;
+ return 'الطلب ما كملش. '+next;
+}
+document.addEventListener('input',event=>{
+ const field=event.target;
+ if(field.matches?.('[aria-invalid=true]')){
+   field.removeAttribute('aria-invalid');
+   const formFeedback=field.closest('form')?.querySelector('.feedback-box');
+   if(formFeedback)setFeedback(formFeedback,'');
+   else showError();
+ }
+});
+document.addEventListener('invalid',event=>{
+ const field=event.target;
+ if(!field.closest?.('#screen,dialog'))return;
+ field.setAttribute('aria-invalid','true');
+ const label=field.labels?.[0]?.textContent?.trim()||'الخانة دي';
+ const message=field.validity.valueMissing?'كمّل خانة «'+label+'» الأول.':field.validity.tooShort?'«'+label+'» لازم يكون '+digit(field.minLength)+' حرف على الأقل.':'راجع «'+label+'» وحاول تاني.';
+ const formFeedback=field.closest('form')?.querySelector('.feedback-box');
+ if(formFeedback)setFeedback(formFeedback,message);
+ else showError(field===accountGender?'اختار ذكر أو أنثى أو «مش متأكد» عشان تكمل.':message);
+},true);
+async function apiRequest(action,extra={},cancelSignal,read=response=>response){
+ const controller=new AbortController();
+ const cancel=()=>controller.abort();
+ if(cancelSignal?.aborted)cancel();
+ else cancelSignal?.addEventListener('abort',cancel,{once:true});
+ const timer=setTimeout(cancel,action==='state'?6500:12000);
+ try{
+   const response=await apiFetch('/api',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({action,id:invite,token:key,...extra}),signal:controller.signal
+   });
+   return await read(response);
+ }finally{
+   clearTimeout(timer);
+   cancelSignal?.removeEventListener('abort',cancel);
+ }
+}
+async function readApiReply(response){
+ const data=await response.json().catch(error=>{
+   if(error.name==='AbortError'||error.name==='TimeoutError')throw error;
+   return null;
+ });
+ if(!response.ok){
+   if(data?.emailRequired===true){
+     const found=await accountRequest();
+     profile=found;
+     renderAccount();
+     promptForEmail();
+   }
+   throw new GameReplyError(data?.error??'',response.status,data?.retryAfter,data?.code);
+ }
+ if(!data||typeof data!=='object'||Array.isArray(data))throw new GameReplyError('',502);
+ return data;
+}
+function requireRoomState(result){
+ const room=result.state;
+ if(!room||!Array.isArray(room.names)||!Array.isArray(room.chat)||!Array.isArray(room.ready)||!Array.isArray(room.guesses)){
+   throw new GameReplyError('',502);
+ }
+ return room;
+}
+async function api(action,extra,cancelSignal){
+ return apiRequest(action,extra,cancelSignal,readApiReply);
+}
+
+const timerDigits=new Intl.NumberFormat('ar-EG',{minimumIntegerDigits:2,useGrouping:false});
+let clockInterval, clockDue, serverSkew=0, clockCue=0;
+let clockSample=null;
+function updateRoundClock(s){
+ const dial=document.querySelector('#round-timer');
+ if(!dial||!s?.dueAt){
+   clearInterval(clockInterval);
+   clockInterval=null;clockDue=null;clockCue=0;clockSample=null;
+   return;
+ }
+ if(clockDue!==s.dueAt){
+   clockDue=s.dueAt;
+   clockCue=0;
+ }
+ if(clockSample!==s){clockSample=s;serverSkew=s.serverTime-Date.now();}
+ if(!clockInterval)clockInterval=setInterval(paintRoundClock,250);
+ paintRoundClock();
+}
+function paintRoundClock(){
+ const s=state, dial=document.querySelector('#round-timer');
+ if(!s?.dueAt||!dial)return;
+ const peeking=s.kind==='memory'&&Boolean(document.querySelector('#memory-peek'));
+ const end=peeking?s.peekUntil:s.dueAt;
+ const maxSeconds=peeking?7:(s.replyMinutes??2)*60;
+ const remaining=Math.min(maxSeconds,Math.max(0,Math.ceil((end-Date.now()-serverSkew)/1000)));
+ const label=peeking?'وقت حفظ الرموز':'وقت الرد';
+ if(dial.getAttribute('aria-label')!==label)dial.setAttribute('aria-label',label);
+ const display=timerDigits.format(Math.floor(remaining/60))+':'+timerDigits.format(remaining%60);
+ const time=dial.querySelector('time');
+ if(time.textContent!==display)time.textContent=display;
+ dial.classList.toggle('urgent',remaining<=10);
+ dial.classList.toggle('late',remaining===0);
+ const status=document.querySelector('#round-timer-status');
+ if(peeking){
+   const text='احفظ الرموز قبل ما الوقت يخلص.';
+   if(status.textContent!==text)status.textContent=text;
+   return;
+ }
+ const waiting=s.kind==='puzzle'||s.kind==='code'||s.kind==='story'||isDuel(s)?1:s.kind==='sketch'?(!s.art?1:Math.max(1,s.names.length-1-s.count)):s.names.length-s.count;
+ const text=remaining===0?'الوقت عدى. مستنيين '+(waiting===1?'رد واحد.':digit(waiting)+' ردود.'):remaining<=10?'آخر عشر ثواني.':'';
+ if(status.textContent!==text)status.textContent=text;
+ const cue=remaining===0?2:remaining<=10?1:0;
+ if(cue>clockCue){
+   clockCue=cue;
+   const owesAnswer=s.kind==='puzzle'?s.role==='solve':(s.kind==='code'||s.kind==='story'||isDuel(s))?s.turn===s.i:s.kind==='sketch'?(!s.art?s.i===s.artist:s.i===s.artist?s.count>0:s.selected===null):s.selected===null;
+   if(owesAnswer||s.i===0)localTransition(cue===2?'reminder':'countdown',s);
+ }
+}
+
+__SKETCH_CLIENT__
+__PATTERN_CLIENT__
+__MULTIPLAYER_EXTRA_CLIENT__
+const modeCards=[
+ ['surprise','ألعاب منوّعة','كل جولة هتلعبوا تحدّي مختلف'],
+ ['story','كمّل الحكاية','كل واحد يكتب سطر ويكمّل على اللي قبله'],
+ ['predict','خمّن اختيار صاحبك','اختار إجابتك وخمّن صاحبك هيختار إيه'],
+ ['bluff','مين بيكدب؟','اكتب إجابة مقنعة وخمّن الإجابة الصح'],
+ ['word','نفس الكلمة','اكتبوا كلمة لنفس السؤال وشوفوا هتتفقوا ولا لأ'],
+ ['oddword','كلمة محدش قالها','اكتب إجابة جديدة محدش من أصحابك فكر فيها'],
+ ['sketch','ارسم وخمّن','واحد يرسم والباقي يخمّنوا'],
+ ['code','فكّ الشفرة','خمّن الأرقام من التلميحات'],
+ ['memory','احفظ الرموز','بصّ على الرموز واحفظ ترتيبها قبل ما تختفي'],
+ ['xo','إكس أو (X O)','وصّل ٣ من علامتك على خط واحد'],
+ ['connect4','وصّل أربعة','وصّل ٤ من لونك على خط واحد'],
+ ['truth','صح ولا لأ؟','كل واحد يختار صح أو غلط، والشرح بيظهر بعد الإجابات'],
+ ['classic','فوازير وأسئلة','اختاروا مواضيع اللعب']
+];
+const modeTitles=Object.fromEntries(modeCards.map(([id,title])=>[id,title]));
+function isDuel(s){return s?.kind==='xo'||s?.kind==='connect4';}
+function duelSeats(s,players,marks,activePlayer=null){
+ return '<div class="versus" aria-label="المتنافسين">'+players.map((id,slot)=>
+  '<div class="versus-seat'+(id===activePlayer?' current':'')+'"><span aria-hidden="true">'+marks[slot]+'</span><strong>'+safe(s.names[id]??'لاعب')+'</strong>'+(id===s.i?'<small>أنت</small>':'')+'</div>'
+ ).join('<span class="versus-divider">ضد</span>')+'</div>';
+}
+function duelMarkup(s){
+ const xo=s.kind==='xo', marks=xo?['❌','⭕']:['🔴','🟡'];
+ const active=s.phase==='play'&&s.turn===s.i;
+ const status=s.phase==='reveal'?(s.winner!==null?'الفائز: '+s.names[s.winner]:s.earned?'تعادل!':'الجولة اتقفلت'):s.turn===s.i?'دورك دلوقتي':'دور '+s.names[s.turn];
+ const spectator=!s.players.includes(s.i);
+ const header='<h2 class="mode-label">'+modeTitles[s.kind]+'</h2>'+duelSeats(s,s.players,marks,s.phase==='play'?s.turn:null)+'<p class="clue" role="status">'+safe(status)+(spectator?' · أنت بتتفرّج على الجولة دي':'')+'</p>';
+ if(!xo)return header+connectColumns(s.board,s.line,column=>active&&s.board[column]===null,'data-duel-cell');
+ return header+'<div class="duel-board" style="--cols:3">'+s.board.map((mark,index)=>{
+   const cell=index;
+   const enabled=active&&mark===null;
+   return '<button type="button" data-duel-cell="'+cell+'" aria-label="خانة '+digit(cell+1)+(mark===null?'':' '+marks[mark])+'" '+(enabled?'':'disabled')+' class="'+(s.line.includes(index)?'winning':'')+'">'+(mark===null?'·':marks[mark])+'</button>';
+ }).join('')+'</div>';
+}
+function modePicker(current,label){
+ return homeModePicker(current,label);
+}
+const suggestedActivities=['sketch','word','code','memory','story','wild'];
+const activitiesMenu=[
+ ...modeCards.filter(([id])=>id!=='surprise'&&id!=='classic').map(([id,title])=>[id,title]),
+ ['wild','تحدّي كلاسيكي عشوائي'],['puzzle','حل التلميح'],['match','نفس الموجة'],
+ ['quiz','سؤال سريع'],['estimate','أقرب رقم'],['vote','مين فينا؟'],['order','رتّبها']
+];
+function gameSettings(rounds=6,activities=suggestedActivities,minutes=2){
+ return '<details class="alt-start"><summary>خصّص الماتش</summary><fieldset class="round-pick"><legend>عدد الجولات</legend><div class="pick-options duration-picks">'+
+   [[3,'سريع'],[6,'عادي'],[12,'طويل']].map(([count,label])=>'<label class="pick"><input type="radio" name="rounds" value="'+count+'" '+(rounds===count?'checked':'')+'><strong>'+label+'</strong><small>'+digit(count)+' جولات</small></label>').join('')+
+   '</div></fieldset><label for="reply-minutes">مهلة الرد قبل التنبيه</label>'+
+   '<select id="reply-minutes" name="replyMinutes">'+[[1,'دقيقة'],[2,'دقيقتين'],[3,'٣ دقايق'],[5,'٥ دقايق']].map(([value,label])=>'<option value="'+value+'" '+(value===minutes?'selected':'')+'>'+label+'</option>').join('')+'</select>'+
+   '<fieldset class="round-pick activity-settings"><legend>تحديات السهرة</legend><div class="pick-options activity-options">'+
+   activitiesMenu.map(([id,title])=>'<label><input type="checkbox" name="activity" value="'+id+'" '+(activities.includes(id)?'checked':'')+'>'+title+'</label>').join('')+
+   '</div><p>اختار تحدّي واحد أو أكتر.</p></fieldset><button type="button" id="topic-button" data-action="topics">المواضيع <span>'+safe(topicSelectionLabel())+'</span></button></details>';
+}
+const changeGamePanel=document.querySelector('#change-game-panel');
+const changeGameForm=document.querySelector('#change-game-form');
+function openGameChange(opener){
+ if(state?.i!==0)return;
+ const waiting=state.phase==='wait';
+ document.querySelector('#change-game-note').textContent=waiting
+  ?'اللاعبين والدعوات هيفضلوا في نفس الأوضة. اختار اللعبة اللي هتبدأوا بيها.'
+  :'الماتش الحالي هيقف من غير ما يتحفظ. كل اللاعبين هيدخلوا اللعبة الجديدة في نفس الأوضة.';
+ document.querySelector('#change-game-options').innerHTML=modePicker(state.mode??'classic','اختار اللعبة الجديدة');
+ changeGameForm.querySelector('[type=submit]').textContent=waiting?'احفظ اختيار اللعبة':'ابدأ اللعبة الجديدة';
+ setFeedback(changeGamePanel.querySelector('[data-action-feedback]'),'');
+ bindHomeEnhancements(changeGameForm);
+ openSheet(changeGamePanel,opener);
+}
+changeGameForm.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(await run('change-game',{mode:new FormData(changeGameForm).get('mode')})){
+   dismissSheet();
+   showError(state.phase==='wait'?'اختيار اللعبة اتحدّث عند كل اللي في الأوضة.':'بدأتوا لعبة جديدة في نفس الأوضة.','success');
+ }
+});
+const changeGameButton='<button type="button" class="room-change-game" data-action="change-game-panel">غيّر اللعبة</button>';
+function readGameSettings(fields){
+ const mode=fields.get('mode');
+ const activities=fields.getAll('activity');
+ if(mode==='surprise'&&!activities.length){showError('اختار تحدّي واحد على الأقل للسهرة.');return null;}
+ return {mode,rounds:Number(fields.get('rounds')),replyMinutes:Number(fields.get('replyMinutes')),activities,topics:selectedTopics};
+}
+function storyMarkup(s){
+ const title='<h2 class="mode-label">حكاية بتتشقلب</h2>';
+ if(s.phase==='reveal'){
+   const lines=s.lines.filter(entry=>entry.line);
+   return title+'<p class="tag">كسبتوا '+digit(s.earned)+' من ٢ نقطة</p><p class="clue">'+safe(s.opening)+'</p>'+
+     (lines.length?'<ol class="story-lines">'+lines.map(entry=>'<li><small>'+safe(s.names[entry.i])+'</small><p>'+safe(entry.line)+'</p></li>').join('')+'</ol><button type="button" data-action="copy-story">انسخ الحكاية</button><textarea id="story-copy" aria-label="نص الحكاية" readonly hidden></textarea>':'<p>الجولة خلصت قبل ما حد يكمّل الحكاية.</p>');
+ }
+ const step='<span class="tag">جملة '+digit(s.step+1)+' من '+digit(s.steps)+'</span>';
+ if(s.turn!==s.i)return title+step+'<p>جمل القصة كلها هتظهر في آخر الجولة.</p>';
+ return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
+}
+function predictionChoices(name,legend,options){
+ return '<fieldset class="round-pick"><legend>'+safe(legend)+'</legend><div class="prediction-options">'+options.map((option,index)=>
+   '<label class="pick"><input type="radio" name="'+name+'" value="'+index+'" required><strong>'+safe(option)+'</strong></label>').join('')+'</div></fieldset>';
+}
+function predictionMarkup(s){
+ const header='<p class="bluff-name">'+modeTitles.predict+'</p><h2 class="question prediction-question">'+safe(s.prompt)+'</h2>';
+ const option=(value,fallback='ما اختارش')=>safe(s.options[value]??fallback);
+ if(s.phase==='reveal'){
+   const points=s.predictions.filter(row=>row.correct).length;
+   const rows=s.predictions.map((row,i)=>{
+     const player=s.names[i],target=s.names[row.target];
+     const targetPicked=s.predictions[row.target]?.pick!=null;
+     const verdict=row.guess==null?'':!targetPicked?'صاحبه ما اختارش':row.correct?'صح':'غلط';
+     return '<tr><th scope="row"><div class="prediction-seat">'+avatarMarkup(s.playerAvatars?.[i],player)+'<bdi>'+safe(player)+'</bdi>'+(i===s.i?'<small>إنت</small>':'')+'</div></th>'+
+       '<td>'+option(row.pick)+'</td><td class="prediction-guess"><strong>'+option(row.guess,'ما توقّعش')+'</strong>'+
+       (row.guess==null?'':'<small>لـ <bdi>'+safe(target)+'</bdi></small><small'+(row.correct?' data-correct':'')+'>'+verdict+'</small>')+'</td></tr>';
+   }).join('');
+   return header+'<table class="prediction-table"><caption>'+digit(points)+' من '+digit(s.names.length)+' توقّعوا صح</caption>'+
+     '<thead><tr><th scope="col">اللاعب</th><th scope="col">اختياره</th><th scope="col">توقّعه</th></tr></thead><tbody>'+rows+'</tbody></table>';
+ }
+ const count=Array.isArray(s.roundPlayerStatus)?'':'<p class="tag" id="response-count" aria-live="polite"></p>';
+ if(s.selected!==null)return header+count+'<div class="prediction-saved"><p role="status">اختياراتك اتسجّلت</p>'+
+   '<dl><dt>اختيارك</dt><dd>'+option(s.selected.pick)+'</dd><dt>توقّعك لـ <bdi>'+safe(s.names[s.targetPlayer])+'</bdi></dt><dd>'+option(s.selected.guess)+'</dd></dl></div>';
+ return header+count+'<form id="prediction-form">'+predictionChoices('pick','١. إنت هتختار إيه؟',s.options)+
+   predictionChoices('guess','٢. '+s.names[s.targetPlayer]+' هيختار إيه؟',s.options)+'<button class="primary">ثبّت اختياراتك</button></form>';
+}
+function wordMarkup(s){
+ const original=s.kind==='oddword';
+ let markup='<h2 class="mode-label">'+modeTitles[s.kind]+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+ if(s.phase==='reveal'){
+   if(original)return markup+'<p class="clue">الإجابات اللي محدش كرّرها بتتحسب مميّزة.</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+(word?(s.unique[i]?' · مميّزة':' · اتكرّرت'):'')+'</span></li>').join('')+'</ul>';
+   const result=s.earned===2?'كلكم فكّرتوا في نفس الكلمة!':s.earned===1?'فيه لاعبين كتبوا نفس الكلمة.':'كل واحد فكّر في حاجة مختلفة.';
+   return markup+'<p class="clue">'+result+'</p><ul class="answers">'+s.words.map((word,i)=>'<li><strong>'+safe(s.names[i])+'</strong><span>'+safe(word??'ما جاوبش')+'</span></li>').join('')+'</ul>';
+ }
+ markup+='<p id="response-count" class="tag" role="status"></p>';
+ if(s.selected!==null)return markup;
+ return markup+'<form id="word-form"><label for="word-answer">'+(original?'اكتب كلمة واحدة محدش متوقعها':'اكتب أول كلمة جت في بالك')+'</label><input id="word-answer" name="word" maxlength="24" autocomplete="off" required><button class="primary">ثبّت كلمتك</button></form>';
+}
+__ROUND_GUIDE__
+function currentHint(s){
+ return s.chat.findLast(entry=>entry.kind==='hint'&&entry.round===s.round&&(entry.match??0)===s.match&&
+   (entry.to==null||entry.to===s.solver));
+}
+function roundInstruction(s){
+ const hint=s.kind==='puzzle'?currentHint(s):null;
+ const peeking=s.kind==='memory'&&s.pattern!=null&&s.serverTime<s.peekUntil&&closedPeek!==peekKey(s);
+ const {heading,detail}=roundGuide(s,{hint,hintSent:Boolean(hint),peeking});
+ return '<section class="round-guide" role="status" aria-label="تعمل إيه دلوقتي؟"><strong>'+safe(heading)+'</strong><p>'+safe(detail)+'</p></section>';
+}
+let visibleGameStep='';
+const classicRoundTitles={puzzle:'حل التلميح',match:'نفس الموجة',quiz:'سؤال سريع',estimate:'أقرب رقم',vote:'مين فينا؟',order:'رتّبها'};
+const resultReactions=['clap','laugh','eyes','fire'];
+function roundReactions(){
+ return '<div class="round-reactions" aria-label="تفاعلات النتيجة" role="group">'+resultReactions.map(key=>{
+   const [emoji,label]=stickerArt[key];
+   return '<button type="button" data-round-reaction="'+key+'" aria-label="'+label+'" aria-pressed="false">'+emoji+'<span></span></button>';
+ }).join('')+'</div>';
+}
+function updateRoundReactions(s){
+ if(s?.phase!=='reveal')return;
+ for(const button of screen.querySelectorAll('[data-round-reaction]')){
+   const key=button.dataset.roundReaction;
+   const count=s.reactionCounts?.[key]??0;
+   const label=stickerArt[key][1]+(count?'، '+digit(count):'');
+   const display=count?' '+digit(count):'';
+   const number=button.querySelector('span');
+   if(number.textContent!==display)number.textContent=display;
+   const pressed=String(s.reaction===key);
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+   if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
+ }
+}
+function matchRecap(s){
+ if(!s.recap?.length)return '';
+ let streak=0,best=0,scored=0;
+ const entries=s.recap.map((round,i)=>{
+   if(!round){streak=0;return '';}
+   const title=s.mode==='truth'?'صح ولا لأ؟':modeTitles[round.kind]??classicRoundTitles[round.kind];
+   if(Array.isArray(round.players)){
+     streak=0;
+     const result=round.outcome==='win'?'الفائز: '+(s.names[round.winner]??'لاعب'):round.outcome==='draw'?'تعادل':'الجولة اتقفلت من غير فائز';
+     return '<li class="recap-duel"><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+safe(round.players.map(id=>s.names[id]??'لاعب').join(' ضد '))+'</span><b>'+safe(result)+'</b></li>';
+   }
+   if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
+   return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢ للفريق</span></li>';
+ }).join('');
+ const highlights=s.recap.some(round=>round&&!Array.isArray(round.players))
+  ?'<div class="match-highlights"><span class="tag">جولات الفريق جاب فيها نقط '+digit(scored)+'</span>'+(best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+'</div>'
+  :'';
+ return highlights+'<details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
+}
+function finalScoreMarkup(s){
+ const duelMatch=['xo','connect4'].includes(s.mode);
+ const rounds=(s.recap??[]).filter(Boolean);
+ const duels=rounds.filter(round=>Array.isArray(round.players));
+ const teamRounds=rounds.filter(round=>!Array.isArray(round.players));
+ const teamPoints=duels.length?teamRounds.reduce((total,round)=>total+round.points,0):s.score;
+ const teamMax=(duels.length?teamRounds.length:s.total)*2;
+ const teamScore=!duelMatch&&teamMax?'<p>رصيد الفريق في الجولات الجماعية <strong class="good">'+digit(teamPoints)+' من '+digit(teamMax)+'</strong> نقطة.</p>':'';
+ if(!duels.length)return duelMatch?'<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>':teamScore;
+ const wins=new Map();
+ let draws=0;
+ for(const round of duels){
+  for(const id of round.players)if(!wins.has(id))wins.set(id,0);
+  if(round.outcome==='win')wins.set(round.winner,(wins.get(round.winner)??0)+1);
+  if(round.outcome==='draw')draws++;
+ }
+ const ranked=[...wins].sort((a,b)=>b[1]-a[1]);
+ const highest=ranked[0]?.[1]??0;
+ const leaders=ranked.filter(([,count])=>count===highest).map(([id])=>s.names[id]??'لاعب');
+ const outcome=!highest?'المواجهات خلصت من غير فايز.':leaders.length===1?(duelMatch?'الفايز بالماتش ':'أكتر لاعب كسب مواجهات ')+leaders[0]:(duelMatch?'الماتش انتهى بالتعادل بين ':'تعادل في عدد المواجهات اللي كسبها ')+leaders.join(' و');
+ return teamScore+'<p class="clue"><strong>'+safe(outcome)+'</strong></p><h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
+}
+__HOME_CLIENT__
+function draw(){
+ const s=state;
+ recordRecentMatch(s);
+ const joining=Boolean(invite||codeOnly);
+ let markup;
+ if(!s&&key){
+   markup='<p class="room-status" role="status">بنرجّعك للأوضة…</p>';
+ }else if(!s){
+   markup=joining?'<div class="hero"><p class="lobby-eyebrow">اللعب مع أصحابك</p><h1 class="join-title">ادخل الأوضة</h1><p>'+(linkCode?'الدعوة جاهزة. اكتب اسمك واضغط «ادخل الأوضة».':'اكتب اسمك وكود الدعوة اللي صاحبك بعتهولك.')+'</p></div>':homeIntroMarkup(lastRoom)+'<section id="recent-online-match" class="recent-match" hidden></section>';
+   markup+=
+   (!joining?'<details id="room-setup" class="room-setup"><summary>إعداد أوضة جديدة</summary>':'')+
+   '<form id="start"><label for="name">اسمك في اللعبة</label><input id="name" name="name" maxlength="22" placeholder="اكتب اسمك" autocomplete="nickname" required'+(profile?' readonly value="'+safe(profile.username)+'"':'')+'>'+
+   (joining&&!linkCode?'<label for="code">كود الدعوة</label><input id="code" name="code" dir="ltr" placeholder="مثال 3ab4-1ef2-9c6d" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" required>':'')+
+   (!joining?homeModePicker('surprise','اختاروا اللعبة'):'')+
+   '<button class="primary">'+(joining?'ادخل الأوضة':'افتح أوضة')+'</button>'+
+   (!joining?gameSettings():'')+'</form>'+(!joining?'</details>':'');
+ }else if(s.phase==='wait'){
+   const link=new URL(location.href);link.search='';link.searchParams.set('room',invite);link.searchParams.set('join','1');
+   link.hash=s.inviteCode?'code='+s.inviteCode:'';
+   markup='<p class="lobby-eyebrow">أوضة اللعب · مستنيين البداية</p><h2 class="lobby-title game-logo-heading">'+gameLogo(s.mode,'heading')+(modeTitles[s.mode]??'أوضة اللعب')+'</h2>'+
+   (s.i===0?'<div class="room-game-actions">'+(s.names.length>=2?'<button class="primary lobby-start" data-action="start">ابدأ اللعب</button>':'')+changeGameButton+'</div>':'')+
+   '<ol class="lobby-steps" aria-label="خطوات بداية اللعب"><li class="is-complete"><span class="step-marker" aria-hidden="true">✓</span>دخلت الأوضة</li><li '+(s.names.length<2?'aria-current="step"':'class="is-complete"')+'><span class="step-marker" aria-hidden="true">٢</span>اتجمعوا مع أصحابكم</li><li '+(s.names.length>=2?'aria-current="step"':'')+'><span class="step-marker" aria-hidden="true">٣</span>صاحب الأوضة يبدأ اللعبة</li></ol><div class="lobby-player-count"><span>اللاعبين الموجودين</span><span class="tag">'+digit(s.names.length)+' من '+digit(s.capacity)+'</span></div>'+playerList(s)+'<p class="tag">'+digit(s.total)+' جولات</p>'+(s.topics?'<div class="topic-chips"><span class="topic-chip">'+safe(s.topics.length===topicIds.length&&!s.topics.some(id=>id.startsWith('wiki-'))?'كل المواضيع':s.topics.map(id=>s.webLabels?.[id]??topicLabels[id]).join('، '))+'</span></div>':'')+
+   (s.i===0?'<p class="room-status">'+(s.names.length<2?'في انتظار لاعب تاني. ابعت له الدعوة من هنا.':'<strong>الأوضة جاهزة.</strong> ممكن تبدأ أو تستنى باقي اللاعبين.')+'</p>':'<section class="round-guide" role="status"><strong>إنت جوه الأوضة</strong><p>خليك هنا. أول جولة هتفتح تلقائي لما '+safe(s.names[0])+' يضغط «ابدأ اللعب».</p></section>')+
+   (s.i===0&&s.canInviteFriends&&profile?'<button type="button" class="spaced" data-action="invite-friends">ادعُ أصحابك</button>':'')+
+   (s.i===0 && s.inviteCode?'<button class="'+(s.names.length<2?'primary':'spaced')+'" data-action="copy-invite">شارك رابط الدعوة</button><details class="round-tools"><summary>نسخ الرابط أو كود الدعوة</summary><div class="invite-grid"><div class="invite-item"><input class="copy" id="link" aria-label="رابط الدعوة" readonly value="'+safe(link.href)+'"><button data-copy="link">انسخ الدعوة</button></div><div class="invite-item"><input class="copy" id="invite-code" aria-label="كود الدعوة" readonly value="'+safe(s.inviteCode)+'"><button data-copy="invite-code">انسخ الرمز</button></div></div></details>':'')+
+   (s.i===0 && !s.inviteCode?'<p>دي أوضة قديمة. <a href="/">افتح أوضة جديدة</a> عشان تبعت رابط الدعوة.</p>':'')+
+   (s.i===0&&s.canInviteFriends?'<section id="recent-online-match" class="recent-match" hidden></section>':'');
+ }else if(s.phase==='end'){
+   const rankings=bluffMatchMarkup(s);
+   const scoreboard=s.mode==='bluff'?rankings+finalScoreMarkup(s):finalScoreMarkup(s)+rankings;
+   markup='<h2 class="spaced">نتيجة الماتش</h2>'+scoreboard+
+     (s.i===0?'<div class="match-again"><button type="button" class="primary" data-action="again">جولة جديدة</button>'+
+       '<details class="round-tools"><summary>اختار لعبة تانية</summary><form id="rematch">'+modePicker(s.mode??'classic','هتلعبوا إيه في الماتش الجاي؟')+gameSettings(s.rounds,s.activities,s.replyMinutes)+'<button class="primary">ابدأ في نفس الأوضة</button></form></details></div>':
+       '<p class="room-status">صاحب الأوضة يقدر يبدأ جولة جديدة أو يختار لعبة تانية.</p>'+ready('again','اطلب ماتش تاني',s))+'<section id="recent-online-match" class="recent-match" hidden></section>'+matchRecap(s);
+ }else{
+   const reveal=s.phase==='reveal';
+   const currentOrder=s.kind==='order'&&!reveal?invite+':'+s.match+':'+s.round+':'+s.prompt:'';
+   if(orderingKey!==currentOrder){ordering=[];orderingKey=currentOrder;}
+   const scoreBadge=isDuel(s)?'<span class="tag">مواجهة فردية</span>':s.kind==='bluff'
+    ?''
+    :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
+   markup=(s.i===0&&s.kind!=='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'')+'<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
+
+   if(s.kind!=='bluff'&&s.kind!=='predict')markup+=roundInstruction(s);
+   if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
+   if(s.kind==='story')markup+=storyMarkup(s);
+   else if(s.kind==='bluff')markup+=bluffMarkup(s);
+   else if(s.kind==='predict')markup+=predictionMarkup(s);
+   else if(s.kind==='word'||s.kind==='oddword')markup+=wordMarkup(s);
+   else if(s.kind==='sketch')markup+=sketchMarkup(s);
+   else if(s.kind==='code'||s.kind==='memory')markup+=patternsMarkup(s);
+   else if(isDuel(s))markup+=duelMarkup(s);
+   else if(s.kind!=='puzzle'){
+     const title=s.mode==='truth'?'صح ولا لأ؟':classicRoundTitles[s.kind];
+     markup+='<h2 class="mode-label">'+title+'</h2><h3 class="question">'+safe(s.prompt)+'</h3>';
+     if(reveal){
+       if(s.kind==='quiz') markup+='<p class="clue">الإجابة الصح <strong>'+safe(s.options[s.answer])+'</strong>. '+safe(s.explanation)+'</p>';
+       if(s.source?.href?.startsWith('https://ar.wikipedia.org/'))markup+='<p class="wiki-source">مقتبس ومعدّل من <a target="_blank" rel="noopener noreferrer" href="'+safe(s.source.href)+'">'+safe(s.source.title)+' · ويكيبيديا</a>، <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>.</p>';
+       if(s.kind==='estimate') markup+='<p class="clue">الرقم الصح <strong>'+digit(s.target)+'</strong>. '+safe(s.explanation)+'</p>';
+       if(s.kind==='order') markup+='<p class="clue">الترتيب الصح <strong>'+answerLabel(s,s.answer)+'</strong>. '+safe(s.explanation)+'</p>';
+       const closest=s.kind==='estimate'?Math.min(...s.reveal.filter(value=>value!==null).map(value=>Math.abs(value-s.target))):null;
+       const answers=s.names.map((name,i)=>{
+         if(s.kind==='vote')return '<li><strong>'+safe(name)+'</strong><span>'+digit(s.votes[i])+' صوت</span></li>';
+         const value=s.reveal[i];
+         const label=value===null?'ما جاوبش':answerLabel(s,value);
+         const highlight=value!==null&&((s.kind==='quiz'||s.kind==='order')?value===s.answer:s.kind==='estimate'&&closest<=s.margin&&Math.abs(value-s.target)===closest);
+         return '<li'+(highlight?' class="good"':'')+'><strong>'+safe(name)+'</strong><span>'+label+'</span></li>';
+       });
+       markup+='<p class="tag">'+(s.earned===0?'الفريق ما جمعش نقط في الجولة دي.':'الفريق جاب '+digit(s.earned)+' من ٢ في الجولة دي.')+'</p><details class="answer-review"><summary>'+ (s.kind==='vote'?'شوف الأصوات':'شوف إجابات اللاعبين')+'</summary><ul class="answers">'+answers.join('')+'</ul></details>';
+     }else{
+       if(s.kind==='estimate'&&s.selected===null)markup+='<p>التخمين يتحسب قريب لو الفرق في حدود '+digit(s.margin)+'.</p>';
+       markup+='<p class="tag" id="response-count" aria-live="polite"></p>';
+       if(s.selected!==null){
+         markup+='<p>اختيارك: '+answerLabel(s,s.selected)+'.</p>';
+       }else if(s.kind==='estimate'){
+         markup+='<form id="estimate"><label for="guess">تخمينك</label><input id="guess" name="guess" dir="ltr" inputmode="numeric" maxlength="7" required><button class="primary">ثبّت الرقم</button></form>';
+       }else if(s.kind==='order') markup+=orderControls(s);
+       else markup+=options(s);
+     }
+   }else{
+     markup+='<span class="mode-label">حل التلميح</span><h2>'+safe(s.title)+'</h2>';
+     if(reveal) markup+='<p class="clue">'+(s.success?'لقطتوا الإشارة!':'المحاولتين خلصوا.')+' الإجابة هي <strong>'+safe(s.options[s.answer])+'</strong>.</p><p>'+safe(s.clue)+'</p>';
+     else if(s.role==='guide') markup+='<p class="clue">'+safe(s.clue)+'</p>'+hintControls(s)+'<small>المحاولات الباقية '+digit(2-s.guesses.length)+'</small>';
+     else{
+       const hint=currentHint(s);
+       if(hint)markup+='<div class="hint-preview"><small>تلميح من '+safe(s.names[hint.i])+'</small><br>'+safe(hint.message)+'</div>';
+       markup+=options(s);
+     }
+   }
+   if(reveal) markup+=roundReactions()+ready('next',s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية',s);
+   if(s.i===0&&reveal&&s.ready[0]&&s.ready.some(value=>!value)){
+     const waiting=s.ready.filter(value=>!value).length;
+     markup+='<p>لسه '+digit(waiting)+' من اللاعبين ما أكدوش إنهم جاهزين.</p><button type="button" data-action="advance">كمّل من غير ما تستنى</button>'+(s.kind==='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'');
+   }else if(s.i===0)markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':s.kind==='bluff'&&s.stage==='write'?'ابدأ التصويت من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button>'+(s.kind==='bluff'?changeGameButton:'')+'</details>';
+ }
+ if(markup!==rendered){screen.innerHTML=markup;rendered=markup;bindHomeEnhancements(screen);}
+ const step=s?invite+':'+s.match+':'+s.round+':'+s.phase+':'+(s.kind==='bluff'?s.stage:''):'';
+ if(visibleGameStep!==step){
+   visibleGameStep=step;
+   if(s&&!openDialog&&screen.getBoundingClientRect().top<0)screen.scrollIntoView({block:'start'});
+ }
+ updateRoundReactions(s);
+ if(s?.kind==='sketch')bindSketch(s);
+ if(s?.kind==='order')refreshOrderControls();
+ if(s?.kind==='code'||s?.kind==='memory')refreshPatternPad(s);
+ const count=document.querySelector('#response-count');
+ if(count){
+   const label=digit(s.count)+' من '+digit(s.names.length)+' جاوبوا';
+   if(count.textContent!==label) count.textContent=label;
+ }
+ homeLink.hidden=!joining;
+ updateRoomPresence(s);
+ gameButton.hidden=!s;
+ const pushButton=document.querySelector('#pushButton');
+ pushButton.hidden=!s;
+ const needsPermission=Boolean(s&&pushSupported&&Notification.permission==='default'&&pushPreference()!=='off');
+ pushButton.dataset.needsPermission=String(needsPermission);
+ pushButton.setAttribute('aria-label',needsPermission?'فعّل تنبيه الأوضة':'تنبيه الأوضة');
+ chatButton.hidden=!s?.names[1];
+ drawChat(s);
+ renderSocial();
+ soundFor(s);
+ updateRoundClock(s);
+ if(!document.hidden)publishPresence(true);
+ autoRoomPush();
+}
+function avatarImageUrl(id){
+ const url=new URL('/account/avatar',pagesApiOrigin??location.origin);
+ url.searchParams.set('id',id);
+ return url.href;
+}
+function avatarMarkup(id,name){
+ if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return '<span class="avatar empty" aria-hidden="true">'+safe(Array.from(name??'')[0]??'')+'</span>';
+ return '<img class="avatar" src="'+safe(avatarImageUrl(id))+'" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">';
+}
+function playerList(s){
+ return '<ul class="player-list" aria-label="اللاعبين">'+s.names.map((name,i)=>
+   '<li'+(i===s.i?' class="mine"':'')+'>'+avatarMarkup(s.playerAvatars?.[i],name)+'<bdi>'+safe(name)+'</bdi>'+(i===s.i?' · إنت':'')+
+   (i===0?'<strong class="room-owner">صاحب الأوضة</strong>':'')+
+   (s.phase!=='wait'?'<span data-player-game-status="'+i+'" hidden></span>':'')+
+   '<span data-player-presence="'+i+'"><span class="presence-dot" role="img"></span><span data-last-seen></span></span>'+
+   (i!==s.i&&s.playerRegistered?.[i]?'<div data-room-contact="roster" data-seat="'+i+'"></div>':'')+'</li>').join('')+'</ul>';
+}
+function lastSeenLabel(age){
+ if(!Number.isFinite(age))return 'آخر نشاط مش معروف';
+ if(age<60000)return 'آخر نشاط: من أقل من دقيقة';
+ const minutes=Math.floor(age/60000);
+ if(minutes<60)return 'آخر نشاط: من '+digit(minutes)+' د';
+ if(minutes<1440)return 'آخر نشاط: من '+digit(Math.floor(minutes/60))+' ساعة';
+ return 'آخر نشاط: من '+digit(Math.floor(minutes/1440))+' يوم';
+}
+const playerGameLabels={turn:'عليه الدور',pending:'لسه بيجاوب',done:'خلّص',queued:'مستني دوره',spectator:'بيتفرّج',help:'بيساعد',ready:'جاهز للجولة الجاية',next:'لسه ما أكدش'};
+function roomProgressHeadline(s,presence){
+ const game=s.roundPlayerStatus;
+ if(Array.isArray(game)){
+   const turn=game.indexOf('turn');
+   if(turn>=0)return 'اللاعبين · '+(turn===s.i?'دورك':'الدور على \u2068'+s.names[turn]+'\u2069');
+   if(s.phase==='end')return 'اللاعبين · الماتش خلص';
+   const ready=game.filter(status=>status==='ready'||status==='done').length;
+   return 'اللاعبين · '+digit(ready)+' من '+digit(s.names.length)+(s.phase==='reveal'?' جاهزين':' خلّصوا');
+ }
+ const online=presence.filter(status=>status==='online').length;
+ return presence.length?'اللاعبين في الأوضة · '+digit(online)+' متصل':'اللاعبين في الأوضة';
+}
+function updateRoomPresence(s,unknown=false){
+ const panel=document.querySelector('#room-players');
+ const bar=panel.parentElement;
+ bar.hidden=!s||s.phase==='wait';
+ if(!s)return;
+ const presence=unknown?[]:s.playerPresence??[];
+ if(!bar.hidden){
+   const roster=panel.querySelector('[data-room-roster]');
+   const members=JSON.stringify([s.names,s.i,s.playerAvatars,s.playerRegistered]);
+   if(roster.dataset.members!==members){
+     roster.innerHTML=playerList(s);
+     roster.dataset.members=members;
+   }
+   const summary=panel.querySelector('#room-players-title span');
+   const headline=roomProgressHeadline(s,presence);
+   if(summary.textContent!==headline)summary.textContent=headline;
+   for(const label of roster.querySelectorAll('[data-player-game-status]')){
+     const progress=s.roundPlayerStatus?.[Number(label.dataset.playerGameStatus)];
+     const text=Object.hasOwn(playerGameLabels,progress)?playerGameLabels[progress]:'';
+     label.hidden=!text;
+     if(text&&label.textContent!==text)label.textContent=text;
+     if(text)label.dataset.progress=progress;
+   }
+ }
+ for(const root of bar.hidden?[screen]:[panel]){
+   for(const label of root.querySelectorAll('[data-player-presence]')){
+     const seat=Number(label.dataset.playerPresence);
+     const status=presence[seat]??'unknown';
+     const title=status==='online'?'متصل في الأوضة':status==='offline'?'مش متصل في الأوضة':'الاتصال مش معروف';
+     const dot=label.querySelector('.presence-dot');
+     dot.title=title;
+     dot.setAttribute('aria-label',title);
+     const last=label.querySelector('[data-last-seen]');
+     const text=lastSeenLabel(unknown?null:s.playerLastSeenMs?.[seat]);
+     if(last.textContent!==text)last.textContent=text;
+     label.dataset.status=status;
+   }
+ }
+}
+function answerLabel(s,value){
+ if(s.kind==='estimate')return digit(value);
+ if(s.kind==='order')return [value>>6&3,value>>4&3,value>>2&3,value&3].map(i=>safe(s.options[i])).join(' · ');
+ return safe(s.options[value]);
+}
+function orderControls(s){
+ const cards=s.options.map((item,i)=>'<button type="button" data-order="'+i+'" aria-pressed="false"><span class="order-rank" aria-hidden="true">·</span><span>'+safe(item)+'</span></button>');
+ return '<p class="order-count" data-order-count role="status"></p><div class="grid order-cards" role="group" aria-label="كروت الترتيب">'+cards.join('')+'</div>'+
+   '<div class="round-actions"><button type="button" data-action="undo-order" disabled>تراجع</button><button class="primary" type="button" data-action="confirm-order" disabled>ثبّت الترتيب</button></div>';
+}
+function refreshOrderControls(){
+ const count=screen.querySelector('[data-order-count]');
+ if(!count)return;
+ const label='اختارت '+digit(ordering.length)+' من ٤';
+ if(count.textContent!==label)count.textContent=label;
+ for(const button of screen.querySelectorAll('[data-order]')){
+   const rank=ordering.indexOf(Number(button.dataset.order))+1;
+   const pressed=String(Boolean(rank));
+   const badge=button.firstElementChild;
+   const text=rank?digit(rank):'·';
+   if(badge.textContent!==text)badge.textContent=text;
+   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+   const accessible=button.lastElementChild.textContent+(rank?'، رقم '+digit(rank):'');
+   if(button.getAttribute('aria-label')!==accessible)button.setAttribute('aria-label',accessible);
+ }
+ screen.querySelector('[data-action="undo-order"]').disabled=!ordering.length;
+ screen.querySelector('[data-action="confirm-order"]').disabled=ordering.length!==4;
+}
+function recipients(s,selected='all',includeAll=true){
+ const list=s.names.map((name,i)=>i===s.i?'':'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+safe(name)+'</option>').join('');
+ return (includeAll?'<option value="all">الكل</option>':'')+list;
+}
+function hintControls(s){
+ return '<div class="hint-actions"><button class="primary" type="button" data-action="hint-solver">ابعت للاعب اللي هيخمّن</button><details class="round-tools"><summary>اختيارات إرسال تانية</summary><button type="button" data-action="hint-all">ابعت التلميح للكل</button>'+
+   '<form id="hint-direct"><select name="recipient" aria-label="مين يستقبل التلميح">'+recipients(s,s.solver,false)+'</select>'+
+   '<button>ابعت له</button></form></details><p class="tag" id="hint-feedback" role="status"></p></div>';
+}
+function target(value){
+ return value==='all'?null:Number(value);
+}
+function drawChat(s){
+ if(!s?.names[1]){unread.hidden=true;return;}
+ const list=recipients(s);
+ if(list!==recipientMarkup){
+   const previous=chatRecipient.value;
+   chatRecipient.innerHTML=list;
+   if(Array.from(chatRecipient.options).some(option=>option.value===previous))chatRecipient.value=previous;
+   recipientMarkup=list;
+ }
+ let latest=0, hasUnread=false;
+ const log=s.chat.map(entry=>{
+   const own=entry.i===s.i;
+   latest=Math.max(latest,entry.id??0);
+   if(!own&&(entry.id??0)>readChat)hasUnread=true;
+   const audience=entry.to==null?'':own?' · إلى '+safe(s.names[entry.to]):' · خاص ليك';
+   const label=(own?'إنت':safe(s.names[entry.i]))+audience+(entry.kind==='hint'?' · تلميح':'');
+   const art=stickerArt[entry.sticker];
+   const head='<div class="message-head"><small>'+label+'</small>'+messageActions(entry,own)+'</div>';
+   if(entry.mediaId){
+     const file=entry.mime?.startsWith('image/')
+       ?'<a class="image-original" target="_blank" rel="noopener noreferrer" aria-label="افتح الصورة بالجودة الأصلية"><img data-media-image="'+safe(entry.mediaId)+'" alt="صورة في الشات"></a>'
+       :'<button type="button" data-video="'+safe(entry.mediaId)+'">افتح الفيديو</button>';
+     return '<div class="bubble media-bubble'+(own?' own':'')+'">'+head+file+'</div>';
+   }
+   if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'">'+head+'<img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"><button class="use-room-sticker" type="button" data-open-sticker="'+safe(entry.imageId)+'">افتح في ملصقاتك</button></div>';
+   return '<div class="bubble'+(own?' own':'')+'">'+head+
+     (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
+ }).join('');
+ if(log!==chatRendered){
+   const follow=openDialog!==chatbox||chatAtEnd();
+   const position=messages.scrollTop;
+   messages.innerHTML=log||'<p>الشات لسه فاضي.</p>';
+   if(follow)showLatestChat();
+   else{
+     messages.scrollTop=position;
+     chatLatest.hidden=chatAtEnd();
+   }
+   chatRendered=log;
+ }
+ if(openDialog===chatbox)readChat=Math.max(readChat,latest);
+ unread.hidden=openDialog===chatbox||!hasUnread;
+ bindPhotoImages();
+ bindChatFiles();
+}
+async function sendHint(to){
+ if(await run('hint',{round:state.round,to})){
+   const feedback=document.querySelector('#hint-feedback');
+   if(feedback)feedback.textContent=to===null?'التلميح اتبعت للكل.':'التلميح اتبعت لـ '+state.names[to]+'.';
+ }
+}
+function ready(action,label,s){
+ return '<button class="primary spaced" data-action="'+action+'" '+(s.ready[s.i]?'disabled':'')+'>'+(s.ready[s.i]?'مستنيين باقي اللاعبين…':label)+'</button>';
+}
+function options(s){
+ return '<div class="grid choice-grid">'+s.options.map((opt,i)=>'<button data-choice="'+i+'" '+(s.guesses.includes(i)?'disabled':'')+'><span class="choice-index" aria-hidden="true">'+digit(i+1)+'</span>'+safe(opt)+(s.guesses.includes(i)?' ✗':'')+'</button>').join('')+'</div>';
+}
+async function run(action,extra={}){
+ if(busy)return false;
+ busy=true;
+ const feedback=openDialog?.querySelector('[data-action-feedback]')??notice;
+ showError('','error',null,feedback);
+ const active=document.activeElement;
+ const pending=active?.closest('#screen,#chatbox,#change-game-panel')?(active.closest('button')??active.closest('form')?.querySelector('button[type=submit],button:not([type])')):null;
+ const pendingWasDisabled=pending?.disabled;
+ if(pending){pending.disabled=true;pending.setAttribute('aria-busy','true');}
+ if(['choose','hint','sketch-guess','sketch-publish','pattern-submit','word-send','story-add','predict-submit','bluff-write','bluff-vote'].includes(action))localCue('choice');
+ if(action==='sticker'||action==='photo')localCue('sticker');
+ if(['create','join','next','again','say'].includes(action))localCue('ready');
+ const match=state?.match;
+ pollController?.abort();
+ try{
+   if(polling)await polling;
+   const result=await api(action,{match,...extra});
+   const room=requireRoomState(result);
+   if(result.token){
+     key=result.token;invite=result.id;
+     try{sessionStorage.setItem(storageKey(),JSON.stringify(key));}catch{}
+     try{localStorage.setItem(storageKey(),JSON.stringify(key));}catch{}
+     history.replaceState(null,'','/?room='+invite);
+   }
+   state=room;
+   remember(state);
+   try{if(key)localStorage.setItem('eshara:last-room',invite);}catch{}
+   failures=0;reconnecting();draw();
+   return true;
+ }catch(error){
+   showError(userFacingError(error,'حاول تاني من نفس الشاشة.'),'error',null,feedback);
+   return false;
+ }finally{if(pending?.isConnected){pending.disabled=pendingWasDisabled;pending.removeAttribute('aria-busy');}busy=false;scheduleSync(0);}
+}
+document.querySelector('#helpButton').onclick=event=>openSheet(help,event.currentTarget);
+document.querySelector('#soundButton').onclick=event=>openSheet(soundDialog,event.currentTarget);
+document.querySelector('#pushButton').onclick=event=>{updatePushUi();openSheet(pushDialog,event.currentTarget);};
+chatButton.onclick=()=>openSheet(chatbox,chatButton);
+document.querySelector('#round-chat').onclick=event=>openSheet(chatbox,event.currentTarget);
+gameButton.onclick=()=>{dismissSheet();screen.scrollIntoView({block:'start'});};
+stickerToggle.onclick=()=>setStickerPanel(stickerPicker.hidden);
+document.querySelector('#chat-attach').onclick=()=>{setStickerPanel(false);mediaInput.click();};
+mediaInput.onchange=()=>{showAttachment(mediaInput.files[0]);mediaInput.value='';};
+sendMediaButton.onclick=postAttachment;
+document.querySelector('#cancel-media').onclick=clearAttachment;
+messages.addEventListener('click',async event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.video){showChatVideo(button);return;}
+ if(button.dataset.openSticker){await openChatSticker(button);return;}
+ if(button.dataset.delete!==undefined){
+   if(await run('delete-message',{messageId:Number(button.dataset.delete)}))showError('اتحذفت للجميع.','success');
+ }
+});
+document.querySelector('#add-sticker').onclick=()=>photoInput.click();
+document.querySelector('#paste-sticker').onclick=async()=>{
+ try{
+   const items=await navigator.clipboard.read();
+   for(const item of items){
+     const type=item.types.find(value=>value.startsWith('image/'));
+     if(type){await addPhoto(await item.getType(type));return;}
+   }
+ }catch{}
+ showError('الصق القصاصة في خانة الرسالة، أو اختارها من «إضافة صورة».');
+};
+photoInput.onchange=()=>{const file=photoInput.files[0];photoInput.value='';addPhoto(file);};
+chatbox.addEventListener('paste',event=>{
+ const image=Array.from(event.clipboardData?.items??[]).find(item=>item.kind==='file'&&item.type.startsWith('image/'));
+ if(image){event.preventDefault();addPhoto(image.getAsFile());}
+});
+renderShelf();
+document.querySelector('#emoji-shelf').innerHTML=Object.entries(stickerArt).map(([key,[art,label]])=>'<button type="button" data-sticker="'+key+'" aria-label="'+label+'">'+art+'</button>').join('');
+stickerPicker.addEventListener('click',async event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.stickerTab){showStickerTab(button.dataset.stickerTab);return;}
+ if(button.dataset.removePhoto!==undefined){
+   personalStickers.splice(Number(button.dataset.removePhoto),1);
+   keepStickers();renderShelf();return;
+ }
+ const image=button.dataset.photo!==undefined?personalStickers[Number(button.dataset.photo)]:null;
+ let sent=false;
+ if(!image&&!button.dataset.sticker)return;
+ setStickerPanel(false);
+ stickerToggle.focus();
+ if(image) sent=await run('photo',{data:image.split(',')[1],to:target(chatRecipient.value)});
+ else sent=await run('sticker',{sticker:button.dataset.sticker,to:target(chatRecipient.value)});
+ if(!sent)setStickerPanel(true);
+});
+screen.addEventListener('submit',e=>{
+ e.preventDefault();const fields=new FormData(e.target);
+ if(bluffSubmit(e.target,fields))return;
+ if(e.target.id==='rematch'){const settings=readGameSettings(fields);if(settings)run('again',settings);return;}
+ if(e.target.id==='story-form'){
+   const line=String(fields.get('line')).trim();
+   const normalize=value=>value.normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي');
+   const words=normalize(line).match(/\p{L}+/gu)??[];
+   const keyword=normalize(state.keyword);
+   if(words.length<2||!words.some(word=>word===keyword||word==='ال'+keyword)){showError('كمّل بجملة فيها كلمة «'+state.keyword+'».','error',e.target.elements.line);return;}
+   run('story-add',{round:state.round,step:state.step,line});
+   return;
+ }
+ if(e.target.id==='prediction-form'){
+   if(fields.get('pick')!==null&&fields.get('guess')!==null)run('predict-submit',{round:state.round,pick:Number(fields.get('pick')),guess:Number(fields.get('guess'))});
+   return;
+ }
+ if(e.target.id==='word-form'){
+   const word=String(fields.get('word')).trim().normalize('NFKC');
+   if(!/^(?:\p{L}|\p{M}|\p{Nd}){1,24}$/u.test(word)||!/[\p{L}\p{Nd}]/u.test(word)){showError('اكتب كلمة واحدة من غير مسافات أو علامات.','error',e.target.elements.word);return;}
+   run('word-send',{round:state.round,word});
+   return;
+ }
+ if(e.target.id==='sketch-guess'){
+   const editing=editingSketchGuess?.key===guessRoundKey(state)&&state.selected!==null;
+   const guess=fields.get('guess');
+   run(editing?'sketch-correct':'sketch-guess',{round:state.round,guess,previous:editing?editingSketchGuess.previous:undefined}).then(ok=>{
+     if(ok&&editing){editingSketchGuess=null;draw();}
+   });
+   return;
+ }
+ if(e.target.id==='hint-direct'){sendHint(target(fields.get('recipient')));return;}
+ if(e.target.id==='estimate'){
+   const input=String(fields.get('guess')).trim().replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x));
+   if(!/^\d+$/.test(input)||Number(input)>100000){showError('اكتب رقم صحيح من صفر لـ ١٠٠٬٠٠٠.','error',e.target.elements.guess);return;}
+   run('choose',{round:state.round,choice:Number(input)});
+   return;
+ }
+ if(invite||codeOnly)run('join',{name:fields.get('name'),code:linkCode||fields.get('code')});
+ else {const settings=readGameSettings(fields);if(settings)run('create',{name:fields.get('name'),...settings,recent});}
+});
+screen.addEventListener('click',async e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.dataset.duelCell!==undefined&&isDuel(state)){run('duel-move',{round:state.round,step:state.moves,cell:Number(b.dataset.duelCell)});return;}
+ if(b.dataset.action==='copy-story'){
+   const text=[state.opening,...state.lines.filter(entry=>entry.line).map(entry=>entry.line)].join('\n');
+   try{await navigator.clipboard.writeText(text);showError('الحكاية اتنسخت.','success');}
+   catch{const field=screen.querySelector('#story-copy');if(field){field.value=text;field.hidden=false;field.select();}}
+   return;
+ }
+ if(b.dataset.roundReaction){run('round-react',{round:state.round,reaction:b.dataset.roundReaction});return;}
+ if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
+ if(state?.kind==='sketch'&&handleSketchClick(b))return;
+ if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
+ if(b.dataset.action==='invite-friends'){showFriends(b);return;}
+ if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}
+ if(b.dataset.action==='topics'){openTopics(b);}
+ else if(b.dataset.action==='copy-invite'){
+   const link=document.querySelector('#link');
+   try{
+     const text='تعالى نلعب لمّة لعب!';
+     if(navigator.share){
+       await navigator.share({title:'لمّة لعب',text,url:link.value});
+       return;
+     }
+     await navigator.clipboard.writeText(text+'\n'+link.value);
+     showError('رابط الدعوة اتنسخ. ابعته للي عايز تعزمه.','success');
+   }catch(error){if(error.name!=='AbortError')showError('افتح «نسخ الرابط أو كود الدعوة» وانسخ الرابط.');}
+ }else if(b.dataset.copy){
+   const field=document.getElementById(b.dataset.copy);
+   const label=field.getAttribute('aria-label');
+   try{await navigator.clipboard.writeText(field.value);showError('اتنسخ '+label+'.','success');}
+   catch{field.select();field.setSelectionRange(0,field.value.length);showError('انسخ '+label+' من الخانة المحددة.','info');}
+ }else if(b.dataset.order!==undefined){
+   if(busy)return;
+   const value=Number(b.dataset.order);
+   const index=ordering.indexOf(value);
+   if(index<0){ordering.push(value);localCue('order',{...state,step:ordering.length});}
+   else{ordering.splice(index,1);localCue('undo');}
+   refreshOrderControls();
+ }else if(b.dataset.action==='undo-order'){
+   if(busy)return;
+   const removed=ordering.pop();
+   localCue('undo');refreshOrderControls();
+   if(!ordering.length)screen.querySelector('[data-order="'+removed+'"]')?.focus();
+ }else if(b.dataset.action==='confirm-order'){
+   if(ordering.length!==4)return;
+   const choice=ordering.reduce((code,value)=>code*4+value,0);
+   run('choose',{round:state.round,choice});
+ }else if(b.dataset.action==='hint-solver')sendHint(state.solver);
+ else if(b.dataset.action==='hint-all') sendHint(null);
+ else if(b.dataset.choice!==undefined) run('choose',{round:state.round,choice:Number(b.dataset.choice)});
+ else if(b.dataset.action) run(b.dataset.action,{round:state.round});
+});
+document.querySelector('#chat').addEventListener('submit',async e=>{
+ e.preventDefault();const input=e.target.elements.message, message=input.value;
+ if(await run('say',{message,to:target(chatRecipient.value)})&&input.value===message)input.value='';
+});
+registerNotifications();
+draw();
+function reconnecting(message=''){
+ if(connectionNotice.textContent!==message)connectionNotice.textContent=message;
+ const sheetConnection=openDialog?.querySelector('[data-sheet-connection]');
+ if(sheetConnection&&sheetConnection.textContent!==message)sheetConnection.textContent=message;
+ if(message){
+   updateRoomPresence(state,true);
+   if(state?.kind==='sketch')refreshSketchWaiting(state,true);
+ }
+}
+async function refresh(signal){
+ try{
+   const result=await api('state',sketchActivityFields(state),signal);
+   if(signal.aborted)return;
+   state=requireRoomState(result);
+   failures=0;
+   reconnecting();
+   remember(state);
+   try{localStorage.setItem('eshara:last-room',invite);}catch{}
+   draw();
+ }catch(error){
+   // Moving away from the app or submitting an answer cancels only this read.
+   if(signal.aborted)return;
+   if([403,404].includes(error.httpStatus)){
+     try{localStorage.removeItem(storageKey());sessionStorage.removeItem(storageKey());localStorage.removeItem('eshara:last-room');}catch{}
+     key=null;state=null;lastRoom='';
+     reconnecting();dismissSheet();draw();showError(userFacingError(error,'افتح أوضة أو ادخل بكود دعوة تاني.'));
+     return;
+   }
+   failures++;
+   if(failures>=2||navigator.onLine===false)reconnecting('الاتصال اتقطع. بنحاول نرجّعك للأوضة…');
+ }
+}
+function scheduleSync(delay){
+ clearTimeout(pollTimer);
+ if(key&&!document.hidden&&navigator.onLine!==false)pollTimer=setTimeout(sync,delay);
+}
+async function sync(){
+ if(!key||document.hidden||busy||polling)return;
+ const request=new AbortController();
+ pollController=request;
+ polling=refresh(request.signal);
+ try{await polling;}
+ finally{
+   polling=null;pollController=null;
+   if(!busy)scheduleSync(failures?Math.min(5500,900+failures*1000):(state?.names.length??0)>4?1900:1300);
+ }
+}
+function resumeUpdates(){
+ const active=polling;
+ pollController?.abort();
+ if(active)active.then(()=>scheduleSync(0));
+ else scheduleSync(0);
+}
+document.addEventListener('visibilitychange',()=>{
+ publishPresence(!document.hidden,true);
+ if(document.hidden){
+   clearTimeout(pollTimer);
+   pollController?.abort();
+ }else{autoRoomPush();resumeUpdates();}
+});
+window.addEventListener('online',()=>{
+ if(!key)reconnecting();
+ resumeUpdates();
+});
+window.addEventListener('offline',()=>{
+ clearTimeout(pollTimer);
+ pollController?.abort();
+ reconnecting('النت فصل. هنكمّل أول ما يرجع.');
+});
+if(navigator.onLine===false)reconnecting('النت فصل. اتصل بالنت عشان تكمّل.');
+scheduleSync(0);
+</script></body></html>
