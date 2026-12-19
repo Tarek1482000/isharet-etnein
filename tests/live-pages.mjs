@@ -290,8 +290,18 @@ try {
       await gameHeading.getByText('الجولة '+number+' من ٣',{exact:true}).waitFor();
       await host.getByText('خيارات صاحب الأوضة',{exact:true}).tap();
       await host.getByRole('button',{name:'اقفل الجولة واعرض النتيجة',exact:true}).tap();
-      await host.locator('[data-action="next"]').tap();
-      await guest.locator('[data-action="next"]').tap();
+      for(const player of [host,guest]){
+        const next=player.locator('[data-action="next"]');
+        await next.waitFor();
+        const point=await next.evaluate(button=>{
+          button.scrollIntoView({block:'center',behavior:'instant'});
+          const bounds=button.getBoundingClientRect();
+          const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+          return {x,y,tappable:button.contains(document.elementFromPoint(x,y))};
+        });
+        assert.ok(point.tappable,'Next round is reachable above the voice dock');
+        await player.touchscreen.tap(point.x,point.y);
+      }
     }
     await host.getByRole('heading',{name:'نتيجة الماتش',exact:true}).waitFor();
   };
