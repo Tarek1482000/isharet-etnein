@@ -33,7 +33,10 @@ assert.equal(account.status, 200, 'Public account endpoint should respond');
 assert.equal(account.headers.get('access-control-allow-origin'), base.origin, 'Pages must be allowed to reach the Worker');
 assert.equal((await account.json()).profile, null, 'Anonymous calls must not reveal a player profile');
 
-const browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || undefined});
+const browser = await chromium.launch({
+  channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+  args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--allow-loopback-in-peer-connection']
+});
 try {
   const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const home = await page.goto(base.href, {waitUntil: 'domcontentloaded'});
@@ -205,11 +208,57 @@ try {
   await stickers.getByText('فتحنا الملصق المحفوظ. دوس عليه عشان تبعته.',{exact:true}).waitFor();
   assert.equal(await stickers.locator('#photo-shelf [data-photo]').count(),1);
   assert.equal(await savedSticker.evaluate(button=>document.activeElement===button),true);
+  assert.equal(await savedSticker.evaluate(button=>{
+    const send=button.getBoundingClientRect();
+    const remove=button.nextElementSibling.getBoundingClientRect();
+    return remove.top>=send.bottom;
+  }),true);
   await savedSticker.tap();
   await stickers.getByRole('button',{name:'افتح في ملصقاتك',exact:true}).tap();
   await savedSticker.waitFor();
   assert.equal(await stickers.locator('#photo-shelf [data-photo]').count(),1);
   await stickers.getByRole('button',{name:'رجوع',exact:true}).tap();
+  // Pages and the Worker are deployed independently. Wait for the Worker to expose the new room protocol.
+  await host.waitForFunction(async()=>{
+    try{
+      const data=await api('state');
+      return Array.isArray(data.state?.voiceSeats);
+    }catch{return false;}
+  },null,{timeout:150000,polling:3000});
+  for(const player of [host,guest]){
+    await player.locator('#voice-open').tap();
+    await player.locator('#voice-join').tap();
+    await player.locator('#voice-mic').waitFor();
+  }
+  for(const player of [host,guest])await player.waitForFunction(()=>[...voicePeers.values()].some(peer=>peer.pc.connectionState==='connected'),null,{timeout:45000});
+  await guest.locator('#voice-open').tap();
+  await guest.locator('#voice-volume').fill('0');
+  await guest.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).tap();
+  await host.locator('#voice-mic').tap();
+  await host.waitForFunction(()=>voiceMicTrack?.enabled);
+  await guest.locator('#voice-talkers').getByText('QA host',{exact:true}).waitFor({timeout:20000});
+  await host.locator('#voice-mic').tap();
+  await host.waitForFunction(()=>voiceMicTrack&&!voiceMicTrack.enabled);
+  await host.locator('#voice-hold').focus();
+  await host.keyboard.down('Space');
+  await host.waitForFunction(()=>voiceMicTrack?.enabled&&voiceHeld);
+  await host.keyboard.up('Space');
+  await host.waitForFunction(()=>!voiceMicTrack.enabled&&!voiceHeld);
+  for(const player of [guest,host]){
+    await player.locator('#voice-open').tap();
+    await player.locator('#voice-join').tap();
+    await player.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).tap();
+  }
+  await host.locator('#round-chat').tap();
+  await host.locator('#chat-mention').tap();
+  await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).tap();
+  await host.locator('#chat input').fill('QA mention');
+  await host.locator('#chat').getByRole('button',{name:'ابعت',exact:true}).tap();
+  await guest.getByRole('button',{name:'الشات، منشن جديد ليك'}).waitFor();
+  await guest.locator('#round-chat').tap();
+  await guest.locator('#mention-latest').tap();
+  await guest.locator('.mention-mine .message-text',{hasText:'QA mention'}).waitFor();
+  for(const player of [guest,host])await player.locator('#chatbox').getByRole('button',{name:'رجوع',exact:true}).tap();
   const finishCodeMatch=async()=>{
     const gameHeading=host.locator('#screen .round-meta');
     for(const number of ['١','٢','٣']){
@@ -537,7 +586,16 @@ try {
   await guesser.getByText('بيحرّك القلم دلوقتي',{exact:true}).waitFor({timeout:15000});
   await artist.getByRole('button',{name:'تراجع',exact:true}).click();
   assert.equal(await publish.isDisabled(),true);
-  await board.click();
+  const rectangle=artist.locator('[data-sketch-tool="rectangle"]');
+  await rectangle.click();
+  assert.equal(await rectangle.getAttribute('aria-pressed'),'true');
+  await artist.locator('#sketch-size').selectOption('2');
+  await board.scrollIntoViewIfNeeded();
+  const canvasBox=await board.boundingBox();
+  await artist.mouse.move(canvasBox.x+35,canvasBox.y+20);
+  await artist.mouse.down();
+  await artist.mouse.move(canvasBox.x+100,canvasBox.y+75,{steps:5});
+  await artist.mouse.up();
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await guesser.locator('#sketch-board').waitFor();

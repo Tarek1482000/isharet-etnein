@@ -168,3 +168,59 @@ test('Bluff appears in surprise rotation and rematch resets a clean state',async
   assert.ok(kinds.every((kind,index)=>index===0||kind!==kinds[index-1]));
   const again=await room.act(0,'again',{mode:'bluff',rounds:3});checkWrite(again);assert.equal(again.match,1);assert.equal(again.score,0);assert.equal(again.round,0);assert.equal(again.selected,null);
 });
+
+test('Room voice signaling is restricted to active room seats and intended peers',async()=>{
+  const post=async(body,status=200,source=origin)=>{
+    const res=await fetch(new URL('/api',origin),{method:'POST',headers:{'Content-Type':'application/json',Origin:source},body:JSON.stringify(body)});
+    const data=await res.json();
+    assert.equal(res.status,status,JSON.stringify(data));
+    return data;
+  };
+  const host=await post({action:'create',mode:'code',rounds:3,name:'Voice host'});
+  const guest=await post({action:'join',name:'Voice player',id:host.id,code:host.state.inviteCode});
+  const spectator=await post({action:'join',name:'Voice spectator',id:host.id,code:host.state.inviteCode});
+  const players=[host,guest,spectator];
+  const sessions=players.map(()=>crypto.randomUUID().replaceAll('-',''));
+  const voice=(seat,kind,extra={},status=200,source=origin)=>post({
+    action:'room-voice',id:host.id,token:players[seat].token,session:sessions[seat],kind,...extra
+  },status,source);
+  await voice(0,'enter',{},403,'https://example.invalid');
+  for(const seat of [0,1,2])await voice(seat,'enter');
+  const sdp='v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
+  await voice(0,'offer',{to:1,target:sessions[1],sdp});
+  assert.deepEqual((await voice(1,'poll')).signals,[{from:0,source:sessions[0],type:'offer',sdp}]);
+  assert.deepEqual((await voice(2,'poll')).signals,[]);
+  await voice(1,'answer',{to:0,target:sessions[0],sdp});
+  assert.deepEqual((await voice(0,'poll')).signals,[{from:1,source:sessions[1],type:'answer',sdp}]);
+  await voice(1,'leave');
+  assert.deepEqual((await voice(0,'poll')).members.map(member=>member.seat),[0,2]);
+  assert.deepEqual((await voice(0,'poll')).signals,[]);
+  assert.equal((await voice(1,'poll',{},409)).code,'voice-session-ended');
+});
+
+test('Chat mentions preserve the private audience and support a public mention',async()=>{
+  const room=await roomFor(3,'code');
+  const publicText=await room.act(0,'say',{message:'Hi everyone',mention:1});
+  assert.equal(publicText.chat.at(-1).mention,1);
+  assert.equal((await room.act(2,'state')).chat.at(-1).message,'Hi everyone');
+  await room.act(0,'say',{message:'Private message',mention:1,to:1});
+  assert.equal((await room.act(1,'state')).chat.at(-1).message,'Private message');
+  assert.equal((await room.act(2,'state')).chat.at(-1).message,'Hi everyone');
+});
+
+test('The artist can signal activity without sharing a sketch or the prompt',async()=>{
+  const room=await roomFor(2,'sketch');
+  const play=await room.start();
+  const actor=play.artist,guest=1-actor;
+  await room.act(guest,'state',{round:0,match:play.match,sketchActivity:'drawing'});
+  assert.equal((await room.act(guest,'state')).artistActivity,'waiting');
+  await room.act(actor,'state',{round:0,match:play.match,sketchActivity:'drawing'});
+  const waiting=await room.act(guest,'state');
+  assert.equal(waiting.artistActivity,'drawing');
+  assert.equal(waiting.sketchPrompt,undefined);
+  assert.equal(waiting.art,null);
+  const art='a20204040.f20202028';
+  const drawn=await room.act(actor,'sketch-publish',{round:0,art});
+  assert.equal(drawn.art,art);
+  assert.equal((await room.act(guest,'state')).artistActivity,undefined);
+});

@@ -51,7 +51,7 @@ function updateSketch(r,i,b,now){
  const artist=sketchArtist(r);
  if(b.action==='sketch-publish'&&i===artist&&!r.art&&typeof b.art==='string'&&b.art.length<=maxSketchLength){
    const strokes=b.art.split('.');
-   if(strokes.length>140||!strokes.every(stroke=>/^[0-4](?:[a-f0-9]{4})+$/.test(stroke)))return false;
+   if(strokes.length>140||!strokes.every(stroke=>/^[a-f0-9](?:[a-f0-9]{4})+$/.test(stroke)))return false;
    r.art=b.art;
    r.dueAt=now+answerWindow(r);
    r.reminded=false;

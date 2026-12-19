@@ -80,11 +80,10 @@ select{font:inherit;color:var(--ink);background:#171124;border:1px solid var(--l
 .sticker-panel{display:grid;gap:8px}
 .sticker-tabs{display:flex;gap:7px;flex-wrap:wrap}
 .sticker-tabs button[aria-pressed=true]{border-color:var(--pink);color:var(--pink)}
-.sticker-tile{position:relative;min-width:0}
+.sticker-tile{display:grid;gap:4px;min-width:0;align-content:start}
 .sticker-tile button:first-child{width:100%;padding:5px;min-height:68px}
 .sticker-tile img{width:100%;height:58px;display:block;object-fit:contain}
-.sticker-tile .remove-sticker{position:absolute;inset:0 auto auto 0;min-height:28px;min-width:28px;padding:0;line-height:1;font-size:1rem;background:var(--card)}
-.sticker-tile .remove-sticker:focus-visible{z-index:1}
+.sticker-tile .remove-sticker{min-height:44px;padding:0;line-height:1;font-size:1rem;background:var(--card);touch-action:manipulation}
 .empty-stickers{grid-column:1/-1;margin:3px 0 7px}
 #photo-shelf{max-height:176px;overflow:auto}
 .sticker-tile [aria-current=true]{outline:2px solid var(--mint);outline-offset:-3px}
@@ -127,7 +126,6 @@ main{padding-top:max(14px,env(safe-area-inset-top))}
 .room-change-game{padding:7px 13px}
 .match-again>details{margin:0}
 .match-again>details>summary{min-height:44px}
-.sticker-tile .remove-sticker{min-width:40px;min-height:40px}
 
 .topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .topic-option{display:flex;align-items:center;gap:7px;min-height:48px;border:1px solid var(--line);border-radius:11px;padding:6px 8px;background:#2b1e41;font-size:.91rem;cursor:pointer}
@@ -221,7 +219,15 @@ progress{height:7px;margin:8px 0 15px;accent-color:var(--mint)}
 .header-actions{display:flex;align-items:center;gap:8px}
 #account-mode{margin-top:10px}
 .sketch-board{display:block;width:100%;aspect-ratio:4/3;height:auto;background:#fff9ef;border-radius:14px;margin:12px 0}
-.sketch-edit{touch-action:none;cursor:crosshair}
+.sketch-edit{touch-action:none;cursor:crosshair;user-select:none;-webkit-touch-callout:none}
+.sketch-prompt{margin:0 0 4px}
+.sketch-shapes{display:flex;gap:5px;flex-wrap:wrap;margin-block:7px}
+.sketch-shapes button,.sketch-shapes select{min-height:44px;padding:5px 8px;touch-action:manipulation}
+.sketch-shapes button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#21483f}
+.sketch-shapes label{display:flex;align-items:center;gap:6px;margin:0}
+.sketch-wait{display:flex;align-items:center;gap:8px;min-height:54px;padding:9px;border:1px solid var(--line);border-radius:12px;background:#162c40}
+.sketch-wait strong,.sketch-wait [role=status]{display:block}
+.sketch-wait [role=status]{color:var(--mint);font-size:.82rem}
 .sketch-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
 .sketch-tools button{min-height:44px}
 .sketch-tools .ink{width:100%;display:grid;place-items:center;padding:0;touch-action:manipulation}
@@ -310,6 +316,15 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .prediction-seat small,.prediction-guess small{display:block;color:var(--muted)}
 .prediction-guess [data-correct]{color:var(--mint);font-weight:750}
 .prediction-question{margin:0 0 12px;overflow-wrap:anywhere}
+.prediction-ranking{display:grid;gap:5px;list-style:none;margin:6px 0 12px;padding:0}
+.prediction-ranking li{display:flex;justify-content:space-between;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:#172c40}
+.prediction-ranking li span:last-child{color:var(--mint);flex:none}
+.prediction-ranking .prediction-seat{font-weight:750}
+.prediction-round-results{width:100%;min-width:0;margin:0}
+.prediction-round-results summary{min-height:42px;align-content:center;cursor:pointer;touch-action:manipulation}
+.prediction-round-results .prediction-table{margin-block-end:4px}
+.prediction-match-table .prediction-seat{flex-wrap:wrap}
+.prediction-match-table td small{display:block;color:var(--muted)}
 .prediction-results li p{margin:4px 0;overflow-wrap:anywhere}
 .duel-board{display:grid;gap:4px;direction:ltr;margin:12px auto;max-width:360px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
 .duel-board button{padding:0;min-width:0;min-height:32px;aspect-ratio:1;font-size:clamp(1rem,5vw,2rem);border-radius:9px}
@@ -379,6 +394,19 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 [data-status=offline] .presence-dot{background:#f997a6}
 #room-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
 #round-chat{min-height:46px;padding:5px 10px;touch-action:manipulation}
+#room-voice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#132435}
+#room-voice[data-joined]{position:sticky;top:0;z-index:1}
+#room-voice button{min-height:44px;min-width:0;padding:5px 9px;flex:1 1 auto}
+#voice-hold{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#voice-mic[aria-pressed=true],#voice-hold[data-speaking]{color:#182326;background:var(--mint);border-color:var(--mint)}
+#voice-talkers{display:flex;flex:1 0 100%;gap:4px;flex-wrap:wrap}
+#voice-talkers:empty{display:none}
+.voice-speaker{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:12px;background:#285249;color:#e6fff5;font-size:.8rem;overflow-wrap:anywhere}
+.voice-speaker .avatar{width:25px;height:25px;line-height:25px;margin:0}
+.voice-speaker small{color:#cff3e5}
+#voice-panel p{margin:0;color:var(--muted)}
+#voice-volume{min-height:44px;accent-color:var(--mint)}
+
 #room-players{min-width:0;margin:0;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
 #room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
 #room-players[open] [data-room-roster]{margin:0 0 9px}
@@ -402,6 +430,18 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 #chatbox .chat-compose button,#chatbox .chat-tools button{min-height:44px;touch-action:manipulation}
 #chatbox .chat-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #chatbox .chat-tools .tool{min-width:44px}
+#mention-menu,#mention-draft{padding:6px;border:1px solid var(--line);border-radius:12px;background:#182b40}
+#mention-menu{max-height:30vh;overflow:auto}
+.mention-player{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px;overflow-wrap:anywhere}
+.mention-player>strong{flex:1 1 100px}
+.mention-player button,#mention-clear,#mention-latest{min-height:44px;padding:4px 8px}
+#mention-draft{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#mention-latest{color:var(--gold);justify-self:start}
+.bubble.mention-mine{border-inline-start:3px solid var(--gold);background:#3c3454}
+.message-mention{display:block;color:var(--gold);font-weight:800;margin-block:2px}
+.message-text{margin:0}
+#unread[data-mention]{background:var(--gold);color:#161429;border-radius:7px;padding-inline:3px;font-weight:900}
+
 #chatbox .recipient{display:flex;align-items:center;gap:6px;flex:1 1 105px;min-width:0}
 #chatbox .recipient select{min-width:0;flex:1}
 #chatbox #chat-latest{justify-self:start}
@@ -420,6 +460,12 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="room-bar" hidden><details id="room-players"><summary id="room-players-title"><span aria-live="polite">اللاعبين في الأوضة</span></summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
+<section id="room-voice" aria-label="صوت الأوضة" hidden>
+  <button type="button" id="voice-open">صوت الأوضة</button>
+  <button type="button" id="voice-mic" aria-pressed="false" hidden>افتح المايك</button>
+  <button type="button" id="voice-hold" hidden>اضغط واتكلم</button>
+  <div id="voice-talkers" role="status" aria-live="polite"></div>
+</section>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -612,6 +658,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
     <li>صاحب الأوضة يشارك رابط الدعوة أو الكود. افتح الرابط واكتب اسمك، أو اختار «معايا كود دعوة» من الرئيسية. لما يبقوا اتنين على الأقل، صاحب الأوضة يضغط «ابدأ اللعب».</li>
     <li><strong>سهرة مفاجآت</strong> · نوع التحدي بيتبدّل بين الرسم والشفرة والذاكرة والكلمات وألعاب تانية.</li>
     <li><strong>حكاية بتتشقلب</strong> · كل لاعب يشوف آخر جملة ويكمّلها باستخدام كلمة مفاجأة. في الآخر بتظهر القصة كلها.</li>
+    <li><strong>الشات والصوت</strong> · اضغط @ عشان تبعت منشن للكل أو رسالة خاصة. من «صوت الأوضة» تقدر تشغّل الاستماع وتختار تفتح المايك أو تضغط عشان تتكلم.</li>
     <li><strong>توقّع صاحبك</strong> · كل واحد يختار لنفسه ويتوقّع اختيار لاعب تاني. النتيجة بتظهر بعد الردود.</li>
     <li><strong>على نفس الكلمة</strong> · كل واحد يكتب كلمة للموقف في سرّه. لو اتفقتوا تكسبوا نقاط.</li>
     <li><strong>ارسم وخمّن</strong> · الرسّام يشوف العبارة لوحده ويرسمها. الباقي يكتبوا تخميناتهم، وهو يختار الأقرب. الدور بيلف على اللاعبين.</li>
@@ -628,13 +675,17 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 </div></dialog>
 <dialog id="chatbox" aria-labelledby="chat-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <button type="button" id="mention-latest" hidden>روح للمنشن الجديد</button>
   <div class="messages" id="messages" role="log" aria-label="الرسائل"></div>
   <button type="button" id="chat-latest" hidden>آخر الرسائل ↓</button>
   <div class="chat-tools">
     <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
+    <button type="button" id="chat-mention" class="tool" aria-label="اعمل منشن للاعب" aria-expanded="false" aria-controls="mention-menu">@</button>
     <button type="button" id="chat-attach" class="tool" aria-label="أرفق صورة أو فيديو">📎</button>
     <button type="button" id="sticker-toggle" class="tool" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
   </div>
+  <div id="mention-menu" hidden aria-label="اختار لاعب للمنشن"></div>
+  <div id="mention-draft" hidden><strong></strong><button type="button" id="mention-clear">شيل المنشن</button></div>
   <form class="chat-compose" id="chat">
     <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" enterkeyhint="send" required>
     <button class="primary" type="submit">ابعت</button>
@@ -656,6 +707,14 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <p class="feedback-box" id="chat-status" data-action-feedback role="status" aria-atomic="true"></p>
 </div></dialog>
 
+<dialog id="voice-panel" aria-labelledby="voice-title"><div class="sheet-inner">
+  <div class="sheet-head"><h2 id="voice-title">صوت الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <p id="voice-status" role="status"></p>
+  <p>اللاعبين اللي شغّلوا الاستماع هيسمعوك. افتح المايك للكلام المستمر أو دوس «اضغط واتكلم» وقت ما تحب.</p>
+  <label for="voice-volume">صوت كلام اللاعبين</label>
+  <input id="voice-volume" type="range" min="0" max="100" step="5" value="80">
+  <button type="button" class="primary" id="voice-join">شغّل الاستماع</button>
+</div></dialog>
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
   <label for="sound-volume">مستوى الصوت <output id="sound-level" for="sound-volume"></output></label>
@@ -726,6 +785,61 @@ const chatRecipient=document.querySelector('#chat-recipient');
 const chatButton=document.querySelector('#chatButton');
 const gameButton=document.querySelector('#gameButton');
 const unread=document.querySelector('#unread');
+const mentionToggle=document.querySelector('#chat-mention');
+const mentionMenu=document.querySelector('#mention-menu');
+const mentionDraft=document.querySelector('#mention-draft');
+const mentionLatest=document.querySelector('#mention-latest');
+let chatRoomMarker='',chatMention=null;
+function setMentionMenu(show){
+ mentionMenu.hidden=!show;
+ mentionToggle.setAttribute('aria-expanded',String(show));
+ if(show)drawMentionChoices();
+}
+function drawMentionChoices(){
+ const players=state?.names.map((name,i)=>i===state.i?'':'<div class="mention-player"><strong>'+avatarMarkup(state.playerAvatars?.[i],name)+'<bdi>'+safe(name)+'</bdi></strong>'+
+  '<button type="button" data-mention-mode="public" data-seat="'+i+'" aria-label="منشن للكل لـ '+safe(name)+'">منشن للكل</button>'+
+  '<button type="button" data-mention-mode="private" data-seat="'+i+'" aria-label="منشن خاص لـ '+safe(name)+'">منشن خاص</button></div>').join('')??'';
+ if(mentionMenu.dataset.players!==players){mentionMenu.dataset.players=players;mentionMenu.innerHTML=players;}
+}
+function setChatMention(seat,privateMessage=false){
+ chatMention=seat;
+ mentionDraft.hidden=seat===null;
+ if(seat!==null){
+   chatRecipient.value=privateMessage?String(seat):'all';
+   mentionDraft.querySelector('strong').textContent=(privateMessage?'منشن خاص لـ ':'منشن لـ ')+state.names[seat];
+ }
+}
+mentionToggle.onclick=()=>setMentionMenu(mentionMenu.hidden);
+mentionMenu.onclick=event=>{
+ const button=event.target.closest('[data-mention-mode]');
+ if(!button)return;
+ const seat=Number(button.dataset.seat);
+ if(!state?.names[seat]||seat===state.i)return;
+ setChatMention(seat,button.dataset.mentionMode==='private');
+ setMentionMenu(false);
+ const input=document.querySelector('#chat').elements.message;
+ if(input.value==='@')input.value='';
+ input.focus();
+};
+document.querySelector('#chat').elements.message.addEventListener('input',event=>{
+ if(event.target.value==='@'&&mentionMenu.hidden)setMentionMenu(true);
+});
+document.querySelector('#mention-clear').onclick=()=>{
+ setChatMention(null);
+ chatRecipient.value='all';
+ document.querySelector('#chat').elements.message.focus();
+};
+chatRecipient.addEventListener('change',()=>{
+ if(chatMention===null)return;
+ const seat=target(chatRecipient.value);
+ if(seat===null||seat===chatMention)setChatMention(chatMention,seat!==null);
+ else setChatMention(null);
+});
+mentionLatest.onclick=()=>{
+ const item=messages.querySelector('[data-chat-message="'+mentionLatest.dataset.id+'"]');
+ if(item){item.scrollIntoView({block:'nearest'});item.focus({preventScroll:true});}
+ mentionLatest.hidden=true;
+};
 const homeLink=document.querySelector('#home-link');
 const stickerPicker=document.querySelector('#stickers');
 const stickerToggle=document.querySelector('#sticker-toggle');
@@ -1025,7 +1139,7 @@ function openSheet(dialog,opener=document.activeElement){
  openDialog=dialog;
  dialog.querySelector('[data-sheet-connection]').textContent=connectionNotice.textContent;
  dialog.showModal();
- if(dialog===chatbox){setStickerPanel(false);drawChat(state);showLatestChat();}
+ if(dialog===chatbox){setStickerPanel(false);setMentionMenu(false);drawChat(state);showLatestChat();}
 }
 function dismissSheet(fromHistory=false){
  if(!openDialog)return;
@@ -1677,6 +1791,7 @@ window.addEventListener('pageshow',async()=>{
  }catch{}
 });
 __SOCIAL_CLIENT__
+__VOICE_CLIENT__
 function openTopics(opener){renderTopicChoices(selectedTopics);openSheet(topicDialog,opener);}
 document.querySelector('#topics-all').onclick=()=>clearTopicForm(true);
 document.querySelector('#topics-clear').onclick=()=>clearTopicForm(false);
@@ -2280,6 +2395,34 @@ function updateRoundReactions(s){
    if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
  }
 }
+function recapPlayer(s,seat){
+ const name=s.names[seat]??'لاعب';
+ return '<span class="prediction-seat">'+avatarMarkup(s.playerAvatars?.[seat],name)+'<bdi>'+safe(name)+'</bdi></span>';
+}
+function predictionRecapMarkup(s,round,index){
+ const {prompt,options,players}=round.prediction;
+ const rows=players.map((row,seat)=>{
+   const actual=players[row.target]?.pick;
+   const verdict=row.guess==null?'ما توقّعش':actual==null?'صاحبه ما اختارش':row.correct?'صح':'غلط';
+   return '<tr><th scope="row">'+recapPlayer(s,seat)+'</th><td>'+recapPlayer(s,row.target)+'</td><td class="prediction-guess">'+
+     '<strong'+(row.correct?' data-correct':'')+'>'+verdict+'</strong>'+
+     (row.guess==null?'':'<small>توقّع: '+safe(options[row.guess])+'</small>')+
+     (actual==null?'':'<small>الاختيار: '+safe(options[actual])+'</small>')+'</td></tr>';
+ }).join('');
+ return '<li><details class="prediction-round-results"><summary>الجولة '+digit(index+1)+' · '+digit(players.filter(row=>row.correct).length)+' خمّنوا صح</summary>'+
+   '<table class="prediction-table prediction-match-table"><caption>'+safe(prompt)+'</caption><thead>'+
+   '<tr><th scope="col">اللي خمّن</th><th scope="col">خمّن لمين</th><th scope="col">النتيجة</th></tr></thead><tbody>'+rows+'</tbody></table></details></li>';
+}
+function predictionRanking(s,rounds){
+ const predictions=rounds.filter(round=>Array.isArray(round.prediction?.players));
+ if(!predictions.length)return '';
+ const players=s.names.map((_,seat)=>{
+   const correct=predictions.filter(round=>round.prediction.players[seat]?.correct).length;
+   return {seat,correct};
+ }).sort((a,b)=>b.correct-a.correct);
+ return '<h3>مين خمّن صح أكتر؟</h3><ul class="prediction-ranking">'+players.map(row=>
+   '<li>'+recapPlayer(s,row.seat)+'<span>'+digit(row.correct)+' من '+digit(predictions.length)+' صح</span></li>').join('')+'</ul>';
+}
 function matchRecap(s){
  if(!s.recap?.length)return '';
  let streak=0,best=0,scored=0;
@@ -2292,12 +2435,16 @@ function matchRecap(s){
      return '<li class="recap-duel"><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+safe(round.players.map(id=>s.names[id]??'لاعب').join(' ضد '))+'</span><b>'+safe(result)+'</b></li>';
    }
    if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
+   if(round.prediction)return predictionRecapMarkup(s,round,i);
    return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢ للفريق</span></li>';
  }).join('');
  const highlights=s.recap.some(round=>round&&!Array.isArray(round.players))
   ?'<div class="match-highlights"><span class="tag">جولات الفريق جاب فيها نقط '+digit(scored)+'</span>'+(best>1?'<span class="tag">أطول سلسلة '+digit(best)+' جولات</span>':'')+'</div>'
   :'';
- return highlights+'<details class="round-tools"><summary>تفاصيل كل جولة</summary><ul class="answers">'+entries+'</ul></details>';
+ const predictionRounds=s.recap.filter(round=>round?.kind==='predict');
+ const tracked=predictionRounds.some(round=>round.prediction);
+ const notice=predictionRounds.length&&!tracked?'<p class="field-hint">تفاصيل مين خمّن لمين هتظهر في الماتشات الجديدة.</p>':'';
+ return highlights+notice+'<details class="round-tools"'+(tracked?' open':'')+'><summary>'+(tracked?'المواجهات جولة بجولة':'تفاصيل كل جولة')+'</summary><ul class="answers">'+entries+'</ul></details>';
 }
 function finalScoreMarkup(s){
  const duelMatch=['xo','connect4'].includes(s.mode);
@@ -2307,7 +2454,8 @@ function finalScoreMarkup(s){
  const teamPoints=duels.length?teamRounds.reduce((total,round)=>total+round.points,0):s.score;
  const teamMax=(duels.length?teamRounds.length:s.total)*2;
  const teamScore=!duelMatch&&teamMax?'<p>رصيد الفريق في الجولات الجماعية <strong class="good">'+digit(teamPoints)+' من '+digit(teamMax)+'</strong> نقطة.</p>':'';
- if(!duels.length)return duelMatch?'<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>':teamScore;
+ const personal=rounds.some(round=>round.prediction)?predictionRanking(s,rounds):'';
+ if(!duels.length)return duelMatch?'<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>':personal+teamScore;
  const wins=new Map();
  let draws=0;
  for(const round of duels){
@@ -2319,7 +2467,7 @@ function finalScoreMarkup(s){
  const highest=ranked[0]?.[1]??0;
  const leaders=ranked.filter(([,count])=>count===highest).map(([id])=>s.names[id]??'لاعب');
  const outcome=!highest?'المواجهات خلصت من غير فايز.':leaders.length===1?(duelMatch?'الفايز بالماتش ':'أكتر لاعب كسب مواجهات ')+leaders[0]:(duelMatch?'الماتش انتهى بالتعادل بين ':'تعادل في عدد المواجهات اللي كسبها ')+leaders.join(' و');
- return teamScore+'<p class="clue"><strong>'+safe(outcome)+'</strong></p><h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
+ return personal+teamScore+'<p class="clue"><strong>'+safe(outcome)+'</strong></p><h3>عدد الجولات اللي كل لاعب كسبها</h3><ul class="answers">'+ranked.map(([id,count])=>'<li><strong>'+safe(s.names[id]??'لاعب')+'</strong><span>'+digit(count)+' فوز</span></li>').join('')+'</ul><p>جولات التعادل: '+digit(draws)+'</p>';
 }
 __HOME_CLIENT__
 function draw(){
@@ -2365,7 +2513,7 @@ function draw(){
     :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
    markup=(s.i===0&&s.kind!=='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'')+'<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
-   if(s.kind!=='bluff'&&s.kind!=='predict')markup+=roundInstruction(s);
+   if(s.kind!=='bluff'&&s.kind!=='predict'&&(s.kind!=='sketch'||s.art||reveal))markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind==='story')markup+=storyMarkup(s);
    else if(s.kind==='bluff')markup+=bluffMarkup(s);
@@ -2434,6 +2582,7 @@ function draw(){
  }
  homeLink.hidden=!joining;
  updateRoomPresence(s);
+ updateRoomVoiceView(s);
  gameButton.hidden=!s;
  const pushButton=document.querySelector('#pushButton');
  pushButton.hidden=!s;
@@ -2566,6 +2715,16 @@ function target(value){
  return value==='all'?null:Number(value);
 }
 function drawChat(s){
+ if(invite!==chatRoomMarker){
+   chatRoomMarker=invite;
+   readChat=0;
+   recipientMarkup='';
+   chatRendered=null;
+   chatRecipient.value='all';
+   setChatMention(null);
+   setMentionMenu(false);
+   mentionLatest.hidden=true;
+ }
  if(!s?.names[1]){unread.hidden=true;return;}
  const list=recipients(s);
  if(list!==recipientMarkup){
@@ -2574,11 +2733,16 @@ function drawChat(s){
    if(Array.from(chatRecipient.options).some(option=>option.value===previous))chatRecipient.value=previous;
    recipientMarkup=list;
  }
- let latest=0, hasUnread=false;
+ let latest=0, hasUnread=false, latestMention=null;
+ if(!mentionMenu.hidden)drawMentionChoices();
  const log=s.chat.map(entry=>{
    const own=entry.i===s.i;
    latest=Math.max(latest,entry.id??0);
-   if(!own&&(entry.id??0)>readChat)hasUnread=true;
+   const mentioned=!own&&entry.mention===s.i;
+   if(!own&&(entry.id??0)>readChat){
+     hasUnread=true;
+     if(mentioned)latestMention=entry;
+   }
    const audience=entry.to==null?'':own?' · إلى '+safe(s.names[entry.to]):' · خاص ليك';
    const label=(own?'إنت':safe(s.names[entry.i]))+audience+(entry.kind==='hint'?' · تلميح':'');
    const art=stickerArt[entry.sticker];
@@ -2590,8 +2754,10 @@ function drawChat(s){
      return '<div class="bubble media-bubble'+(own?' own':'')+'">'+head+file+'</div>';
    }
    if(entry.imageId)return '<div class="bubble photo-bubble'+(own?' own':'')+'">'+head+'<img data-image-id="'+safe(entry.imageId)+'" alt="ملصق صورة"><button class="use-room-sticker" type="button" data-open-sticker="'+safe(entry.imageId)+'">افتح في ملصقاتك</button></div>';
-   return '<div class="bubble'+(own?' own':'')+'">'+head+
-     (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':safe(entry.message))+'</div>';
+   const mention=Number.isInteger(entry.mention)&&s.names[entry.mention]?'<strong class="message-mention">'+
+     (mentioned?'@ منشن ليك':'@ <bdi>'+safe(s.names[entry.mention])+'</bdi>')+'</strong>':'';
+   return '<div class="bubble'+(own?' own':'')+(mentioned?' mention-mine':'')+'"'+(mentioned?' data-chat-message="'+entry.id+'" tabindex="-1"':'')+'>'+head+mention+
+     (art?'<span class="sticker-art" role="img" aria-label="'+art[1]+'">'+art[0]+'</span>':'<p class="message-text">'+safe(entry.message)+'</p>')+'</div>';
  }).join('');
  if(log!==chatRendered){
    const follow=openDialog!==chatbox||chatAtEnd();
@@ -2604,8 +2770,19 @@ function drawChat(s){
    }
    chatRendered=log;
  }
- if(openDialog===chatbox)readChat=Math.max(readChat,latest);
+ if(openDialog===chatbox){
+   if(latestMention){
+     mentionLatest.dataset.id=latestMention.id;
+     mentionLatest.textContent=s.names[latestMention.i]+' عمل لك منشن · روح للرسالة';
+     mentionLatest.hidden=false;
+   }
+   readChat=Math.max(readChat,latest);
+ }
  unread.hidden=openDialog===chatbox||!hasUnread;
+ unread.textContent=latestMention?'@':'●';
+ unread.toggleAttribute('data-mention',Boolean(latestMention));
+ const chatLabel=latestMention&&openDialog!==chatbox?'الشات، منشن جديد ليك':'الشات';
+ if(chatButton.getAttribute('aria-label')!==chatLabel)chatButton.setAttribute('aria-label',chatLabel);
  bindPhotoImages();
  bindChatFiles();
 }
@@ -2807,7 +2984,11 @@ screen.addEventListener('click',async e=>{
 });
 document.querySelector('#chat').addEventListener('submit',async e=>{
  e.preventDefault();const input=e.target.elements.message, message=input.value;
- if(await run('say',{message,to:target(chatRecipient.value)})&&input.value===message)input.value='';
+ const mention=chatMention, room=invite;
+ if(await run('say',{message,to:target(chatRecipient.value),mention})&&invite===room&&input.value===message){
+   input.value='';
+   if(chatMention===mention&&mention!==null){setChatMention(null);chatRecipient.value='all';}
+ }
 });
 registerNotifications();
 draw();

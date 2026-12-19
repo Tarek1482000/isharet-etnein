@@ -351,6 +351,7 @@ const view = (r,i) => {
  const visibleChat=chat.filter(message=>message.to==null||message.i===i||message.to===i);
  const result = {replyMinutes:replyMinutes(r.replyMinutes),names,round,phase,score,guesses,chat:visibleChat,ready,i,total:r.order.length,capacity,mode:r.mode,match:r.match??0,topics:!r.mode||r.mode==='classic'?r.topics:undefined,webLabels:r.webLabels};
  const now=Date.now();
+ result.voiceSeats=activeVoiceMembers(r,now).map(member=>member.seat);
  result.playerLastSeenMs=names.map((_,seat)=>{
    const seen=r.lastSeen?.[seat];
    return Number.isFinite(seen)?Math.max(0,now-seen):null;
@@ -468,12 +469,16 @@ async function checkLateRooms(env,now){
 
 const roundReactionKeys=['clap','laugh','eyes','fire'];
 function finishRound(r,points){
- const [kind]=cardAt(r,r.round);
+ const [kind,id]=cardAt(r,r.round);
  const result={kind,points};
  if(duelModes.includes(kind)){
    result.players=duelPlayers(r);
    result.winner=r.duel.winner;
    result.outcome=r.duel.winner!==null?'win':points>0?'draw':'closed';
+ }
+ if(kind==='predict'){
+   const [prompt,...options]=predictionCards[id];
+   result.prediction={prompt,options,players:r.names.map((_,seat)=>predictionResult(r,seat))};
  }
  (r.recap??=[])[r.round]=result;
  r.score+=points;
@@ -556,6 +561,7 @@ function update(r,i,b,now,web) {
    if(b.action==='say'){
      chatEntry.message=typeof b.message==='string'?b.message.trim().slice(0,180):'';
      if(!chatEntry.message) return false;
+     if(b.mention!=null)chatEntry.mention=b.mention;
    }else if(b.action==='sticker'){
      if(!stickers.has(b.sticker)) return false;
      chatEntry.sticker=b.sticker;
@@ -772,6 +778,23 @@ const worker={
      if(b.action==='push-on'||b.action==='push-off')return updatePush(env,b.id,i,b.action,b.subscription);
      if(b.action==='push-presence')return setPushPresence(env,b.id,i,b,now);
      if(b.action==='sticker-image')return roomImage(db,b.id,r,i,b.imageId);
+     if(b.action==='room-voice'){
+       if(!ownOrigin(request))return json({error:'افتح صوت الأوضة من صفحة اللعبة.'},403);
+       const result=updateRoomVoice(r,i,b,now);
+       if(result.error)return json({error:result.error,code:result.code},result.status);
+       if(result.changed){
+         const saved=await db.prepare('UPDATE rooms SET data=?, version=version+1 WHERE id=? AND version=?')
+           .bind(JSON.stringify(r),b.id,row.version).run();
+         if(!saved.meta.changes)continue;
+       }
+       return json(voiceResponse(r,i,b.session,now));
+     }
+     if(b.action==='say'&&b.mention!=null){
+       if(!Number.isInteger(b.mention)||b.mention<0||b.mention>=r.names.length||b.mention===i||
+          (b.to!=null&&b.to!==b.mention)){
+         return json({error:'اختار لاعب موجود في الأوضة عشان تبعت له المنشن.'},400);
+       }
+     }
      if(b.action==='change-game'){
        if(i!==0)return json({error:'صاحب الأوضة بس يقدر يغيّر اللعبة.'},403);
        if(!roomModes.includes(b.mode))return json({error:'اختار لعبة من القايمة عشان تكمّل.'},400);
@@ -831,6 +854,9 @@ const worker={
        if((b.action==='story-add'||b.action==='story-pass')&&r.phase==='play'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'دورك تكمّل الحكاية.',i,[storyTurn(r)]));
        if(b.action==='sketch-retry'&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,'الرسّام طلب منك تخمّن تاني.',i,[b.winner]));
        if(message&&ctx)ctx.waitUntil(notifyPlayers(env,b.id,message,i));
+       if(b.action==='say'&&Number.isInteger(b.mention)&&ctx){
+         ctx.waitUntil(notifyPlayers(env,b.id,'عندك منشن جديد في شات لمّة لعب.',i,[b.mention]));
+       }
        return json({state:await roomView(db,r,i)});
      }
    }

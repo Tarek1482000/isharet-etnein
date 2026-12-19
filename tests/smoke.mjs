@@ -491,6 +491,14 @@ test('Predicting friends keeps choices private and rotates the target',async()=>
  const next=await room.act('advance',{round:0});
  assert.equal(next.targetPlayer,2);
  assert.notEqual(next.prompt,first.prompt);
+ for(const round of [1,2]){
+   await room.act('close',{round});
+   await room.act('advance',{round});
+ }
+ const final=await room.act('state');
+ assert.equal(final.phase,'end');
+ assert.deepEqual(final.recap[0].prediction.players,result.predictions);
+ assert.equal(final.recap[0].prediction.prompt,first.prompt);
  const standalone=await createRoom('predict',6);
  assert.equal(standalone.host.state.mode,'predict');
 });

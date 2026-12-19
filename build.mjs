@@ -3,6 +3,8 @@ import {createHash} from 'node:crypto';
 import {topicPacks} from './topics.mjs';
 const labels=Object.fromEntries(Object.entries(topicPacks).map(([key,pack])=>[key,pack[0]]));
 const sound = (await readFile('audio.mjs','utf8')).replaceAll('export function ','function ');
+const voiceClient=await readFile('voice-client.mjs','utf8');
+const voiceServer=await readFile('room-voice.mjs','utf8');
 const socialClient = await readFile('social-client.mjs','utf8');
 const patternClient = await readFile('pattern-client.mjs','utf8');
 const sketchClient = await readFile('sketch-client.mjs','utf8');
@@ -14,7 +16,7 @@ const withRecovery = page => page.replace('</head>',()=>recovery+connectControls
 const homeCss = await readFile('home-enhancements.css','utf8');
 const stickerLimit = 160_000;
 const guide = (await readFile('round-guide.mjs','utf8')).replace('export function ','function ');
-const html = withRecovery(await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__ROUND_GUIDE__',()=>guide).replace('__SOCIAL_CLIENT__',()=>socialClient).replace('__MULTIPLAYER_EXTRA_CLIENT__',()=>multiplayerExtraClient).replace('__HOME_CLIENT__',()=>homeClient).replace('__HOME_CSS__',()=>homeCss).replace('__STICKER_LIMIT__',String(stickerLimit));
+const html = withRecovery(await readFile('index.html','utf8')).replace('__TOPIC_LABELS__',JSON.stringify(labels)).replace('__SOUND_ENGINE__',()=>sound).replace('__SKETCH_CLIENT__',()=>sketchClient).replace('__PATTERN_CLIENT__',()=>patternClient).replace('__ROUND_GUIDE__',()=>guide).replace('__SOCIAL_CLIENT__',()=>socialClient).replace('__VOICE_CLIENT__',()=>voiceClient).replace('__MULTIPLAYER_EXTRA_CLIENT__',()=>multiplayerExtraClient).replace('__HOME_CLIENT__',()=>homeClient).replace('__HOME_CSS__',()=>homeCss).replace('__STICKER_LIMIT__',String(stickerLimit));
 const game = await readFile('game.mjs','utf8');
 const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');
@@ -83,7 +85,7 @@ assets['/offline/index.html']=offlineAssets['/offline/'];
 
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+game);
+await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+voiceServer+'\n'+game);
 // The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
 const pagesBase='/isharet-etnein/';
 const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';
