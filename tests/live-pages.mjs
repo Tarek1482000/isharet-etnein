@@ -575,7 +575,7 @@ try {
     assert.ok(Math.abs(dock.y+dock.height-nav.y)<2,'Voice controls sit directly above navigation');
     await player.locator('#screen').evaluate(element=>element.scrollIntoView({block:'end'}));
     const fixedDock=await controls.boundingBox();
-    assert.ok(Math.abs(fixedDock.y-dock.y)<2,'Voice remains visible as the round scrolls');
+    assert.ok(Math.abs(fixedDock.y+fixedDock.height-nav.y)<2,'Voice stays anchored above navigation as the round scrolls');
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
