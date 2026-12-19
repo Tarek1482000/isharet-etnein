@@ -300,7 +300,11 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .challenge-pair dt{font-size:.87rem;color:var(--gold)}
 .challenge-pair dd{margin:0;font-weight:750;overflow-wrap:anywhere}
 .challenge-actions button{min-height:44px;touch-action:manipulation}
-.challenge-actions button:only-child{grid-column:1/-1}
+.challenge-actions button:only-child,.challenge-actions .primary{grid-column:1/-1}
+.challenge-role{margin:10px 0 4px}
+.challenge-card{margin-block:12px}
+.challenge-card p{margin:0;color:var(--ink)}
+.challenge-card small{display:block;margin-bottom:4px}
 .prediction-options{display:grid;gap:6px}
 .prediction-options .pick{min-height:44px;align-content:center}
 .prediction-saved{margin:10px 0;padding:10px 12px;border:1px solid #567386;border-radius:12px;background:#1d3443}
@@ -2333,20 +2337,25 @@ function storyMarkup(s){
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
 }
 function challengeMarkup(s){
- const {from,to,category,scene,prompt,outcome,penalty}=s.challenge;
+ const {from,to,scene,prompt,outcome,penalty}=s.challenge;
  const player=seat=>'<bdi>'+safe(s.names[seat])+'</bdi>';
- const pair='<dl class="challenge-pair"><div><dt>بيوجّه التحدّي</dt><dd>'+player(from)+'</dd></div>'+
-   '<div><dt>عليه الدور</dt><dd>'+player(to)+'</dd></div></dl>';
- const card='<p class="tag">'+safe(category)+'</p><h2 class="question">'+safe(scene)+'</h2><p>'+safe(prompt)+'</p>';
+ const pair='<dl class="challenge-pair"><div><dt>بيسأل</dt><dd>'+player(from)+'</dd></div>'+
+   '<div><dt>بيجاوب</dt><dd>'+player(to)+'</dd></div></dl>';
+ const card='<div class="clue challenge-card"><small>تخيّل: '+safe(scene)+'</small><p>'+safe(prompt)+'</p></div>';
  if(s.phase==='reveal'){
    return pair+card+'<p class="clue" role="status">'+(outcome==='done'?player(to)+' نفّذ التحدّي.':'التحدّي اتعدّى.')+'</p>'+
      (penalty?'<p><strong>جزاء خفيف لـ '+player(to)+' لو حابب:</strong> '+safe(penalty)+'</p>':'');
  }
- const role=s.i===to?'عليك الدور. جاوب بالصوت أو اكتب في الشات، وبعدها دوس «نفّذت».':
-   s.i===from?'وجّه التحدّي للاعب اللي عليه الدور، بالصوت أو في الشات.':'اتفرّج على التحدّي بين اللاعبين.';
- const done=s.i===to?'<button type="button" class="primary" data-action="challenge-done">نفّذت</button>':'';
- const skip=s.i===from||s.i===to?'<button type="button" data-action="challenge-skip">عدّي التحدّي</button>':'';
- return pair+card+'<p class="clue">'+role+'</p><div class="challenge-actions">'+done+skip+'</div>';
+ const replying=s.i===to, asking=s.i===from;
+ const role=replying?'دورك تجاوب':asking?'دورك تسأل':'اتفرّج على الجولة';
+ const next=replying?'قول إجابة قصيرة أو اكتبها في الشات. بعد ما ترد، دوس «خلصت».':
+   asking?'اقرأ السؤال اللي تحت لـ '+player(to)+'. هو كمان شايف السؤال.':
+   'دلوقتي '+player(from)+' بيسأل و'+player(to)+' بيجاوب.';
+ const done=replying?'<button type="button" class="primary" data-action="challenge-done">خلصت</button>':'';
+ const actions=replying||asking?'<div class="challenge-actions">'+done+
+   '<button type="button" data-action="challenge-chat">'+(replying?'اكتب في الشات':'افتح الشات')+'</button>'+
+   '<button type="button" data-action="challenge-skip">عدّي التحدّي</button></div>':'';
+ return '<h2 class="challenge-role">'+role+'</h2><p>'+next+'</p>'+pair+card+actions;
 }
 function challengeMatchMarkup(s){
  const {ranked,seats,penalty}=s.challengeMatch;
@@ -2983,6 +2992,7 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
+ if(b.dataset.action==='challenge-chat'){openSheet(chatbox,b);return;}
  if(b.dataset.action==='invite-friends'){showFriends(b);return;}
  if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}
  if(b.dataset.action==='topics'){openTopics(b);}

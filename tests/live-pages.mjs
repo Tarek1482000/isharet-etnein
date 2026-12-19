@@ -131,6 +131,11 @@ try {
   const newGame=page.locator('[data-home-mode="challenge"] .home-mode-new');
   await newGame.waitFor();
   assert.equal(await newGame.textContent(),'جديد');
+  const newFilter=page.getByRole('button',{name:'الجديد',exact:true});
+  await newFilter.press('Enter');
+  assert.equal(await newFilter.getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await page.locator('[data-home-mode]:visible').evaluateAll(cards=>cards.map(card=>card.dataset.homeMode)),['challenge']);
+  await page.getByRole('button',{name:'كل الألعاب',exact:true}).press('Enter');
   const wordCard = page.locator('[data-home-mode="word"]');
   await wordCard.tap();
   await wordCard.getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
@@ -160,7 +165,9 @@ try {
   await host.getByRole('button',{name:'غيّر اللعبة',exact:true}).tap();
   const switcher=host.getByRole('dialog',{name:'غيّر اللعبة',exact:true});
   await switcher.locator('[data-home-mode="truth"]').waitFor();
+  await switcher.getByRole('button',{name:'الجديد',exact:true}).press('Enter');
   await switcher.locator('[data-home-mode="challenge"] .home-mode-new').waitFor();
+  assert.equal(await switcher.locator('[data-home-mode]:visible').count(),1);
   await switcher.getByRole('button',{name:'رجوع',exact:true}).tap();
   await host.getByRole('button',{name:'ابدأ اللعب'}).tap();
   for(const player of [host,guest]){
@@ -533,7 +540,11 @@ try {
     await roles.getByText(challengeRoom.state.names[from],{exact:true}).waitFor();
     await roles.getByText(challengeRoom.state.names[to],{exact:true}).waitFor();
   }
-  assert.equal(await asker.getByRole('button',{name:'نفّذت',exact:true}).count(),0);
+  await asker.getByRole('heading',{name:'دورك تسأل',exact:true}).waitFor();
+  await responder.getByRole('heading',{name:'دورك تجاوب',exact:true}).waitFor();
+  assert.equal(await asker.getByRole('button',{name:'خلصت',exact:true}).count(),0);
+  await responder.getByRole('button',{name:'اكتب في الشات',exact:true}).press('Enter');
+  await responder.getByRole('dialog',{name:'شات الأوضة'}).getByRole('button',{name:'رجوع',exact:true}).press('Enter');
   await responder.getByRole('button',{name:'عدّي التحدّي',exact:true}).press('Enter');
   for(const player of [asker,responder]){
     await player.getByText('التحدّي اتعدّى.',{exact:true}).waitFor();

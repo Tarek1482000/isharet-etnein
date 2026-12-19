@@ -1,6 +1,6 @@
 // Landing-screen presentation. The existing room forms and wire protocol are unchanged.
 const homeCategories=[
- ['all','كل الألعاب'],['party','ضحك وتفاعل'],['brain','ذكاء وألغاز'],['duel','منافسة']
+ ['all','كل الألعاب'],['new','الجديد'],['party','ضحك وتفاعل'],['brain','ذكاء وألغاز'],['duel','منافسة']
 ];
 const newHomeModes=new Set(['challenge']);
 const homeModeMeta={
@@ -35,10 +35,10 @@ const homeGameGuides={
   'اكتب جملة تكمّل اللي حصل وفيها الكلمة دي.',
   'في الآخر هتشوفوا الحكاية كاملة.'
  ]],
- challenge:['تحدّي بين اتنين','لكل جولة لاعب يوجّه التحدّي ولاعب يرد.',[
-  'اللعبة بتختار اتنين من الأوضة، والدور بيلفّ على الكل.',
-  'قول ردّك في صوت الأوضة أو اكتبه في الشات.',
-  'لو حابب تعدّي، فيه جزاء خفيف اختياري وتقدروا تكمّلوا عادي.'
+ challenge:['تحدّي بين اتنين','واحد يسأل والتاني يجاوب. اللعبة بتختار مين يبدأ.',[
+  'شوف اسمك. لو عليك السؤال، اقرأ اللي على الشاشة للي عليه الدور.',
+  'لو عليك الرد، قول أو اكتب إجابة قصيرة. بعدها دوس «خلصت».',
+  'مثال: لو السؤال عن مطعم للبطاريق، ممكن تسميه «لقمة على التلج». تقدر تعدّي أي سؤال.'
  ]],
  predict:['خمّن اختيار صاحبك','جاوب عن نفسك وخمّن إجابة صاحبك.',[
   'اقرأ السؤال واختار الإجابة اللي تناسبك.',
@@ -195,7 +195,8 @@ function bindHomeEnhancements(root){
    const terms=homeSearchText(input.value).split(' ').filter(Boolean);
    let visible=0;
    for(const card of cards){
-    const categoryMatches=category==='all'||card.dataset.homeModeCategory===category;
+    const categoryMatches=category==='new'?newHomeModes.has(card.dataset.homeMode):
+     category==='all'||card.dataset.homeModeCategory===category;
     const searchMatches=terms.every(term=>card.dataset.homeSearch.includes(term));
     card.hidden=!(categoryMatches&&searchMatches);
     if(!card.hidden)visible++;
