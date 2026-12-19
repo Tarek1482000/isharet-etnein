@@ -5,6 +5,7 @@ const homeCategories=[
 const homeModeMeta={
  surprise:['🎉','party','خليط مفاجآت','party mix random لمة سهرة'],
  story:['📚','party','إبداع جماعي','story tale حكاية كتابة'],
+ challenge:['✦','party','تحدّي بين لاعبين','challenge تحدي عشوائي اسئلة عقاب'],
  predict:['🔮','party','اعرف أصحابك','predict prediction توقع صديق'],
  word:['💬','party','تفاهم سريع','word guess كلمة'],
  oddword:['✦','party','تفكير مختلف','creative word ابتكار كلمة جديدة'],
@@ -32,6 +33,11 @@ const homeGameGuides={
   'لما ييجي دورك، اقرأ آخر جملة والكلمة المطلوبة.',
   'اكتب جملة تكمّل اللي حصل وفيها الكلمة دي.',
   'في الآخر هتشوفوا الحكاية كاملة.'
+ ]],
+ challenge:['تحدّي بين اتنين','لكل جولة لاعب يوجّه التحدّي ولاعب يرد.',[
+  'اللعبة بتختار اتنين من الأوضة، والدور بيلفّ على الكل.',
+  'قول ردّك في صوت الأوضة أو اكتبه في الشات.',
+  'لو حابب تعدّي، فيه جزاء خفيف اختياري وتقدروا تكمّلوا عادي.'
  ]],
  predict:['خمّن اختيار صاحبك','جاوب عن نفسك وخمّن إجابة صاحبك.',[
   'اقرأ السؤال واختار الإجابة اللي تناسبك.',
@@ -92,6 +98,7 @@ const homeGameLogos={
  oddword:['#45395b','#ffeab0','#b3f3dd','<path d="M10 38V17q0-5 5-5h33q5 0 5 5v20q0 5-5 5H26l-12 8v-8q-4-1-4-4z" fill="#c1a5e8"/><path d="m33 17 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffeab0"/>'],
  surprise:['#352347','#e9a4f8','#ffd16b','<path d="M21 33h22v20H21z" fill="#9d5ac3"/><path d="M17 27h30v9H17z" fill="#e9a4f8"/><path d="M30 27h5v26h-5z" fill="#ffd16b"/><path d="M32 28c-14-1-17-13-9-15 5-1 8 5 9 12 1-7 5-13 10-12 8 2 4 14-10 15z" fill="none" stroke="#ffd16b" stroke-width="3"/><path d="M12 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM51 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f9dafa"/>'],
  story:['#233951','#83e7d6','#ffd792','<path d="M9 19q13-5 23 5 10-10 23-5v29q-13-4-23 7-10-11-23-7z" fill="#f2eadf" stroke="#8bb5d0" stroke-width="2"/><path d="M32 24v31M14 26q8-2 15 3M14 32q8-2 15 3M35 29q7-5 15-3M35 35q7-5 15-3" stroke="#547082" stroke-width="2.5" fill="none"/><path d="M44 9l3 6 7 2-7 3-3 6-3-6-7-3 7-2z" fill="#ffd792"/>'],
+ challenge:['#244653','#fff0a8','#9cedcf','<path d="M8 13h33v22H23l-9 7v-7H8z" fill="#9cedcf"/><path d="M35 28h19v18h-5v7l-8-7h-6z" fill="#fff0a8" stroke="#244653" stroke-width="2"/><path d="M15 24h18" stroke="#244653" stroke-width="3" stroke-linecap="round"/>'],
  predict:['#332953','#b5a8ff','#f1b0df','<path d="M22 51h20l5 5H17z" fill="#9782df"/><circle cx="32" cy="31" r="21" fill="#7e68c4" stroke="#e4cfff" stroke-width="2.5"/><path d="M15 31q17-19 34 0-17 19-34 0z" fill="#f8ebff"/><circle cx="32" cy="31" r="8" fill="#5c46a3"/><circle cx="34" cy="28" r="2.3" fill="#f8ebff"/><path d="M14 11l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM49 39l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f1b0df"/>'],
  word:['#254149','#75ebc9','#ffd677','<rect x="8" y="11" width="35" height="27" rx="10" fill="#8ce5ce"/><path d="M18 36l-5 9 15-9" fill="#8ce5ce"/><rect x="24" y="29" width="32" height="23" rx="8" fill="#ffd677"/><path d="M45 50l7 7-2-9" fill="#ffd677"/><path d="M16 23h18M16 29h10" stroke="#31534f" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="40" r="2.5" fill="#8f6634"/><circle cx="40" cy="40" r="2.5" fill="#8f6634"/><circle cx="47" cy="40" r="2.5" fill="#8f6634"/>'],
  sketch:['#3f2e50','#fbabce','#f9d578','<path d="M10 40c-5-15 8-28 24-28 10 0 18 6 18 13 0 8-10 7-13 12-4 6 4 8 1 13 0 9-25 4-30-10z" fill="#e8a6d0"/><circle cx="21" cy="25" r="4" fill="#ffd66d"/><circle cx="31" cy="21" r="4" fill="#7ae7c3"/><circle cx="19" cy="36" r="4" fill="#a993e6"/><circle cx="31" cy="42" r="4" fill="#7bbfea"/><path d="M38 40l12-28q3-6 8-2t0 9L44 44l-9 7z" fill="#f9d578" stroke="#a06a48" stroke-width="2"/><path d="M35 51l3-11 6 4z" fill="#835b4d"/>'],

@@ -369,7 +369,8 @@ const view = (r,i) => {
  }
  if(phase==='wait')return result;
  result.roundPlayerStatus=roundPlayerStatus(r);
- if(phase==='end')return {...result,recap:r.recap??[]};
+ if(phase==='end')return {...result,recap:r.recap??[],
+   ...(r.mode==='challenge'?{challengeMatch:challengeMatchResult(r)}:{})};
  if(phase==='reveal'){
    const reactions=r.roundReactions??[];
    result.reaction=reactions[i]??null;
@@ -384,6 +385,7 @@ const view = (r,i) => {
  if(duelModes.includes(kind))return duelView(r,result,kind);
  if(kind==='sketch')return sketchView(r,i,result);
  if(kind==='story')return storyView(r,i,result,id);
+ if(kind==='challenge')return challengeView(r,result,id);
  if(kind==='predict')return predictionView(r,i,result,id);
  if(kind==='word'||kind==='oddword')return wordView(r,i,result,id,kind);
  if(patternModes.includes(kind))return patternView(r,i,result,kind,id);
@@ -418,6 +420,7 @@ function waitingPlayers(r){
  if(duelModes.includes(kind))return [duelTurn(r)];
  if(kind==='puzzle')return [solver(r)];
  if(kind==='story')return [storyTurn(r)];
+ if(kind==='challenge')return [r.challengePair.to];
  if(kind==='sketch')return sketchWaiting(r);
  if(patternModes.includes(kind))return patternWaiting(r,kind);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
@@ -437,6 +440,7 @@ function roundPlayerStatus(r){
    return r.names.map((_,seat)=>waiting.has(seat)?'turn':completed.has(seat)?'done':upcoming.has(seat)?'queued':'spectator');
  }
  if(kind==='puzzle')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'help');
+ if(kind==='challenge')return r.names.map((_,seat)=>seat===r.challengePair.to?'turn':seat===r.challengePair.from?'help':'spectator');
  if(kind==='code')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'queued');
  if(kind==='sketch'){
    const artist=sketchArtist(r);
@@ -476,6 +480,7 @@ function finishRound(r,points){
    result.winner=r.duel.winner;
    result.outcome=r.duel.winner!==null?'win':points>0?'draw':'closed';
  }
+ if(kind==='challenge')result.challenge={...r.challengePair,outcome:r.challengeOutcome};
  if(kind==='predict'){
    const [prompt,...options]=predictionCards[id];
    result.prediction={prompt,options,players:r.names.map((_,seat)=>predictionResult(r,seat))};
@@ -500,6 +505,7 @@ function resetRound(r,now){
  r.earned=0;
  r.duel=null;
  r.bluff=null;
+ if(r.phase==='play'&&cardAt(r,r.round)[0]==='challenge')resetChallenge(r,cardAt(r,r.round)[1]);
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='bluff')bluffReset(r);
  if(r.phase==='play'&&duelModes.includes(cardAt(r,r.round)[0]))duelReset(r,cardAt(r,r.round)[0]);
  r.dueAt=r.phase==='play'?now+answerWindow(r):null;
@@ -606,6 +612,7 @@ function update(r,i,b,now,web) {
  if(duelModes.includes(kind))return updateDuel(r,i,b,now,kind);
  if(kind==='sketch')return updateSketch(r,i,b,now);
  if(kind==='story')return updateStory(r,i,b,now,id);
+ if(kind==='challenge')return updateChallenge(r,i,b);
  if(kind==='predict')return updatePrediction(r,i,b);
  if(kind==='word'||kind==='oddword')return updateWords(r,i,b,id,kind);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);

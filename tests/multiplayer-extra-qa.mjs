@@ -17,7 +17,7 @@ async function roomFor(size,mode='bluff',rounds=3,settings={}){
   const joined=await Promise.all(Array.from({length:size-1},(_,i)=>(request({action:'join',name:'QA player '+(i+1),id:host.id,code:host.state.inviteCode}))));
   const seats=[host,...joined].sort((a,b)=>a.state.i-b.state.i);
   assert.deepEqual(seats.map(p=>p.state.i),Array.from({length:size},(_,i)=>i));
-  const act=(seat,action,fields={})=>request({id:host.id,token:seats[seat].token,action,...fields}).then(data=>data.state);
+  const act=(seat,action,fields={},status=200)=>request({id:host.id,token:seats[seat].token,action,...fields},status).then(data=>data.state);
   return {act,start:()=>act(0,'start'),size};
 }
 function unrevealed(state){
@@ -223,4 +223,54 @@ test('The artist can signal activity without sharing a sketch or the prompt',asy
   const drawn=await room.act(actor,'sketch-publish',{round:0,art});
   assert.equal(drawn.art,art);
   assert.equal((await room.act(guest,'state')).artistActivity,undefined);
+});
+
+test('A 12-player challenge rotates both roles fairly and keeps prompts fresh on rematch',async()=>{
+ const room=await roomFor(12,'challenge',12);
+ let state=await room.start();
+ const fromSeats=new Set(),toSeats=new Set(),prompts=new Set();
+ let skippedPlayer;
+ for(let round=0;round<12;round++){
+  const {from,to,scene,prompt}=state.challenge;
+  assert.notEqual(from,to);
+  assert.equal(state.roundPlayerStatus[to],'turn');
+  assert.equal(state.roundPlayerStatus[from],'help');
+  fromSeats.add(from);
+  toSeats.add(to);
+  prompts.add(scene+' '+prompt);
+  const spectator=state.names.findIndex((_,seat)=>seat!==from&&seat!==to);
+  assert.equal((await room.act(spectator,'challenge-skip',{round})).phase,'play');
+  assert.equal((await room.act(from,'challenge-done',{round})).phase,'play');
+  const result=await room.act(to,round===0?'challenge-skip':'challenge-done',{round});
+  if(round===0){
+   skippedPlayer=to;
+   assert.equal(result.challenge.outcome,'passed');
+   assert.ok(result.challenge.penalty);
+  }else assert.equal(result.challenge.outcome,'done');
+  state=await room.act(0,'advance',{round});
+ }
+ assert.equal(fromSeats.size,12);
+ assert.equal(toSeats.size,12);
+ assert.equal(prompts.size,12);
+ assert.equal(state.phase,'end');
+ assert.deepEqual(state.challengeMatch.seats,[skippedPlayer]);
+ const rematch=await room.act(0,'again');
+ assert.equal(rematch.kind,'challenge');
+ assert.equal(prompts.has(rematch.challenge.scene+' '+rematch.challenge.prompt),false);
+ await room.act(rematch.challenge.to,'challenge-done',{round:0,match:state.match},409);
+ assert.equal((await room.act(0,'state')).phase,'play');
+});
+
+test('Two players can take turns and the host can skip a stuck round without assigning a penalty',async()=>{
+ const room=await roomFor(2,'surprise',3,{activities:['challenge']});
+ const first=await room.start();
+ assert.equal(first.kind,'challenge');
+ const skipped=await room.act(0,'close',{round:0});
+ assert.equal(skipped.challenge.outcome,'skipped');
+ assert.equal(skipped.challenge.penalty,undefined);
+ const second=await room.act(0,'advance',{round:0});
+ assert.equal(second.challenge.from,first.challenge.to);
+ assert.equal(second.challenge.to,first.challenge.from);
+ const done=await room.act(second.challenge.to,'challenge-done',{round:1,match:second.match});
+ assert.equal(done.challenge.outcome,'done');
 });

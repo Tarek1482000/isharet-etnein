@@ -519,6 +519,24 @@ try {
     await player.goto(new URL('?room='+seat.id,base).href,{waitUntil:'domcontentloaded'});
     return player;
   }
+  const challengeRoom=await prepareRoom('challenge');
+  const {from,to}=challengeRoom.state.challenge;
+  const challengeSeats=[challengeRoom.host,challengeRoom.guest];
+  const asker=await roomPage(challengeSeats[from]);
+  const responder=await roomPage(challengeSeats[to]);
+  for(const player of [asker,responder]){
+    const roles=player.locator('.challenge-pair');
+    await roles.getByText(challengeRoom.state.names[from],{exact:true}).waitFor();
+    await roles.getByText(challengeRoom.state.names[to],{exact:true}).waitFor();
+  }
+  assert.equal(await asker.getByRole('button',{name:'نفّذت',exact:true}).count(),0);
+  await responder.getByRole('button',{name:'عدّي التحدّي',exact:true}).press('Enter');
+  for(const player of [asker,responder]){
+    await player.getByText('التحدّي اتعدّى.',{exact:true}).waitFor();
+    await player.getByText(/جزاء خفيف/).waitFor();
+  }
+  await asker.close();
+  await responder.close();
   const orderRoom=await prepareRoom('surprise',['order']);
   const orderPlayer=await roomPage(orderRoom.host);
   const roster=orderPlayer.locator('#room-players');

@@ -295,6 +295,12 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .round-reactions button{min-width:52px;min-height:44px;padding:6px 8px}
 .round-reactions button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px}
 .match-highlights{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.challenge-pair,.challenge-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.challenge-pair div{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.challenge-pair dt{font-size:.87rem;color:var(--gold)}
+.challenge-pair dd{margin:0;font-weight:750;overflow-wrap:anywhere}
+.challenge-actions button{min-height:44px;touch-action:manipulation}
+.challenge-actions button:only-child{grid-column:1/-1}
 .prediction-options{display:grid;gap:6px}
 .prediction-options .pick{min-height:44px;align-content:center}
 .prediction-saved{margin:10px 0;padding:10px 12px;border:1px solid #567386;border-radius:12px;background:#1d3443}
@@ -2236,6 +2242,7 @@ __MULTIPLAYER_EXTRA_CLIENT__
 const modeCards=[
  ['surprise','ألعاب منوّعة','كل جولة هتلعبوا تحدّي مختلف'],
  ['story','كمّل الحكاية','كل واحد يكتب سطر ويكمّل على اللي قبله'],
+ ['challenge','تحدّي بين اتنين','اللعبة تختار مين يوجّه التحدّي ومين يردّ'],
  ['predict','خمّن اختيار صاحبك','اختار إجابتك وخمّن صاحبك هيختار إيه'],
  ['bluff','مين بيكدب؟','اكتب إجابة مقنعة وخمّن الإجابة الصح'],
  ['word','نفس الكلمة','اكتبوا كلمة لنفس السؤال وشوفوا هتتفقوا ولا لأ'],
@@ -2324,6 +2331,29 @@ function storyMarkup(s){
  const step='<span class="tag">جملة '+digit(s.step+1)+' من '+digit(s.steps)+'</span>';
  if(s.turn!==s.i)return title+step+'<p>جمل القصة كلها هتظهر في آخر الجولة.</p>';
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
+}
+function challengeMarkup(s){
+ const {from,to,category,scene,prompt,outcome,penalty}=s.challenge;
+ const player=seat=>'<bdi>'+safe(s.names[seat])+'</bdi>';
+ const pair='<dl class="challenge-pair"><div><dt>بيوجّه التحدّي</dt><dd>'+player(from)+'</dd></div>'+
+   '<div><dt>عليه الدور</dt><dd>'+player(to)+'</dd></div></dl>';
+ const card='<p class="tag">'+safe(category)+'</p><h2 class="question">'+safe(scene)+'</h2><p>'+safe(prompt)+'</p>';
+ if(s.phase==='reveal'){
+   return pair+card+'<p class="clue" role="status">'+(outcome==='done'?player(to)+' نفّذ التحدّي.':'التحدّي اتعدّى.')+'</p>'+
+     (penalty?'<p><strong>جزاء خفيف لـ '+player(to)+' لو حابب:</strong> '+safe(penalty)+'</p>':'');
+ }
+ const role=s.i===to?'عليك الدور. جاوب بالصوت أو اكتب في الشات، وبعدها دوس «نفّذت».':
+   s.i===from?'وجّه التحدّي للاعب اللي عليه الدور، بالصوت أو في الشات.':'اتفرّج على التحدّي بين اللاعبين.';
+ const done=s.i===to?'<button type="button" class="primary" data-action="challenge-done">نفّذت</button>':'';
+ const skip=s.i===from||s.i===to?'<button type="button" data-action="challenge-skip">عدّي التحدّي</button>':'';
+ return pair+card+'<p class="clue">'+role+'</p><div class="challenge-actions">'+done+skip+'</div>';
+}
+function challengeMatchMarkup(s){
+ const {ranked,seats,penalty}=s.challengeMatch;
+ const rows=ranked.map(({seat,done,attempts})=>'<li>'+recapPlayer(s,seat)+'<span>'+digit(done)+' من '+digit(attempts)+'</span></li>').join('');
+ const result=rows?'<h3>التحدّيات اللي كل لاعب نفّذها</h3><ul class="prediction-ranking">'+rows+'</ul>':'<p>الماتش خلص من غير تحدّيات مكتملة أو أدوار متسجّلة.</p>';
+ const names=seats.map(seat=>'<bdi>'+safe(s.names[seat])+'</bdi>').join('، ');
+ return result+(names?'<p class="clue"><strong>جزاء خفيف اختياري لـ '+names+'</strong><br>'+safe(penalty)+'</p>':'');
 }
 function predictionChoices(name,legend,options){
  return '<fieldset class="round-pick"><legend>'+safe(legend)+'</legend><div class="prediction-options">'+options.map((option,index)=>
@@ -2437,6 +2467,10 @@ function matchRecap(s){
      return '<li class="recap-duel"><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+safe(round.players.map(id=>s.names[id]??'لاعب').join(' ضد '))+'</span><b>'+safe(result)+'</b></li>';
    }
    if(round.points){scored++;streak++;best=Math.max(best,streak);}else streak=0;
+   if(round.challenge){
+     const {from,to,outcome}=round.challenge;
+     return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+recapPlayer(s,from)+' وجّه التحدّي لـ '+recapPlayer(s,to)+'</span><b>'+(outcome==='done'?'اتنفّذ':'اتعدّى')+'</b></li>';
+   }
    if(round.prediction)return predictionRecapMarkup(s,round,i);
    return '<li><strong>'+digit(i+1)+'. '+safe(title)+'</strong><span>'+digit(round.points)+' من ٢ للفريق</span></li>';
  }).join('');
@@ -2449,12 +2483,13 @@ function matchRecap(s){
  return highlights+notice+'<details class="round-tools"'+(tracked?' open':'')+'><summary>'+(tracked?'المواجهات جولة بجولة':'تفاصيل كل جولة')+'</summary><ul class="answers">'+entries+'</ul></details>';
 }
 function finalScoreMarkup(s){
+ if(s.challengeMatch)return challengeMatchMarkup(s);
  const duelMatch=['xo','connect4'].includes(s.mode);
  const rounds=(s.recap??[]).filter(Boolean);
  const duels=rounds.filter(round=>Array.isArray(round.players));
  const teamRounds=rounds.filter(round=>!Array.isArray(round.players));
  const teamPoints=duels.length?teamRounds.reduce((total,round)=>total+round.points,0):s.score;
- const teamMax=(duels.length?teamRounds.length:s.total)*2;
+ const teamMax=rounds.length?teamRounds.reduce((total,round)=>total+(round.challenge?1:2),0):s.total*2;
  const teamScore=!duelMatch&&teamMax?'<p>رصيد الفريق في الجولات الجماعية <strong class="good">'+digit(teamPoints)+' من '+digit(teamMax)+'</strong> نقطة.</p>':'';
  const personal=rounds.some(round=>round.prediction)?predictionRanking(s,rounds):'';
  if(!duels.length)return duelMatch?'<p>نتائج المواجهات القديمة متاحة حسب تفاصيل الجولات المحفوظة.</p>':personal+teamScore;
@@ -2515,10 +2550,11 @@ function draw(){
     :'<span class="score">'+digit(s.score)+' نقطة للفريق</span>';
    markup=(s.i===0&&s.kind!=='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'')+'<div class="round-meta"><span class="game-logo-heading">'+gameLogo(s.kind,'small')+'<span>الجولة '+digit(s.round+1)+' من '+digit(s.total)+'</span></span>'+scoreBadge+(s.dueAt?'<span class="round-timer" id="round-timer" role="timer" aria-label="وقت الرد"><time dir="ltr"></time></span>':'')+'</div><progress max="'+s.total+'" value="'+(s.round+1)+'" aria-label="تقدّم الجولات"></progress><p id="round-timer-status" role="status"></p>';
 
-   if(s.kind!=='bluff'&&s.kind!=='predict'&&(s.kind!=='sketch'||s.art||reveal))markup+=roundInstruction(s);
+   if(s.kind!=='bluff'&&s.kind!=='challenge'&&s.kind!=='predict'&&(s.kind!=='sketch'||s.art||reveal))markup+=roundInstruction(s);
    if(s.topic)markup+='<div class="round-chips"><span class="topic-chip">'+safe(s.webLabels?.[s.topic]??topicLabels[s.topic])+'</span></div>';
    if(s.kind==='story')markup+=storyMarkup(s);
    else if(s.kind==='bluff')markup+=bluffMarkup(s);
+   else if(s.kind==='challenge')markup+=challengeMarkup(s);
    else if(s.kind==='predict')markup+=predictionMarkup(s);
    else if(s.kind==='word'||s.kind==='oddword')markup+=wordMarkup(s);
    else if(s.kind==='sketch')markup+=sketchMarkup(s);
@@ -2561,11 +2597,14 @@ function draw(){
        markup+=options(s);
      }
    }
-   if(reveal) markup+=roundReactions()+ready('next',s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية',s);
+   if(reveal){
+     const label=s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية';
+     markup+=roundReactions()+(s.kind==='challenge'&&s.i===0?'<button type="button" class="primary" data-action="advance">'+label+'</button>':ready('next',label,s));
+   }
    if(s.i===0&&reveal&&s.ready[0]&&s.ready.some(value=>!value)){
      const waiting=s.ready.filter(value=>!value).length;
      markup+='<p>لسه '+digit(waiting)+' من اللاعبين ما أكدوش إنهم جاهزين.</p><button type="button" data-action="advance">كمّل من غير ما تستنى</button>'+(s.kind==='bluff'?'<div class="room-game-actions">'+changeGameButton+'</div>':'');
-   }else if(s.i===0)markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':s.kind==='bluff'&&s.stage==='write'?'ابدأ التصويت من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button>'+(s.kind==='bluff'?changeGameButton:'')+'</details>';
+   }else if(s.i===0&&!(reveal&&s.kind==='challenge'))markup+='<details class="round-tools"><summary>خيارات صاحب الأوضة</summary><button data-action="'+(reveal?'advance':s.kind==='sketch'?'sketch-end':'close')+'">'+(reveal?'كمّل من غير ما تستنى':s.kind==='bluff'&&s.stage==='write'?'ابدأ التصويت من غير ما تستنى':'اقفل الجولة واعرض النتيجة')+'</button>'+(s.kind==='bluff'?changeGameButton:'')+'</details>';
  }
  if(markup!==rendered){screen.innerHTML=markup;rendered=markup;bindHomeEnhancements(screen);}
  const step=s?invite+':'+s.match+':'+s.round+':'+s.phase+':'+(s.kind==='bluff'?s.stage:''):'';

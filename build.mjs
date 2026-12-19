@@ -22,6 +22,7 @@ const push = await readFile('push.mjs','utf8');
 const webTopics = await readFile('web-topics.mjs','utf8');
 const media = await readFile('chat-media.mjs','utf8');
 const story = await readFile('story.mjs','utf8');
+const challenge=await readFile('challenge.mjs','utf8');
 const prediction = await readFile('prediction.mjs','utf8');
 const party = await readFile('party.mjs','utf8');
 const patterns = await readFile('patterns.mjs','utf8');
@@ -85,7 +86,7 @@ assets['/offline/index.html']=offlineAssets['/offline/'];
 
 await mkdir('dist/server',{recursive:true});
 const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+story+'\n'+voiceServer+'\n'+game);
+await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+challenge+'\n'+story+'\n'+voiceServer+'\n'+game);
 // The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
 const pagesBase='/isharet-etnein/';
 const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';
