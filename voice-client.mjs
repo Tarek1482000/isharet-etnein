@@ -1,7 +1,9 @@
 const voicePanel=document.querySelector('#voice-panel');
 const voiceBar=document.querySelector('#room-voice');
 const voiceOpen=document.querySelector('#voice-open');
-const voiceJoin=document.querySelector('#voice-join');
+const voiceSpeaker=document.querySelector('#voice-speaker');
+const voiceInlineStatus=document.querySelector('#voice-inline-status');
+const voiceHomeSlot=document.querySelector('#voice-home-slot');
 const voiceMic=document.querySelector('#voice-mic');
 const voiceHold=document.querySelector('#voice-hold');
 const voiceVolume=document.querySelector('#voice-volume');
@@ -11,7 +13,8 @@ const voiceAudioClass=window.AudioContext||window.webkitAudioContext;
 const voiceIce=[{urls:'stun:stun.cloudflare.com:3478'}];
 let voiceRoom=null,voiceContext=null,voiceOutput=null,voiceMicTrack=null,voiceMeter=null,voiceMicRequest=null;
 let voiceTimer=0,voiceMonitor=0,voiceSynching=false,voiceJoining=false,voiceLive=false,voiceHeld=false,voicePointer=null;
-let voiceMemberKey='',voiceStatusMessage='';
+let voiceMemberKey='',voiceStatusMessage='',voiceSettingsKey='',voiceNextAttempt=0;
+let voiceListening=true;
 const voicePeers=new Map();
 
 function voiceStatusText(message=''){
@@ -22,35 +25,30 @@ function voiceMicActive(){return Boolean(voiceMicTrack?.enabled);}
 function drawVoice(){
  voiceBar.hidden=!state;
  voiceBar.toggleAttribute('data-joined',Boolean(voiceRoom));
- voiceMic.hidden=voiceHold.hidden=!voiceRoom;
- voiceJoin.disabled=voiceJoining;
- voiceJoin.textContent=voiceRoom?'اخرج من الصوت':voiceJoining?'بنوصل الصوت…':'شغّل الاستماع';
+ voiceMic.disabled=voiceHold.disabled=!voiceRoom;
+ voiceSpeaker.setAttribute('aria-pressed',String(voiceListening));
+ voiceSpeaker.querySelector('small').textContent=voiceListening?'شغّالة':'مقفولة';
  voiceMic.setAttribute('aria-pressed',String(voiceLive));
- voiceMic.textContent=voiceLive?'اقفل المايك':'افتح المايك';
- voiceHold.textContent=voiceHeld?'سيب الزر عشان تسكت':'اضغط واتكلم';
+ voiceMic.querySelector('small').textContent=voiceLive?(voiceMicActive()?'مفتوح':'بنفتح المايك…'):'مقفول';
  voiceHold.toggleAttribute('data-speaking',voiceHeld&&voiceMicActive());
  const total=[...voicePeers.values()].filter(peer=>peer.pc.connectionState==='connected').length;
- const label=voiceRoom?(total?'الصوت · '+digit(total)+' متصل':voicePeers.size?'الصوت · بنوصّل':'الصوت · مستني لاعبين'):'صوت الأوضة';
- if(voiceOpen.textContent!==label)voiceOpen.textContent=label;
- const text=voiceStatusMessage||(voiceRoom?(total?'الصوت شغّال مع '+digit(total)+' من اللاعبين.':'مستنيين لاعبين يدخلوا الصوت.'):'الميكروفون مقفول لحد ما تفتحه أو تدوس «اضغط واتكلم».');
- if(voiceStatus.textContent!==text)voiceStatus.textContent=text;
- const roundVoice=screen.querySelector('#challenge-voice');
- if(roundVoice){
-  const button=roundVoice.querySelector('button');
-  const status=roundVoice.querySelector('[role="status"]');
-  button.textContent=voiceJoining?'الصوت بيتوصل…':voiceRoom?(voiceLive?'اقفل المايك':'افتح المايك'):'شغّل صوت الأوضة';
-  button.disabled=voiceJoining;
-  if(voiceRoom)button.setAttribute('aria-pressed',String(voiceLive));
-  else button.removeAttribute('aria-pressed');
-  const {from,to}=state.challenge;
-  const participant=state.i===from?to:from;
-  const connected=voicePeers.get(participant)?.pc.connectionState==='connected';
-  const hint=voiceStatusMessage||(voiceRoom
-   ?(connected?'الصوت متوصل مع '+state.names[participant]+'.':state.names[participant]+' لازم يشغّل صوت الأوضة من عنده.')+
-     (voiceLive?' المايك مفتوح.':' المايك مقفول.')
-   :'لو هتلعبوا بالمايك، شغّلوا صوت الأوضة من الجهازين.');
-  if(status.textContent!==hint)status.textContent=hint;
+ let text=voiceStatusMessage;
+ if(!text){
+  if(voiceJoining)text='بنوصل صوت الأوضة…';
+  else if(!voiceRoom)text='الصوت بيوصل لما حد يدخل الأوضة.';
+  else if(voiceListening&&voiceContext?.state==='suspended')text='دوس على السماعة عشان تسمع.';
+  else if(!voiceListening)text='السماعة مقفولة عندك.';
+  else text=total?'الصوت متوصل مع '+digit(total)+' من اللاعبين.':'مستنيين اتصال صوت اللاعبين.';
  }
+ for(const status of [voiceStatus,voiceInlineStatus]){
+  if(status.textContent!==text)status.textContent=text;
+ }
+}
+function setVoiceOutput(){
+ if(voiceOutput)voiceOutput.gain.value=voiceListening?Number(voiceVolume.value)/100:0;
+}
+function resumeVoiceOutput(){
+ if(voiceContext?.state==='suspended')voiceContext.resume().catch(()=>{});
 }
 function disposeVoicePeer(peer){
  peer.pc.close();
@@ -84,6 +82,7 @@ function closeRoomVoice(tellServer=true){
  voiceStatusMessage='';
  voiceContext?.close().catch(()=>{});
  voiceContext=null;
+ voiceOutput=null;
  voiceTalkers.replaceChildren();
  delete voiceTalkers.dataset.speakers;
  drawVoice();
@@ -264,7 +263,11 @@ async function pollRoomVoice(){
  try{useVoiceMembers(room,await voiceCall(room,'poll'));}
  catch(error){
   if(voiceRoom===room){
-   if(error.code==='voice-session-ended'){
+   if(error.code==='voice-session-replaced'){
+    closeRoomVoice(false);
+    voiceNextAttempt=Infinity;
+    voiceStatusText(error.message);
+   }else if(error.code==='voice-session-ended'){
     for(const peer of voicePeers.values())disposeVoicePeer(peer);
     room.session=crypto.randomUUID().replaceAll('-','');
     try{useVoiceMembers(room,await voiceCall(room,'enter'));}catch{voiceStatusText('الصوت فصل. اقفله وافتحه تاني.');}
@@ -279,19 +282,29 @@ async function pollRoomVoice(){
  }
 }
 function updateRoomVoiceView(room){
+ const settingsKey=room?invite+':'+key:'';
+ if(settingsKey!==voiceSettingsKey){
+  voiceSettingsKey=settingsKey;
+  voiceListening=true;
+  voiceNextAttempt=0;
+ }
+ const slot=screen.querySelector('#challenge-voice-slot')??voiceHomeSlot;
+ if(voiceBar.parentNode!==slot)slot.append(voiceBar);
  if(voiceRoom&&(voiceRoom.id!==invite||voiceRoom.token!==key||!room))closeRoomVoice();
  if(room&&voiceRoom){
   const members=room.voiceSeats?.join(',')??'';
   if(members!==voiceMemberKey){voiceMemberKey=members;scheduleVoiceSync(0);}
  }
+ if(room?.names.length>=2&&!voiceRoom&&!voiceJoining&&Date.now()>=voiceNextAttempt)joinRoomVoice();
  drawVoice();
 }
 voiceOpen.onclick=()=>{
- if(voiceContext?.state==='suspended')voiceContext.resume().catch(()=>{});
+ resumeVoiceOutput();
  openSheet(voicePanel,voiceOpen);
 };
 async function joinRoomVoice(){
- if(voiceJoining||!state)return;
+ if(voiceRoom||voiceJoining||!state)return;
+ voiceNextAttempt=Date.now()+15000;
  if(!voiceAudioClass||!window.RTCPeerConnection||!window.isSecureContext){
   voiceStatusText('الصوت المباشر محتاج متصفح بيدعم الصوت وصفحة HTTPS.');
   return;
@@ -301,9 +314,10 @@ async function joinRoomVoice(){
  voiceStatusText('');
  try{
   voiceContext=new voiceAudioClass();
-  await voiceContext.resume();
+  voiceContext.addEventListener('statechange',drawVoice);
+  resumeVoiceOutput();
   voiceOutput=voiceContext.createGain();
-  voiceOutput.gain.value=Number(voiceVolume.value)/100;
+  setVoiceOutput();
   voiceOutput.connect(voiceContext.destination);
   const data=await voiceCall(room,'enter');
   if(room.id!==invite||key!==room.token){closeRoomVoice(false);return;}
@@ -311,17 +325,33 @@ async function joinRoomVoice(){
   useVoiceMembers(room,data);
   scheduleVoiceSync(1100);
   voiceMonitor=setInterval(updateVoiceTalkers,120);
-  if(openDialog===voicePanel)dismissSheet();
  }catch(error){closeRoomVoice(false);voiceStatusText(userFacingError(error,'جرّب تشغّل صوت الأوضة تاني.'));}
  finally{voiceJoining=false;drawVoice();}
 }
-voiceJoin.onclick=()=>voiceRoom?closeRoomVoice():joinRoomVoice();
-voiceVolume.oninput=()=>{
- if(voiceOutput)voiceOutput.gain.value=Number(voiceVolume.value)/100;
+voiceSpeaker.onclick=()=>{
+ if(!voiceRoom){
+  voiceListening=true;
+  joinRoomVoice();
+ }else if(voiceListening&&voiceContext?.state==='suspended'){
+  resumeVoiceOutput();
+ }else{
+  voiceListening=!voiceListening;
+  setVoiceOutput();
+  if(voiceListening)resumeVoiceOutput();
+ }
+ drawVoice();
 };
+voiceVolume.oninput=setVoiceOutput;
+for(const type of ['pointerup','keydown','click']){
+ document.addEventListener(type,event=>{
+  if(event.isTrusted&&!event.target.closest?.('#voice-speaker'))resumeVoiceOutput();
+ },true);
+}
 async function toggleRoomMic(){
  if(!voiceRoom)return;
  voiceLive=!voiceLive;
+ if(voiceLive)voiceStatusMessage='';
+ resumeVoiceOutput();
  resetVoiceMic();
  if(voiceLive&&!(await enableVoiceMic()))voiceLive=false;
  resetVoiceMic();
@@ -330,6 +360,8 @@ voiceMic.onclick=toggleRoomMic;
 async function startVoiceHold(){
  if(!voiceRoom||voiceHeld)return;
  voiceHeld=true;
+ voiceStatusMessage='';
+ resumeVoiceOutput();
  resetVoiceMic();
  if(!(await enableVoiceMic()))releaseVoiceHold();
  else resetVoiceMic();

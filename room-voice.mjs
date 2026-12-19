@@ -22,6 +22,8 @@ function updateRoomVoice(r,seat,body,now){
  const existing=r.voice?.members[seat];
  if(kind!=='enter'&&(existing?.session!==session||now-existing.seen>=voiceLeaseMs)){
   if(kind==='leave')return {changed:false};
+  if(existing&&existing.session!==session&&now-existing.seen<voiceLeaseMs)
+   return {error:'الصوت شغّال في تبويب تاني. دوس على السماعة لو عايز تنقله هنا.',status:409,code:'voice-session-replaced'};
   return {error:'اتصال الصوت انتهى. هنحاول نوصّلك تاني.',status:409,code:'voice-session-ended'};
  }
  if(kind==='poll'&&now-existing.seen<12000)return {changed:false};

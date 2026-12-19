@@ -237,29 +237,29 @@ try {
     }catch{return false;}
   },null,{timeout:150000,polling:3000});
   for(const player of [host,guest]){
-    await player.locator('#voice-open').tap();
-    await player.locator('#voice-join').tap();
-    await player.locator('#voice-mic').waitFor();
+    await player.waitForFunction(()=>voiceRoom&&voiceOutput);
+    assert.equal(await player.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
+    assert.equal(await player.locator('#voice-mic').getAttribute('aria-pressed'),'false');
+    await player.waitForFunction(()=>!voiceMicTrack);
   }
   for(const player of [host,guest])await player.waitForFunction(()=>[...voicePeers.values()].some(peer=>peer.pc.connectionState==='connected'),null,{timeout:45000});
-  await guest.locator('#voice-open').tap();
-  await guest.locator('#voice-volume').fill('0');
-  await guest.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).tap();
-  await host.locator('#voice-mic').tap();
+  await guest.locator('#voice-open').press('Enter');
+  await guest.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).press('Enter');
+  await guest.waitForFunction(()=>voiceContext?.state==='running');
+  await guest.locator('#voice-speaker').press('Enter');
+  await guest.waitForFunction(()=>!voiceListening&&voiceOutput.gain.value===0);
+  await host.locator('#voice-mic').press('Enter');
   await host.waitForFunction(()=>voiceMicTrack?.enabled);
   await guest.locator('#voice-talkers').getByText('QA host',{exact:true}).waitFor({timeout:20000});
-  await host.locator('#voice-mic').tap();
+  await host.locator('#voice-mic').press('Enter');
   await host.waitForFunction(()=>voiceMicTrack&&!voiceMicTrack.enabled);
   await host.locator('#voice-hold').focus();
   await host.keyboard.down('Space');
   await host.waitForFunction(()=>voiceMicTrack?.enabled&&voiceHeld);
   await host.keyboard.up('Space');
   await host.waitForFunction(()=>!voiceMicTrack.enabled&&!voiceHeld);
-  for(const player of [guest,host]){
-    await player.locator('#voice-open').tap();
-    await player.locator('#voice-join').tap();
-    await player.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).tap();
-  }
+  await guest.locator('#voice-speaker').press('Enter');
+  await guest.waitForFunction(()=>voiceListening&&voiceOutput.gain.value>0);
   await host.locator('#round-chat').tap();
   await host.locator('#chat-mention').press('Enter');
   await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).press('Enter');
@@ -544,15 +544,11 @@ try {
   await responder.getByRole('heading',{name:'دورك تجاوب',exact:true}).waitFor();
   assert.equal(await asker.getByRole('button',{name:'خلصت',exact:true}).count(),0);
   for(const player of [asker,responder]){
-    const controls=player.locator('#challenge-voice');
-    await controls.getByRole('button',{name:'شغّل صوت الأوضة',exact:true}).press('Enter');
-    await controls.getByRole('button',{name:'افتح المايك',exact:true}).waitFor();
-    await player.waitForFunction(()=>!voiceMicTrack?.enabled);
+    const controls=player.locator('#challenge-voice-slot');
+    await controls.locator('#voice-speaker').waitFor();
+    await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
+    assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
-  await responder.locator('#challenge-voice button').press('Enter');
-  await responder.waitForFunction(()=>voiceMicTrack?.enabled);
-  await responder.locator('#challenge-voice button').press('Enter');
-  await responder.waitForFunction(()=>!voiceMicTrack?.enabled);
   await responder.getByRole('button',{name:'اكتب إجابتك في الشات',exact:true}).press('Enter');
   await responder.getByRole('dialog',{name:'شات الأوضة'}).getByRole('button',{name:'رجوع',exact:true}).press('Enter');
   await responder.getByRole('button',{name:'عدّي التحدّي',exact:true}).press('Enter');

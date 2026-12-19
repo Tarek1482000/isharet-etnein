@@ -196,6 +196,10 @@ test('Room voice signaling is restricted to active room seats and intended peers
   assert.deepEqual((await voice(0,'poll')).members.map(member=>member.seat),[0,2]);
   assert.deepEqual((await voice(0,'poll')).signals,[]);
   assert.equal((await voice(1,'poll',{},409)).code,'voice-session-ended');
+  const replacement=crypto.randomUUID().replaceAll('-','');
+  await voice(0,'enter',{session:replacement});
+  assert.equal((await voice(0,'poll',{},409)).code,'voice-session-replaced');
+  assert.equal((await voice(0,'poll',{session:replacement})).members[0].session,replacement);
 });
 
 test('Chat mentions preserve the private audience and support a public mention',async()=>{

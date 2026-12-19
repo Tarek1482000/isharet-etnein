@@ -303,9 +303,6 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .challenge-actions button{min-height:44px;touch-action:manipulation}
 .challenge-actions button:only-child,.challenge-actions .primary{grid-column:1/-1}
 .challenge-role{margin:10px 0 4px}
-#challenge-voice{margin:12px 0}
-#challenge-voice button{width:100%;min-height:44px;border-color:var(--mint);color:var(--mint);touch-action:manipulation}
-#challenge-voice p{margin:5px 0 0;font-size:.88rem}
 .challenge-card{margin-block:12px}
 .challenge-card p{margin:0;color:var(--ink)}
 .challenge-card small{display:block;margin-bottom:4px}
@@ -408,9 +405,14 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 [data-status=offline] .presence-dot{background:#f997a6}
 #room-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
 #round-chat{min-height:46px;padding:5px 10px;touch-action:manipulation}
-#room-voice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#132435}
-#room-voice[data-joined]{position:sticky;top:0;z-index:1}
-#room-voice button{min-height:44px;min-width:0;padding:5px 9px;flex:1 1 auto}
+#room-voice{display:grid;gap:6px;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#132435}
+#voice-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#voice-controls button{min-height:48px;min-width:0;padding:5px 4px;line-height:1.25;font-size:.83rem}
+#voice-controls button small{display:block;margin-top:4px;color:inherit;font-weight:500}
+#voice-speaker[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.voice-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#voice-inline-status{margin:0;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+#voice-open{min-height:44px;padding:3px 8px;font-size:.78rem;white-space:nowrap}
 #voice-hold{touch-action:none;user-select:none;-webkit-touch-callout:none}
 #voice-mic[aria-pressed=true],#voice-hold[data-speaking]{color:#182326;background:var(--mint);border-color:var(--mint)}
 #voice-talkers{display:flex;flex:1 0 100%;gap:4px;flex-wrap:wrap}
@@ -477,12 +479,15 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="room-bar" hidden><details id="room-players"><summary id="room-players-title"><span aria-live="polite">اللاعبين في الأوضة</span></summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
-<section id="room-voice" aria-label="صوت الأوضة" hidden>
-  <button type="button" id="voice-open">صوت الأوضة</button>
-  <button type="button" id="voice-mic" aria-pressed="false" hidden>افتح المايك</button>
-  <button type="button" id="voice-hold" hidden>اضغط واتكلم</button>
+<div id="voice-home-slot"><section id="room-voice" aria-label="صوت الأوضة" hidden>
+  <div id="voice-controls">
+    <button type="button" id="voice-speaker" aria-pressed="true">السماعة<small>شغّالة</small></button>
+    <button type="button" id="voice-hold">دوس واتكلم<small>طول ما إنت دايس</small></button>
+    <button type="button" id="voice-mic" aria-pressed="false">المايك<small>مقفول</small></button>
+  </div>
+  <div class="voice-toolbar"><p id="voice-inline-status" role="status"></p><button type="button" id="voice-open">مستوى الصوت</button></div>
   <div id="voice-talkers" role="status" aria-live="polite"></div>
-</section>
+</section></div>
 <section id="screen" class="card"></section>
 <nav class="mobile-nav" aria-label="التنقل في اللعبة">
   <button type="button" id="gameButton" class="nav-current" hidden>اللعبة</button>
@@ -726,8 +731,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="voice-panel" aria-labelledby="voice-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="voice-title">صوت الأوضة</h2><button type="button" data-close>رجوع</button></div>
   <p id="voice-status" role="status"></p>
-  <button type="button" class="primary" id="voice-join">شغّل الاستماع</button>
-  <p>اللاعبين اللي شغّلوا الاستماع هيسمعوك. افتح المايك للكلام المستمر أو دوس «اضغط واتكلم» وقت ما تحب.</p>
+  <p>السماعة بتستقبل كلام اللي فاتح المايك. غيّر مستوى الصوت على جهازك.</p>
   <label for="voice-volume">صوت كلام اللاعبين</label>
   <input id="voice-volume" type="range" min="0" max="100" step="5" value="80">
 </div></dialog>
@@ -2356,7 +2360,7 @@ function challengeMarkup(s){
    asking?'اسأل '+player(to)+' السؤال اللي تحت، واستنّى الرد.':
    'استنّى الرد من '+player(to)+'.';
  const done=replying?'<button type="button" class="primary" data-action="challenge-done">خلصت</button>':'';
- const actions=replying||asking?'<div id="challenge-voice"><button type="button" data-action="challenge-voice">شغّل صوت الأوضة</button><p role="status"></p></div><div class="challenge-actions">'+done+
+ const actions=replying||asking?'<div id="challenge-voice-slot"></div><div class="challenge-actions">'+done+
    '<button type="button" data-action="challenge-chat">'+(replying?'اكتب إجابتك في الشات':'اسأل في الشات')+'</button>'+
    '<button type="button" data-action="challenge-skip">عدّي التحدّي</button></div>':'';
  return '<h2 class="challenge-role">'+role+'</h2><p>'+next+'</p>'+pair+card+actions;
@@ -2996,7 +3000,6 @@ screen.addEventListener('click',async e=>{
  if(b.dataset.action==='story-pass'){run('story-pass',{round:state.round,step:state.step});return;}
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
- if(b.dataset.action==='challenge-voice'){if(voiceRoom)await toggleRoomMic();else await joinRoomVoice();return;}
  if(b.dataset.action==='challenge-chat'){openSheet(chatbox,b);return;}
  if(b.dataset.action==='invite-friends'){showFriends(b);return;}
  if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}
