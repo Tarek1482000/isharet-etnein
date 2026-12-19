@@ -250,15 +250,15 @@ try {
     await player.locator('#voice-panel').getByRole('button',{name:'رجوع',exact:true}).tap();
   }
   await host.locator('#round-chat').tap();
-  await host.locator('#chat-mention').tap();
-  await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).tap();
+  await host.locator('#chat-mention').press('Enter');
+  await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).press('Enter');
   await host.locator('#chat input').fill('QA mention');
-  await host.locator('#chat').getByRole('button',{name:'ابعت',exact:true}).tap();
+  await host.locator('#chat').getByRole('button',{name:'ابعت',exact:true}).press('Enter');
   await guest.getByRole('button',{name:'الشات، منشن جديد ليك'}).waitFor();
-  await guest.locator('#round-chat').tap();
-  await guest.locator('#mention-latest').tap();
+  await guest.locator('#round-chat').press('Enter');
+  await guest.locator('#mention-latest').press('Enter');
   await guest.locator('.mention-mine .message-text',{hasText:'QA mention'}).waitFor();
-  for(const player of [guest,host])await player.locator('#chatbox').getByRole('button',{name:'رجوع',exact:true}).tap();
+  for(const player of [guest,host])await player.locator('#chatbox').getByRole('button',{name:'رجوع',exact:true}).press('Enter');
   const finishCodeMatch=async()=>{
     const gameHeading=host.locator('#screen .round-meta');
     for(const number of ['١','٢','٣']){
