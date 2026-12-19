@@ -2,6 +2,7 @@
 const homeCategories=[
  ['all','كل الألعاب'],['party','ضحك وتفاعل'],['brain','ذكاء وألغاز'],['duel','منافسة']
 ];
+const newHomeModes=new Set(['challenge']);
 const homeModeMeta={
  surprise:['🎉','party','خليط مفاجآت','party mix random لمة سهرة'],
  story:['📚','party','إبداع جماعي','story tale حكاية كتابة'],
@@ -151,14 +152,15 @@ function homeModePicker(current,label,cards=modeCards){
  const filters=homeCategories.map(([id,text])=>'<button type="button" class="home-filter" data-home-category="'+id+'" aria-pressed="'+(id==='all')+'">'+text+'</button>').join('');
  const choices=cards.map(([id,title,description])=>{
   const [,category,badge,aliases]=homeModeMeta[id]??['🎮','party','تحدّي جديد',''];
+  const isNew=newHomeModes.has(id);
   const guide=homeGameGuides[id];
   const displayTitle=homeGameTitle(id,title);
   const shortCopy=guide?.[1]??description;
-  const search=homeSearchText([id,title,displayTitle,shortCopy,description,badge,aliases].join(' '));
+  const search=homeSearchText([id,title,displayTitle,shortCopy,description,badge,aliases,isNew?'جديد':''].join(' '));
   const guideMarkup=guide?'<span class="home-mode-guide"><span class="home-mode-guide-heading">بتتلعب إزاي؟</span>'+
    guide[2].map((step,index)=>'<span class="home-mode-step"><span aria-hidden="true">'+(index+1).toLocaleString('ar-EG')+'</span><span>'+homeEscape(step)+'</span></span>').join('')+'</span>':'';
   return '<label class="home-mode-card" data-home-mode="'+homeEscape(id)+'" data-home-mode-category="'+category+'" data-home-search="'+homeEscape(search)+'" data-home-title="'+homeEscape(displayTitle)+'">'+
-   '<input type="radio" name="mode" aria-label="'+homeEscape(displayTitle)+'" value="'+homeEscape(id)+'" '+(id===selected[0]?'checked':'')+'><span class="home-mode-top"><span class="home-mode-icon" aria-hidden="true">'+gameLogo(id)+'</span><span class="home-mode-check" aria-hidden="true">✓</span></span><strong>'+homeEscape(displayTitle)+'</strong><small>'+homeEscape(shortCopy)+'</small><span class="home-mode-badge">'+homeEscape(badge)+'</span>'+guideMarkup+'</label>';
+   '<input type="radio" name="mode" aria-label="'+homeEscape(displayTitle)+'"'+(isNew?' aria-description="لعبة جديدة"':'')+' value="'+homeEscape(id)+'" '+(id===selected[0]?'checked':'')+'><span class="home-mode-top"><span class="home-mode-icon" aria-hidden="true">'+gameLogo(id)+'</span><span class="home-mode-check" aria-hidden="true">✓</span></span><strong>'+homeEscape(displayTitle)+(isNew?' <span class="home-mode-new">جديد</span>':'')+'</strong><small>'+homeEscape(shortCopy)+'</small><span class="home-mode-badge">'+homeEscape(badge)+'</span>'+guideMarkup+'</label>';
  }).join('');
  return '<fieldset class="home-mode-picker round-pick" data-home-picker><legend>'+homeEscape(label)+'</legend>'+
  '<p class="home-picker-caption">دوس على أي لعبة عشان تختارها وتشوف شرحها قبل ما تبدأ.</p><div class="home-search-row"><label class="home-search-wrap"><span aria-hidden="true">⌕</span><input type="search" data-home-query aria-label="دوّر على لعبة" placeholder="دوّر على لعبة…" autocomplete="off"></label><button type="button" class="home-reset" data-home-reset aria-label="امسح البحث والفلاتر">مسح</button></div>'+

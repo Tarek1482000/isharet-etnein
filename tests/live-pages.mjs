@@ -128,6 +128,9 @@ try {
 
 
   await page.getByRole('link', {name: /اعمل أوضة جديدة/}).tap();
+  const newGame=page.locator('[data-home-mode="challenge"] .home-mode-new');
+  await newGame.waitFor();
+  assert.equal(await newGame.textContent(),'جديد');
   const wordCard = page.locator('[data-home-mode="word"]');
   await wordCard.tap();
   await wordCard.getByText('بتتلعب إزاي؟', {exact: true}).waitFor();
@@ -157,6 +160,7 @@ try {
   await host.getByRole('button',{name:'غيّر اللعبة',exact:true}).tap();
   const switcher=host.getByRole('dialog',{name:'غيّر اللعبة',exact:true});
   await switcher.locator('[data-home-mode="truth"]').waitFor();
+  await switcher.locator('[data-home-mode="challenge"] .home-mode-new').waitFor();
   await switcher.getByRole('button',{name:'رجوع',exact:true}).tap();
   await host.getByRole('button',{name:'ابدأ اللعب'}).tap();
   for(const player of [host,guest]){

@@ -40,6 +40,7 @@ main:has(#screen .home-hero){width:min(100% - 28px,780px)}
 #screen:has(.home-hero) #start>label{font-size:.87rem;color:#eee3f3}
 #screen:has(.home-hero) #start>input{background:#171325;border-color:#755c8b}
 #screen:has(.home-hero) #start>.primary{font-size:1.02rem;min-height:58px;border:1px solid #ffe3ad;box-shadow:0 8px 19px #10081855;border-radius:14px}
+.home-mode-new{display:inline-block;margin-inline-start:4px;padding:2px 7px;border-radius:8px;background:var(--mint);color:#142435;font-size:.75rem;font-weight:850;line-height:1.35;vertical-align:middle;white-space:nowrap}
 .home-mode-picker{margin:8px 0 4px;min-width:0}
 .home-mode-picker legend{font-size:1.2rem;font-weight:850;margin-bottom:1px;line-height:1.3;color:var(--ink)}
 .home-picker-caption{font-size:.79rem;color:var(--muted);margin:4px 0 10px}
