@@ -405,7 +405,8 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 .voice-speaker .avatar{width:25px;height:25px;line-height:25px;margin:0}
 .voice-speaker small{color:#cff3e5}
 #voice-panel p{margin:0;color:var(--muted)}
-#voice-volume{min-height:44px;accent-color:var(--mint)}
+#voice-panel .sheet-inner{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content}
+#voice-volume{display:block;inline-size:100%;min-block-size:44px;margin:0;padding:0;accent-color:var(--mint)}
 
 #room-players{min-width:0;margin:0;padding:0 10px;background:#132435;border:1px solid var(--line);border-radius:12px}
 #room-players summary{min-height:44px;align-content:center;font-size:.87rem;font-weight:700;touch-action:manipulation}
@@ -710,10 +711,10 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 <dialog id="voice-panel" aria-labelledby="voice-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="voice-title">صوت الأوضة</h2><button type="button" data-close>رجوع</button></div>
   <p id="voice-status" role="status"></p>
+  <button type="button" class="primary" id="voice-join">شغّل الاستماع</button>
   <p>اللاعبين اللي شغّلوا الاستماع هيسمعوك. افتح المايك للكلام المستمر أو دوس «اضغط واتكلم» وقت ما تحب.</p>
   <label for="voice-volume">صوت كلام اللاعبين</label>
   <input id="voice-volume" type="range" min="0" max="100" step="5" value="80">
-  <button type="button" class="primary" id="voice-join">شغّل الاستماع</button>
 </div></dialog>
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
