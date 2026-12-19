@@ -1,4 +1,4 @@
-const voiceLeaseMs=36000;
+const voiceLeaseMs=135000;
 const voiceSignalMs=35000;
 const voiceSessionId=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
 function activeVoiceMembers(r,now){

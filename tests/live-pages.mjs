@@ -251,6 +251,22 @@ try {
   await host.locator('#voice-mic').press('Enter');
   await host.waitForFunction(()=>voiceMicTrack?.enabled);
   await guest.locator('#voice-talkers').getByText('QA host',{exact:true}).waitFor({timeout:20000});
+  const setBackground=(page,hidden)=>page.evaluate(value=>{
+    if(value)Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    else delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  },hidden);
+  await setBackground(guest,true);
+  await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
+  await setBackground(guest,false);
+  await guest.locator('#voice-speaker').press('Enter');
+  await setBackground(guest,true);
+  await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].some(peer=>peer.audio&&!peer.audio.muted));
+  await setBackground(host,true);
+  await host.waitForFunction(()=>voiceRoom&&voiceLive&&voiceMicTrack?.enabled);
+  await setBackground(host,false);
+  await setBackground(guest,false);
+  await guest.waitForFunction(()=>voiceOutput.gain.value>0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
   await host.locator('#voice-mic').press('Enter');
   await host.waitForFunction(()=>voiceMicTrack&&!voiceMicTrack.enabled);
   await host.locator('#voice-hold').focus();
@@ -258,8 +274,6 @@ try {
   await host.waitForFunction(()=>voiceMicTrack?.enabled&&voiceHeld);
   await host.keyboard.up('Space');
   await host.waitForFunction(()=>!voiceMicTrack.enabled&&!voiceHeld);
-  await guest.locator('#voice-speaker').press('Enter');
-  await guest.waitForFunction(()=>voiceListening&&voiceOutput.gain.value>0);
   await host.locator('#round-chat').tap();
   await host.locator('#chat-mention').press('Enter');
   await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).press('Enter');
@@ -544,8 +558,14 @@ try {
   await responder.getByRole('heading',{name:'دورك تجاوب',exact:true}).waitFor();
   assert.equal(await asker.getByRole('button',{name:'خلصت',exact:true}).count(),0);
   for(const player of [asker,responder]){
-    const controls=player.locator('#challenge-voice-slot');
+    const controls=player.locator('.room-dock #room-voice');
     await controls.locator('#voice-speaker').waitFor();
+    assert.equal(await player.locator('#screen #room-voice').count(),0);
+    const dock=await controls.boundingBox(), nav=await player.locator('.mobile-nav').boundingBox();
+    assert.ok(Math.abs(dock.y+dock.height-nav.y)<2,'Voice controls sit directly above navigation');
+    await player.locator('#screen').evaluate(element=>element.scrollIntoView({block:'end'}));
+    const fixedDock=await controls.boundingBox();
+    assert.ok(Math.abs(fixedDock.y-dock.y)<2,'Voice remains visible as the round scrolls');
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }

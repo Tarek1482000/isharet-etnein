@@ -3,7 +3,7 @@ const voiceBar=document.querySelector('#room-voice');
 const voiceOpen=document.querySelector('#voice-open');
 const voiceSpeaker=document.querySelector('#voice-speaker');
 const voiceInlineStatus=document.querySelector('#voice-inline-status');
-const voiceHomeSlot=document.querySelector('#voice-home-slot');
+const roomDock=document.querySelector('.room-dock');
 const voiceMic=document.querySelector('#voice-mic');
 const voiceHold=document.querySelector('#voice-hold');
 const voiceVolume=document.querySelector('#voice-volume');
@@ -16,6 +16,11 @@ let voiceTimer=0,voiceMonitor=0,voiceSynching=false,voiceJoining=false,voiceLive
 let voiceMemberKey='',voiceStatusMessage='',voiceSettingsKey='',voiceNextAttempt=0;
 let voiceListening=true;
 const voicePeers=new Map();
+const dockSize=new ResizeObserver(([entry])=>{
+ const height=entry.borderBoxSize?.[0]?.blockSize??roomDock.getBoundingClientRect().height;
+ document.documentElement.style.setProperty('--room-dock-height',Math.ceil(height)+'px');
+});
+dockSize.observe(roomDock,{box:'border-box'});
 
 function voiceStatusText(message=''){
  voiceStatusMessage=message;
@@ -45,10 +50,18 @@ function drawVoice(){
  }
 }
 function setVoiceOutput(){
- if(voiceOutput)voiceOutput.gain.value=voiceListening?Number(voiceVolume.value)/100:0;
+ const volume=voiceListening?Number(voiceVolume.value)/100:0;
+ // Let the media element play the remote track when a browser pauses Web Audio in the background.
+ if(voiceOutput)voiceOutput.gain.value=document.hidden?0:volume;
+ for(const {audio} of voicePeers.values()){
+  if(!audio)continue;
+  audio.volume=volume;
+  audio.muted=!document.hidden||volume===0;
+  if(!audio.muted&&audio.paused)audio.play().catch(()=>{});
+ }
 }
 function resumeVoiceOutput(){
- if(voiceContext?.state==='suspended')voiceContext.resume().catch(()=>{});
+ if(['suspended','interrupted'].includes(voiceContext?.state))voiceContext.resume().catch(()=>{});
 }
 function disposeVoicePeer(peer){
  peer.pc.close();
@@ -191,6 +204,7 @@ function createVoicePeer(room,member){
  pc.ontrack=event=>{
   if(voiceRoom!==room||voicePeers.get(peer.seat)!==peer||event.track.kind!=='audio')return;
   Object.assign(peer,voiceMeasure(event.track,true));
+  setVoiceOutput();
  };
  pc.onconnectionstatechange=()=>{
   if(voicePeers.get(peer.seat)!==peer)return;
@@ -288,8 +302,6 @@ function updateRoomVoiceView(room){
   voiceListening=true;
   voiceNextAttempt=0;
  }
- const slot=screen.querySelector('#challenge-voice-slot')??voiceHomeSlot;
- if(voiceBar.parentNode!==slot)slot.append(voiceBar);
  if(voiceRoom&&(voiceRoom.id!==invite||voiceRoom.token!==key||!room))closeRoomVoice();
  if(room&&voiceRoom){
   const members=room.voiceSeats?.join(',')??'';
@@ -388,5 +400,19 @@ voiceHold.addEventListener('keyup',event=>{
 });
 voiceHold.addEventListener('blur',releaseVoiceHold);
 window.addEventListener('blur',releaseVoiceHold);
-window.addEventListener('pagehide',()=>closeRoomVoice());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseVoiceHold();});
+function restoreRoomVoice(){
+ setVoiceOutput();
+ resumeVoiceOutput();
+ scheduleVoiceSync(0);
+}
+window.addEventListener('pagehide',event=>{
+ if(!event.persisted)closeRoomVoice();
+ else releaseVoiceHold();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)restoreRoomVoice();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  releaseVoiceHold();
+  setVoiceOutput();
+ }else restoreRoomVoice();
+});
