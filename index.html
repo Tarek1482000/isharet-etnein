@@ -421,7 +421,9 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 #screen :is(button,input,select,textarea):focus-visible{scroll-margin-block-end:calc(68px + env(safe-area-inset-bottom))}
 /* Keep each chat row at its natural height instead of shrinking the sticker
    library under neighboring controls when the bottom sheet is short. */
-#chatbox .sheet-inner{grid-auto-rows:max-content;align-content:start}
+#chatbox .sheet-inner{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start}
+.chat-head-actions{display:flex;align-items:center;gap:6px}
+#chat-mention{min-inline-size:44px;min-block-size:44px;touch-action:manipulation}
 #photo-shelf{grid-auto-rows:max-content;align-content:start}
 #photo-shelf .sticker-tile{display:grid;gap:4px}
 #photo-shelf .sticker-tile .remove-sticker{position:static;min-height:44px;min-width:44px;width:100%;font-size:1rem}
@@ -675,17 +677,16 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <details><summary>إضافة اللعبة للشاشة الرئيسية</summary><p>على iPhone افتح اللعبة في Safari، واضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». على Android افتح قائمة Chrome واختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p></details>
 </div></dialog>
 <dialog id="chatbox" aria-labelledby="chat-title"><div class="sheet-inner">
-  <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><button type="button" data-close>رجوع</button></div>
+  <div class="sheet-head"><h2 id="chat-title">شات الأوضة</h2><div class="chat-head-actions"><button type="button" id="chat-mention" class="tool" aria-label="اعمل منشن للاعب" aria-expanded="false" aria-controls="mention-menu">@</button><button type="button" data-close>رجوع</button></div></div>
+  <div id="mention-menu" hidden aria-label="اختار لاعب للمنشن"></div>
   <button type="button" id="mention-latest" hidden>روح للمنشن الجديد</button>
   <div class="messages" id="messages" role="log" aria-label="الرسائل"></div>
   <button type="button" id="chat-latest" hidden>آخر الرسائل ↓</button>
   <div class="chat-tools">
     <label class="recipient">إلى <select id="chat-recipient" aria-label="اختار مين يستقبل الرسالة"></select></label>
-    <button type="button" id="chat-mention" class="tool" aria-label="اعمل منشن للاعب" aria-expanded="false" aria-controls="mention-menu">@</button>
     <button type="button" id="chat-attach" class="tool" aria-label="أرفق صورة أو فيديو">📎</button>
     <button type="button" id="sticker-toggle" class="tool" aria-label="افتح الستيكرات" aria-expanded="false" aria-controls="stickers">😊</button>
   </div>
-  <div id="mention-menu" hidden aria-label="اختار لاعب للمنشن"></div>
   <div id="mention-draft" hidden><strong></strong><button type="button" id="mention-clear">شيل المنشن</button></div>
   <form class="chat-compose" id="chat">
     <input name="message" aria-label="رسالة" placeholder="اكتب رسالة…" maxlength="180" enterkeyhint="send" required>
