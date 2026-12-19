@@ -571,11 +571,15 @@ try {
     const controls=player.locator('.room-dock #room-voice');
     await controls.locator('#voice-speaker').waitFor();
     assert.equal(await player.locator('#screen #room-voice').count(),0);
-    const dock=await controls.boundingBox(), nav=await player.locator('.mobile-nav').boundingBox();
-    assert.ok(Math.abs(dock.y+dock.height-nav.y)<2,'Voice controls sit directly above navigation');
+    const isAnchored=()=>controls.evaluate(voice=>{
+      const dock=voice.closest('.room-dock');
+      const nav=dock.querySelector('.mobile-nav');
+      const voiceBottom=voice.getBoundingClientRect().bottom;
+      return getComputedStyle(dock).position==='fixed'&&Math.abs(voiceBottom-nav.getBoundingClientRect().top)<2;
+    });
+    assert.equal(await isAnchored(),true,'Voice controls sit directly above navigation');
     await player.locator('#screen').evaluate(element=>element.scrollIntoView({block:'end'}));
-    const fixedDock=await controls.boundingBox();
-    assert.ok(Math.abs(fixedDock.y+fixedDock.height-nav.y)<2,'Voice stays anchored above navigation as the round scrolls');
+    assert.equal(await isAnchored(),true,'Voice remains anchored while the round scrolls');
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
