@@ -492,6 +492,9 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 #app-update[hidden]{display:none}
 #app-update p{margin:3px 0 0}
 #app-update button{min-height:44px}
+.app-version{margin-block:12px;padding:12px;border:1px solid var(--line);border-radius:14px}
+.app-version h3,.app-version p{margin-block:0 6px}
+.app-version button{min-height:44px}
 .sketch-viewport{direction:ltr;overflow:auto;max-width:100%;border-radius:14px;margin-block:12px}
 .sketch-viewport canvas{max-width:none;display:block;margin:0}
 .sketch-viewport[data-sketch-pan] canvas{cursor:grab}
@@ -529,6 +532,13 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 </nav></footer>
 <dialog id="account-panel" aria-labelledby="account-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="account-title">حسابك</h2><button type="button" data-close>رجوع</button></div>
+  <section class="app-version" aria-labelledby="app-version-title">
+    <h3 id="app-version-title">نسخة اللعبة</h3>
+    <p>نسختك الحالية <bdi id="app-version-current" dir="ltr"></bdi></p>
+    <p id="app-version-status" role="status" aria-atomic="true">لسه ما اتحققناش من التحديث.</p>
+    <button type="button" id="app-version-check">تحقق من التحديث</button>
+    <button type="button" id="app-version-restart" class="primary" hidden>افتح النسخة الجديدة</button>
+  </section>
   <form id="account-form">
     <p class="field-hint" id="account-register-note" hidden>الإيميل مطلوب للتسجيل. هنبعت لك عليه كود تأكيد من ٦ أرقام.</p>
     <div class="account-field">
@@ -828,6 +838,16 @@ const updateRoomKey='lamma:update-room';
 const updateNotice=document.querySelector('#app-update');
 const updateMessage=document.querySelector('#app-update-message');
 const updateRestart=document.querySelector('#app-update-restart');
+const versionStatus=document.querySelector('#app-version-status');
+const versionCheck=document.querySelector('#app-version-check');
+const versionRestart=document.querySelector('#app-version-restart');
+const versionLabel=revision=>revision.slice(0,8).toUpperCase();
+const localEdition=document.documentElement.hasAttribute('data-local-offline');
+document.querySelector('#app-version-current').textContent=versionLabel(appRevision);
+if(localEdition){
+ versionStatus.textContent='دي نسخة الجهاز المحلية.';
+ versionCheck.hidden=true;
+}
 let updateCheckPending=false;
 try{
  const saved=JSON.parse(localStorage.getItem(updateRoomKey));
@@ -848,26 +868,55 @@ function rememberUpdateRoom(){
  }catch{}
 }
 async function checkAppUpdate(){
- if(document.hidden||updateCheckPending||document.documentElement.hasAttribute('data-local-offline'))return;
+ if(document.hidden||updateCheckPending||localEdition)return;
  updateCheckPending=true;
+ versionCheck.disabled=true;
+ if(!document.querySelector('#account-panel').open||!versionStatus.dataset.checked)
+   versionStatus.textContent='بنتحقق من التحديث…';
  try{
    const url=new URL('./app-version.json',location.href);
    url.searchParams.set('_',Date.now());
    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout?.(8000)});
-   if(!response.ok)return;
+   if(!response.ok)throw new Error('Version unavailable');
    const {revision}=await response.json();
-   if(!/^[a-f0-9]{24}$/.test(revision)||revision===appRevision)return;
+   if(!/^[a-f0-9]{24}$/.test(revision))throw new Error('Invalid version');
+   const isLatest=revision===appRevision;
+   versionStatus.dataset.checked='true';
+   if(isLatest){
+     if(versionStatus.textContent!=='أنت على آخر نسخة.')versionStatus.textContent='أنت على آخر نسخة.';
+     versionRestart.hidden=true;
+     updateNotice.hidden=true;
+     return;
+   }
+   if(versionStatus.textContent!=='فيه نسخة أحدث '+versionLabel(revision)){
+     const latest=document.createElement('bdi');
+     latest.dir='ltr';
+     latest.textContent=versionLabel(revision);
+     versionStatus.replaceChildren('فيه نسخة أحدث ',latest);
+   }
+   versionRestart.hidden=false;
    updateRestart.dataset.revision=revision;
    const message='اقفل اللعبة وافتحها تاني، أو اضغط «افتح النسخة الجديدة».';
    const detail=state&&key?' هترجع لنفس الأوضة وتكمل من مكانها الحالي.':'';
    if(updateMessage.textContent!==message+detail)updateMessage.textContent=message+detail;
    updateNotice.hidden=false;
    rememberUpdateRoom();
- }catch{}finally{updateCheckPending=false;}
+ }catch{
+   versionStatus.textContent='مش قادرين نتحقق دلوقتي. اتأكد إن النت شغّال وحاول تاني.';
+ }finally{
+   updateCheckPending=false;
+   versionCheck.disabled=false;
+ }
 }
+versionCheck.onclick=()=>{
+ versionStatus.textContent='بنتحقق من التحديث…';
+ void checkAppUpdate();
+};
+versionRestart.onclick=()=>updateRestart.click();
 updateRestart.onclick=()=>{
  if(busy){
    updateMessage.textContent='استنى لحظة لحد ما الحركة تتحفظ، وبعدين اضغط تاني.';
+   versionStatus.textContent=updateMessage.textContent;
    return;
  }
  rememberUpdateRoom();

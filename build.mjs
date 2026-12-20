@@ -86,7 +86,13 @@ assets['/offline/index.html']=offlineAssets['/offline/'];
 
 await mkdir('dist/server',{recursive:true});
 const serverCode=[supabaseQueries,supabaseDb,push,webTopics,media,accounts,accountEmail,onlineAdmin,social,sketch,patterns,duel,multiplayerExtra,party,prediction,challenge,story,voiceServer,game].join('\n');
-const revision=createHash('sha256').update(html).update(serverCode).update(JSON.stringify([assets,topicPacks,onlineAdminPage])).digest('hex').slice(0,24);
+const normalizeLineEndings=value=>value.replaceAll('\r\n','\n');
+const revisionAssets=paths.map(([path,,type])=>[
+ path,type,type.startsWith('image/')?assets[path][1]:normalizeLineEndings(Buffer.from(assets[path][1],'base64').toString('utf8'))
+]);
+const otherRevisionSources=[arcade,Buffer.from(arcadeEngine,'base64').toString('utf8'),offlineWorker,offlineStyle,offlineInstall,offlineScript,onlineAdminPage].map(normalizeLineEndings);
+const revision=createHash('sha256').update(normalizeLineEndings(html)).update(normalizeLineEndings(serverCode))
+ .update(JSON.stringify([revisionAssets,topicPacks,otherRevisionSources])).digest('hex').slice(0,24);
 const version=JSON.stringify({revision});
 const versionedHtml=html.replace('__APP_REVISION__',revision);
 assets['/app-version.json']=['application/json; charset=utf-8',Buffer.from(version).toString('base64')];
