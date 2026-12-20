@@ -128,6 +128,8 @@ try {
 
 
   await page.getByRole('link', {name: /اعمل أوضة جديدة/}).tap();
+  await page.locator('[data-home-starter="challenge"]').press('Enter');
+  assert.equal(await page.locator('#start [data-start-mode]').textContent(),'تحدّي بين اتنين');
   const newGame=page.locator('[data-home-mode="challenge"] .home-mode-new');
   await newGame.waitFor();
   assert.equal(await newGame.textContent(),'جديد');
@@ -564,9 +566,10 @@ try {
     await roles.getByText(challengeRoom.state.names[from],{exact:true}).waitFor();
     await roles.getByText(challengeRoom.state.names[to],{exact:true}).waitFor();
   }
-  await asker.getByRole('heading',{name:'دورك تسأل',exact:true}).waitFor();
-  await responder.getByRole('heading',{name:'دورك تجاوب',exact:true}).waitFor();
-  assert.equal(await asker.getByRole('button',{name:'خلصت',exact:true}).count(),0);
+  await asker.getByRole('heading',{name:'السؤال لصاحبك',exact:true}).waitFor();
+  await responder.getByRole('heading',{name:'دورك تختار',exact:true}).waitFor();
+  assert.equal(await asker.locator('[data-challenge-choice]').count(),0);
+  assert.equal(await responder.locator('[data-challenge-choice]').count(),2);
   for(const player of [asker,responder]){
     const controls=player.locator('.room-dock #room-voice');
     await controls.locator('#voice-speaker').waitFor();
@@ -583,13 +586,16 @@ try {
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
-  await responder.getByRole('button',{name:'اكتب إجابتك في الشات',exact:true}).press('Enter');
-  await responder.getByRole('dialog',{name:'شات الأوضة'}).getByRole('button',{name:'رجوع',exact:true}).press('Enter');
-  await responder.getByRole('button',{name:'عدّي التحدّي',exact:true}).press('Enter');
+  await responder.getByRole('button',{name:'عدّي السؤال',exact:true}).press('Enter');
   for(const player of [asker,responder]){
     await player.getByText('التحدّي اتعدّى.',{exact:true}).waitFor();
     await player.getByText(/جزاء خفيف/).waitFor();
   }
+  await roomRequest({action:'advance',id:challengeRoom.host.id,token:challengeRoom.host.token,round:0});
+  const nextChallenge=(await roomRequest({action:'state',id:challengeRoom.host.id,token:challengeRoom.host.token})).state.challenge;
+  const nextResponder=nextChallenge.to===to?responder:asker;
+  await nextResponder.locator('[data-challenge-choice="0"]').press('Enter');
+  for(const player of [asker,responder])await player.getByRole('status').filter({hasText:'اختار '+nextChallenge.options[0]}).waitFor();
   await asker.close();
   await responder.close();
   const orderRoom=await prepareRoom('surprise',['order']);

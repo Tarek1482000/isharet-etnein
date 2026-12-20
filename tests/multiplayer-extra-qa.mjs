@@ -244,13 +244,18 @@ test('A 12-player challenge rotates both roles fairly and keeps prompts fresh on
   prompts.add(scene+' '+prompt);
   const spectator=state.names.findIndex((_,seat)=>seat!==from&&seat!==to);
   assert.equal((await room.act(spectator,'challenge-skip',{round})).phase,'play');
-  assert.equal((await room.act(from,'challenge-done',{round})).phase,'play');
-  const result=await room.act(to,round===0?'challenge-skip':'challenge-done',{round});
+  assert.equal((await room.act(from,'challenge-choice',{round,choice:0})).phase,'play');
+  assert.equal((await room.act(to,'challenge-choice',{round,choice:9})).phase,'play');
+  const result=await room.act(to,round===0?'challenge-skip':'challenge-choice',{round,choice:1});
   if(round===0){
    skippedPlayer=to;
    assert.equal(result.challenge.outcome,'passed');
    assert.ok(result.challenge.penalty);
-  }else assert.equal(result.challenge.outcome,'done');
+  }else{
+   assert.equal(result.challenge.outcome,'done');
+   assert.equal(result.challenge.choice,1);
+   assert.equal(result.challenge.options.length,2);
+  }
   state=await room.act(0,'advance',{round});
  }
  assert.equal(fromSeats.size,12);

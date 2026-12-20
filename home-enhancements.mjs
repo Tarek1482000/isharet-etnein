@@ -35,10 +35,10 @@ const homeGameGuides={
   'اكتب جملة تكمّل اللي حصل وفيها الكلمة دي.',
   'في الآخر هتشوفوا الحكاية كاملة.'
  ]],
- challenge:['تحدّي بين اتنين','واحد يسأل والتاني يجاوب. اللعبة بتختار مين يبدأ.',[
-  'شوف اسمك. لو عليك السؤال، اقرأ اللي على الشاشة للي عليه الدور.',
-  'لو عليك الرد، قول أو اكتب إجابة قصيرة. بعدها دوس «خلصت».',
-  'مثال: لو السؤال عن مطعم للبطاريق، ممكن تسميه «لقمة على التلج». تقدر تعدّي أي سؤال.'
+ challenge:['تحدّي بين اتنين','سؤال قصير وإجابتين. اختار اللي تحبه.',[
+  'اللعبة بتفتح السؤال للاعب اللي عليه الدور.',
+  'دوس على إجابة. مثال: الشباك ولا الممر؟',
+  'الكل هيشوف اختيارك. تقدر تعدّي السؤال ويكمل الدور.'
  ]],
  predict:['خمّن اختيار صاحبك','جاوب عن نفسك وخمّن إجابة صاحبك.',[
   'اقرأ السؤال واختار الإجابة اللي تناسبك.',
@@ -135,15 +135,22 @@ function gameLogo(id,variant='card'){
 const homeSoloModes=[['parking','ركن عربيات'],['delivery','مندوب التوصيل'],['race','سباق الشارع'],['snake','الثعبان'],['breakout','كسر الطوب'],['reaction','سرعة رد الفعل'],['xo','X O'],['connect4','وصّل أربعة']];
 const homeEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const homeSearchText=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const starterGames=[
+ ['challenge','اختار بين إجابتين'],
+ ['word','قول كلمة زي صاحبك'],
+ ['xo','حط ٣ علامات في صف']
+];
 function homeIntroMarkup(lastRoom){
  const resume=/^[a-f0-9]{16}$/.test(lastRoom??'')?'<a class="home-quick-link" href="/?room='+homeEscape(lastRoom)+'">↩ ارجع لآخر أوضة</a>':'';
- return '<div class="home-hero"><div><span class="home-kicker">أهلاً بيك في</span><h1>لمّة لعب<span class="home-title-dot" aria-hidden="true">✦</span></h1><p>ألعاب خفيفة بالمصري. اتحدّى الكمبيوتر لوحدك أو اعزم أصحابك أونلاين.</p></div><img class="brand-icon" src="/icons/192.png" width="88" height="88" alt=""></div>'+
- '<a class="home-offline-entry" href="/offline/" target="_blank" rel="noopener"><strong>العب أوفلاين</strong><span>ثبّت لمّة لعب على الموبايل والعب من غير نت</span><span aria-hidden="true">←</span></a>'+
+ return '<div class="home-hero"><div><h1>لمّة لعب<span class="home-title-dot" aria-hidden="true">✦</span></h1><p>العب مع أصحابك أو جرّب لعبة لوحدك.</p></div><img class="brand-icon" src="/icons/192.png" width="88" height="88" alt=""></div>'+
  '<section class="home-start-section" aria-labelledby="home-start-title"><h2 id="home-start-title">تحب تلعب إزاي؟</h2><p>اختار طريقة واحدة وابدأ على طول — من غير حساب.</p><nav class="home-play-paths" aria-label="طرق بدء اللعب">'+
  '<a href="/arcade" class="home-path home-path-solo arcade-entry"><span class="home-path-icon" aria-hidden="true">'+gameLogo('solo')+'</span><span><span class="home-path-label">ابدأ فورًا • لاعب واحد</span><strong>العب لوحدك</strong><small>جرّب ألعاب المهارة أو نافس الكمبيوتر</small></span><span class="home-path-arrow" aria-hidden="true">←</span></a>'+
  '<a href="#start" data-home-play="group" class="home-path home-path-group"><span class="home-path-icon" aria-hidden="true">'+gameLogo('group')+'</span><span><span class="home-path-label">٢–١٢ لاعب حسب اللعبة</span><strong>اعمل أوضة جديدة</strong><small>اختار لعبة وابعت لينك لأصحابك</small></span><span class="home-path-arrow" aria-hidden="true">←</span></a>'+
  '<a href="/?join=code" class="home-path home-path-join"><span class="home-path-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="25" y="8" width="15" height="32" rx="3"/><path d="M5 24h25m-8-8 8 8-8 8"/></svg></span><span><span class="home-path-label">صاحبك عمل أوضة؟</span><strong>ادخل بكود الدعوة</strong><small>اكتب الكود والاسم وابدأ معاه</small></span><span class="home-path-arrow" aria-hidden="true">←</span></a></nav></section>'+
+ '<section class="home-starters" aria-labelledby="home-starters-title"><h2 id="home-starters-title">ألعاب سهلة تبدأ بيها</h2><div class="home-starter-grid">'+
+ starterGames.map(([id,rule])=>'<button type="button" data-home-starter="'+id+'">'+gameLogo(id,'small')+'<span><strong>'+homeEscape(homeGameTitle(id,id==='xo'?'إكس أو':''))+'</strong><small>'+rule+'</small></span></button>').join('')+'</div></section>'+
  '<div class="home-quick-links"><a class="home-quick-link" href="/arcade?game=xo&amp;opponent=local">العبوا إكس أو على نفس الجهاز</a><a class="home-quick-link" href="/arcade?view=local">ألعاب للصحاب · ٢–٦ لاعبين</a>'+resume+'</div>'+
+ '<a class="home-offline-entry" href="/offline/" target="_blank" rel="noopener"><strong>العب أوفلاين</strong><span>ثبّت لمّة لعب على الموبايل والعب من غير نت</span><span aria-hidden="true">←</span></a>'+
  '<section class="home-solo-preview" aria-label="ألعاب الأركيد الفردي"><div class="home-solo-head"><h2>جرّب لعبة سريعة</h2><a href="/arcade">كل الألعاب الفردية ←</a></div><div class="home-solo-icons">'+homeSoloModes.map(([id,title])=>'<a class="home-solo-game" href="/arcade?game='+id+'">'+gameLogo(id,'solo')+'<span>'+homeEscape(title)+'</span></a>').join('')+'</div></section>';
 }
 function homeModePicker(current,label,cards=modeCards){
@@ -170,15 +177,19 @@ function homeModePicker(current,label,cards=modeCards){
  '<div class="home-selected" aria-live="polite"><span class="home-selected-check" aria-hidden="true">✓</span> <span>اللعبة المختارة: <strong data-home-selected>'+homeEscape(homeGameTitle(selected[0],selected[1]))+'</strong></span></div></fieldset>';
 }
 function bindHomeEnhancements(root){
- const landingLink=root.querySelector('[data-home-play="group"]');
- if(landingLink&&!landingLink.dataset.homeBound){
-  landingLink.dataset.homeBound='1';
-  landingLink.addEventListener('click',event=>{
+ for(const entry of root.querySelectorAll('[data-home-play="group"],[data-home-starter]')){
+  if(entry.dataset.homeBound)continue;
+  entry.dataset.homeBound='1';
+  entry.addEventListener('click',event=>{
    const field=root.querySelector('#start #name');
    if(!field)return;
    event.preventDefault();
    const setup=root.querySelector('#room-setup');
    if(setup)setup.open=true;
+   if(entry.dataset.homeStarter){
+    const game=setup?.querySelector('[data-home-mode="'+entry.dataset.homeStarter+'"] input');
+    game?.click();
+   }
    (field.readOnly?root.querySelector('#start [data-home-query]')??field:field).focus({preventScroll:true});
    root.querySelector('#start')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   });
@@ -204,7 +215,11 @@ function bindHomeEnhancements(root){
    count.textContent=visible===1?'لعبة واحدة':visible===2?'لعبتين':visible.toLocaleString('ar-EG')+' ألعاب';
    empty.hidden=visible!==0;
    const checked=cards.find(card=>card.querySelector('input:checked'));
-   if(checked)selected.textContent=checked.dataset.homeTitle+(checked.hidden?' (خارج الفلتر الحالي)':'');
+   if(checked){
+    selected.textContent=checked.dataset.homeTitle+(checked.hidden?' (خارج الفلتر الحالي)':'');
+    const submitMode=picker.closest('form')?.querySelector('[data-start-mode]');
+    if(submitMode)submitMode.textContent=checked.dataset.homeTitle;
+   }
   }
   function chooseCategory(id){category=id;for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.homeCategory===id));refresh();}
   for(const button of filters)button.addEventListener('click',()=>chooseCategory(button.dataset.homeCategory));

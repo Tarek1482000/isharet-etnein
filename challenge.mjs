@@ -47,11 +47,58 @@ const challengePenalties=[
 
 const challengeCardCount=challengeScenes.length*challengeFormats.length;
 
+// Card ids below this boundary still belong to matches created before tap-to-answer.
+const quickChallengeStart=challengeCardCount;
+const quickScenes=[
+ 'خروجة على البحر','يوم في الملاهي','فسحة في الحديقة','زيارة حديقة الحيوان',
+ 'رحلة للأقصر','يوم في إسكندرية','فسحة على النيل','يوم في السخنة',
+ 'زيارة للمتحف','مشوار للقرية','يوم في نادي رياضي','زيارة معرض الكتب',
+ 'خروجة في وسط البلد','يوم في الساحل','رحلة لسيوة','يوم في الفيوم',
+ 'خروجة في رمضان','يوم في الجونة','رحلة لأسوان','يوم في دهب',
+ 'خروجة يوم الجمعة','رحلة للأهرامات','يوم في بورسعيد','زيارة قلعة قديمة',
+ 'يوم في الغردقة','فسحة في حديقة كبيرة','رحلة للواحات','يوم في دمياط',
+ 'خروجة في العيد','فسحة آخر الأسبوع','يوم في مدينة أول مرة تزورها','خروجة مع أصحابك'
+];
+const quickQuestions=[
+ ['تبدأ الخروجة إمتى؟','بدري الصبح','بعد العصر'],
+ ['تروح إزاي؟','بالعربية','بالمواصلات'],
+ ['تاخد تشرب إيه؟','مياه','عصير'],
+ ['تاخد سناك إيه؟','فاكهة','بسكوت'],
+ ['تشغّل إيه في الطريق؟','أغاني','بودكاست'],
+ ['تقعد جنب إيه في الطريق؟','الشباك','الممر'],
+ ['تجهّز إيه من بالليل؟','الشنطة','اللبس'],
+ ['تروح مع مين؟','صاحب واحد','الشلة كلها'],
+ ['تاخد صور إيه؟','صور للناس','صور للمكان'],
+ ['تلبس إيه؟','كوتشي','صندل'],
+ ['هتعمل إيه أول ما توصل؟','ألفّ في المكان','أقعد شوية'],
+ ['تحب ترتّب اليوم إزاي؟','نخطط من قبلها','نشوف لما نوصل'],
+ ['تفضّل الغدا يبقى إيه؟','سندوتش خفيف','وجبة كاملة'],
+ ['تاخد إيه تفتكر بيه اليوم؟','صورة','تذكار صغير'],
+ ['تحب تقعد قد إيه؟','ساعتين','اليوم كله'],
+ ['لو معاك نص ساعة زيادة، تعمل إيه؟','أتمشّى','أجيب آيس كريم'],
+ ['تاخد إيه زيادة؟','باور بانك','نضارة شمس'],
+ ['لو الجو حر، تختار إيه؟','أقعد في الضل','أشرب حاجة ساقعة'],
+ ['تحب يومك يبقى هادي ولا مليان حركة؟','هادي','مليان حركة'],
+ ['تختم اليوم بإيه؟','أكلة حلوة','صورة جماعية']
+];
+const quickChallengeCount=quickScenes.length*quickQuestions.length;
+
+function challengeCard(id){
+ if(id<quickChallengeStart){
+  const [category,prompt]=challengeFormats[id%challengeFormats.length];
+  return {category,prompt,scene:challengeScenes[Math.floor(id/challengeFormats.length)]};
+ }
+ const index=id-quickChallengeStart;
+ const [prompt,...options]=quickQuestions[index%quickQuestions.length];
+ return {prompt,options,scene:quickScenes[Math.floor(index/quickQuestions.length)]};
+}
+
 function challengeDeck(rounds,seen=[]){
- const recent=new Set(seen);
- const ids=Array.from({length:challengeCardCount},(_,id)=>id);
+ const played=seen.filter(id=>id>=quickChallengeStart);
+ const recent=new Set(played);
+ const ids=Array.from({length:quickChallengeCount},(_,id)=>quickChallengeStart+id);
  const fresh=shuffled(ids.filter(id=>!recent.has(id)));
- return {order:fresh.concat(shuffled(seen.slice(0,-12))).slice(0,rounds)
+ return {order:fresh.concat(shuffled(played.slice(0,-12))).slice(0,rounds)
   .map(id=>['challenge',id])};
 }
 
@@ -65,25 +112,31 @@ function resetChallenge(r,id){
  const {seats,offset,cursor}=cycle;
  r.challengePair={from:seats[cursor],to:seats[(cursor+offset)%seats.length]};
  cycle.cursor++;
- if(r.challengeSeen?.length===challengeCardCount)r.challengeSeen=r.challengeSeen.slice(-12);
- r.challengeSeen=[...(r.challengeSeen??[]).filter(previous=>previous!==id),id];
+ if(id>=quickChallengeStart){
+  const seen=(r.challengeSeen??[]).filter(previous=>previous>=quickChallengeStart);
+  const played=seen.length>=quickChallengeCount?seen.slice(-12):seen;
+  r.challengeSeen=[...played.filter(previous=>previous!==id),id];
+ }
+ r.challengeChoice=null;
  r.challengeOutcome=null;
  r.challengePenalty=challengePenalties[between(0,challengePenalties.length-1)];
 }
 
 function challengeView(r,result,id){
- const [category,prompt]=challengeFormats[id%challengeFormats.length];
  return {...result,kind:'challenge',challenge:{
-  ...r.challengePair,category,scene:challengeScenes[Math.floor(id/challengeFormats.length)],prompt,outcome:r.challengeOutcome,
+  ...r.challengePair,...challengeCard(id),outcome:r.challengeOutcome,choice:r.challengeChoice??null,
   ...(r.challengeOutcome==='passed'?{penalty:r.challengePenalty}:{})
  }};
 }
 
 function updateChallenge(r,i,b){
  const {from,to}=r.challengePair;
- const complete=b.action==='challenge-done'&&i===to;
+ const quick=r.order[r.round][1]>=quickChallengeStart;
+ const choosing=b.action==='challenge-choice'&&quick&&[0,1].includes(b.choice);
+ const complete=i===to&&(choosing||b.action==='challenge-done');
  const skip=(b.action==='challenge-skip'&&(i===from||i===to))||(b.action==='close'&&i===0);
  if(!complete&&!skip)return false;
+ if(complete&&choosing)r.challengeChoice=b.choice;
  r.challengeOutcome=complete?'done':b.action==='challenge-skip'&&i===to?'passed':'skipped';
  finishRound(r,complete?1:0);
  return true;

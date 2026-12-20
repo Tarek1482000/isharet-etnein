@@ -194,3 +194,12 @@ input,textarea,select{background:#0d2030;color:var(--ink);border-color:var(--lin
 
 .home-offline-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:50px;margin:0 0 16px;padding:9px 12px;background:#a1ebdc;color:#132f38;border-radius:12px;text-decoration:none;font-size:.9rem}
 .home-offline-entry strong{font-size:1.04rem}.home-offline-entry:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+.home-starters{margin:16px 0}
+.home-starters h2{font-size:1.14rem}
+.home-starter-grid{display:grid;gap:8px}
+.home-starter-grid button{display:flex;align-items:center;gap:10px;text-align:start;min-height:52px;background:#203449;border-color:#526981}
+.home-starter-grid button .game-logo{flex:none}
+.home-starter-grid small{display:block;color:var(--muted)}
+#start [data-start-mode]{font-weight:750}
+@media(min-width:560px){.home-starter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
