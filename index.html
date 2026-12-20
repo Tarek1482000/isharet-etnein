@@ -750,6 +750,8 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <p>السماعة بتستقبل كلام اللي فاتح المايك. غيّر مستوى الصوت على جهازك.</p>
   <label for="voice-volume">صوت كلام اللاعبين</label>
   <input id="voice-volume" type="range" min="0" max="100" step="5" value="80">
+  <button type="button" id="voice-notification-enable">فعّل تنبيه المايك في الخلفية</button>
+  <p id="voice-notification-status" role="status"></p>
 </div></dialog>
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>

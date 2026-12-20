@@ -3,6 +3,8 @@ const voiceBar=document.querySelector('#room-voice');
 const voiceOpen=document.querySelector('#voice-open');
 const voiceSpeaker=document.querySelector('#voice-speaker');
 const voiceInlineStatus=document.querySelector('#voice-inline-status');
+const voiceNotificationButton=document.querySelector('#voice-notification-enable');
+const voiceNotificationStatus=document.querySelector('#voice-notification-status');
 const roomDock=document.querySelector('.room-dock');
 const voiceMic=document.querySelector('#voice-mic');
 const voiceHold=document.querySelector('#voice-hold');
@@ -16,6 +18,7 @@ let voiceTimer=0,voiceMonitor=0,voiceSynching=false,voiceJoining=false,voiceLive
 let voiceMemberKey='',voiceStatusMessage='',voiceSettingsKey='',voiceNextAttempt=0;
 let voiceListening=true;
 const voicePeers=new Map();
+let backgroundMicNotice=null;
 const dockSize=new ResizeObserver(([entry])=>{
  const height=entry.borderBoxSize?.[0]?.blockSize??roomDock.getBoundingClientRect().height;
  document.documentElement.style.setProperty('--room-dock-height',Math.ceil(height)+'px');
@@ -57,11 +60,12 @@ function drawVoice(){
 function setVoiceOutput(){
  const volume=voiceListening?Number(voiceVolume.value)/100:0;
  // Let the media element play the remote track when a browser pauses Web Audio in the background.
- if(voiceOutput)voiceOutput.gain.value=document.hidden?0:volume;
+ const useMedia=document.hidden||voiceContext?.state==='interrupted';
+ if(voiceOutput)voiceOutput.gain.value=useMedia?0:volume;
  for(const {audio} of voicePeers.values()){
   if(!audio)continue;
   audio.volume=volume;
-  audio.muted=!document.hidden||volume===0;
+  audio.muted=!useMedia||volume===0;
   if(!audio.muted&&audio.paused)audio.play().catch(()=>{});
  }
 }
@@ -85,6 +89,7 @@ function releaseVoiceHold(){
  resetVoiceMic();
 }
 function closeRoomVoice(tellServer=true){
+ clearBackgroundMicNotice();
  const leaving=voiceRoom;
  voiceRoom=null;
  clearTimeout(voiceTimer);
@@ -319,8 +324,45 @@ function updateRoomVoiceView(room){
 }
 voiceOpen.onclick=()=>{
  resumeVoiceOutput();
+ updateVoiceNotificationSetting();
  openSheet(voicePanel,voiceOpen);
 };
+function updateVoiceNotificationSetting(){
+ const permission=window.Notification?.permission;
+ voiceNotificationButton.hidden=permission!=='default'||!navigator.serviceWorker;
+ voiceNotificationStatus.textContent=permission==='granted'?'لو خرجت والمايك مفتوح، هيوصلك تنبيه يرجّعك لنفس الأوضة.':
+   permission==='denied'?'لو عايز تنبيه المايك، اسمح بالإشعارات من إعدادات الجهاز.':
+   'على الآيفون، افتح لمّة لعب من أيقونتها على الشاشة الرئيسية عشان تقدر تفعّل التنبيه.';
+}
+voiceNotificationButton.onclick=async()=>{
+ try{await window.Notification.requestPermission();}catch{}
+ updateVoiceNotificationSetting();
+};
+function showBackgroundMicNotice(){
+ if(backgroundMicNotice||!document.hidden||!voiceRoom||!voiceLive||!voiceMicActive()||
+   window.Notification?.permission!=='granted'||!navigator.serviceWorker)return;
+ const room=voiceRoom.id,tag='lamma-mic-'+crypto.randomUUID();
+ const notice={tag,shown:null};
+ backgroundMicNotice=notice;
+ notice.shown=(async()=>{
+   const registration=await navigator.serviceWorker.getRegistration();
+   if(backgroundMicNotice!==notice||!registration?.active)return null;
+   await registration.showNotification('المايك كان مفتوح وقت ما خرجت',{
+     body:'اضغط عشان ترجع لأوضة لمّة لعب وتراجع المايك.',
+     icon:'/icons/192.png',tag,data:{room}
+   });
+   return registration;
+ })().catch(()=>null);
+}
+function clearBackgroundMicNotice(){
+ const notice=backgroundMicNotice;
+ backgroundMicNotice=null;
+ if(!notice)return;
+ notice.shown.then(async registration=>{
+   if(!registration)return;
+   for(const notification of await registration.getNotifications({tag:notice.tag}))notification.close();
+ }).catch(()=>{});
+}
 async function joinRoomVoice(){
  if(voiceRoom||voiceJoining||!state)return;
  voiceNextAttempt=Date.now()+15000;
@@ -333,7 +375,7 @@ async function joinRoomVoice(){
  voiceStatusText('');
  try{
   voiceContext=new voiceAudioClass();
-  voiceContext.addEventListener('statechange',drawVoice);
+  voiceContext.addEventListener('statechange',()=>{setVoiceOutput();drawVoice();});
   resumeVoiceOutput();
   voiceOutput=voiceContext.createGain();
   setVoiceOutput();
@@ -369,6 +411,7 @@ for(const type of ['pointerup','keydown','click']){
 async function toggleRoomMic(){
  if(!voiceRoom)return;
  voiceLive=!voiceLive;
+ if(!voiceLive)clearBackgroundMicNotice();
  if(voiceLive)voiceStatusMessage='';
  resumeVoiceOutput();
  resetVoiceMic();
@@ -408,6 +451,7 @@ voiceHold.addEventListener('keyup',event=>{
 voiceHold.addEventListener('blur',releaseVoiceHold);
 window.addEventListener('blur',releaseVoiceHold);
 function restoreRoomVoice(){
+ clearBackgroundMicNotice();
  setVoiceOutput();
  resumeVoiceOutput();
  scheduleVoiceSync(0);
@@ -422,5 +466,6 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   releaseVoiceHold();
   setVoiceOutput();
+  showBackgroundMicNotice();
  }else restoreRoomVoice();
 });

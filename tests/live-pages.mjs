@@ -148,6 +148,7 @@ try {
   await page.goBack({waitUntil: 'domcontentloaded'});
 
   const host = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+  await host.context().grantPermissions(['microphone','notifications'],{origin:base.origin});
   const guest = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
   await host.goto(base.href, {waitUntil:'domcontentloaded'});
   await host.getByRole('link',{name:/اعمل أوضة جديدة/}).tap();
@@ -279,15 +280,27 @@ try {
     else delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   },hidden);
+  await host.bringToFront();
+  await host.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await host.waitForFunction(()=>voiceLive&&voiceMicActive());
+  await setBackground(host,true);
+  await host.waitForFunction(()=>voiceRoom&&voiceLive&&voiceMicTrack?.enabled);
+  await host.waitForFunction(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    return (await registration.getNotifications()).some(notification=>
+      notification.tag.startsWith('lamma-mic-')&&notification.data?.room===voiceRoom.id);
+  });
+  await setBackground(host,false);
+  await host.waitForFunction(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    return !(await registration.getNotifications()).some(notification=>notification.tag.startsWith('lamma-mic-'));
+  });
   await setBackground(guest,true);
   await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
   await setBackground(guest,false);
   await guest.locator('#voice-speaker').press('Enter');
   await setBackground(guest,true);
   await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].some(peer=>peer.audio&&!peer.audio.muted));
-  await setBackground(host,true);
-  await host.waitForFunction(()=>voiceRoom&&voiceLive&&voiceMicTrack?.enabled);
-  await setBackground(host,false);
   await setBackground(guest,false);
   await guest.waitForFunction(()=>voiceOutput.gain.value>0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
   await host.locator('#voice-mic').press('Enter');
