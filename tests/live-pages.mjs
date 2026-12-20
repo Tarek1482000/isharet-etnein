@@ -635,11 +635,11 @@ try {
     await roles.getByText(challengeRoom.state.names[from],{exact:true}).waitFor();
     await roles.getByText(challengeRoom.state.names[to],{exact:true}).waitFor();
   }
-  await asker.getByRole('heading',{name:'السؤال لصاحبك',exact:true}).waitFor();
-  await responder.getByRole('heading',{name:'دورك تختار',exact:true}).waitFor();
+  await asker.getByRole('button',{name:'سؤال عشوائي',exact:true}).waitFor();
+  await responder.getByRole('heading',{name:/بيختار السؤال/}).waitFor();
   assert.equal(await asker.locator('[data-challenge-choice]').count(),0);
-  assert.equal(await asker.locator('.challenge-options-view li').count(),2);
-  assert.equal(await responder.locator('[data-challenge-choice]').count(),2);
+  assert.equal(await asker.locator('.challenge-options-view li').count(),0);
+  assert.equal(await responder.locator('[data-challenge-choice]').count(),0);
   for(const player of [asker,responder]){
     const controls=player.locator('.room-dock #room-voice');
     await controls.locator('#voice-speaker').waitFor();
@@ -656,9 +656,11 @@ try {
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
-  await asker.getByText('اسأل سؤال من عندك',{exact:true}).press('Enter');
+  await asker.getByText('اكتب سؤالك',{exact:true}).press('Enter');
   await asker.locator('#challenge-question-text').fill('نعمل إيه الجمعة؟');
-  await asker.getByRole('button',{name:'ثبّت السؤال',exact:true}).press('Enter');
+  await asker.getByRole('button',{name:'كمّل للاختيارات',exact:true}).press('Enter');
+  await responder.getByRole('heading',{name:/بيجهّز الاختيارات/}).waitFor();
+  assert.equal(await responder.locator('[data-challenge-choice]').count(),0);
   await asker.locator('#challenge-first').fill('نتمشى');
   await asker.locator('#challenge-second').fill('نتفرج على فيلم');
   await asker.getByRole('button',{name:'اعرض الاختيارات',exact:true}).press('Enter');
@@ -678,8 +680,11 @@ try {
   await roomRequest({action:'advance',id:challengeRoom.host.id,token:challengeRoom.host.token,round:0});
   const nextChallenge=(await roomRequest({action:'state',id:challengeRoom.host.id,token:challengeRoom.host.token})).state.challenge;
   const nextResponder=nextChallenge.to===to?responder:asker;
+  const nextAsker=nextChallenge.from===from?asker:responder;
+  await nextAsker.getByRole('button',{name:'سؤال عشوائي',exact:true}).press('Enter');
+  const firstOption=await nextResponder.locator('[data-challenge-choice="0"]').textContent();
   await nextResponder.locator('[data-challenge-choice="0"]').press('Enter');
-  for(const player of [asker,responder])await player.getByRole('status').filter({hasText:'اختار '+nextChallenge.options[0]}).waitFor();
+  for(const player of [asker,responder])await player.getByRole('status').filter({hasText:'اختار '+firstOption}).waitFor();
   await asker.close();
   await responder.close();
   const orderRoom=await prepareRoom('surprise',['order']);
@@ -784,9 +789,33 @@ try {
   assert.ok(stretched.right>moved.right&&stretched.bottom>moved.bottom);
   await artist.getByRole('button',{name:'تراجع',exact:true}).press('Enter');
   assert.deepEqual(await bounds(),moved);
+  await artist.getByRole('button',{name:'تكبير',exact:true}).press('Enter');
+  await artist.locator('[data-sketch-tool="pan"]').waitFor();
+  assert.ok(await board.evaluate(canvas=>canvas.clientWidth>canvas.parentElement.clientWidth));
+  await artist.locator('[data-sketch-tool="pan"]').press('Enter');
+  const viewport=artist.locator('.sketch-viewport');
+  await viewport.scrollIntoViewIfNeeded();
+  const zoomedBoard=await viewport.boundingBox();
+  const scrollBefore=await viewport.evaluate(element=>element.scrollLeft);
+  await artist.mouse.move(zoomedBoard.x+zoomedBoard.width/2,zoomedBoard.y+zoomedBoard.height/2);
+  await artist.mouse.down();
+  await artist.mouse.move(zoomedBoard.x+zoomedBoard.width/2-25,zoomedBoard.y+zoomedBoard.height/2,{steps:3});
+  await artist.mouse.up();
+  assert.ok(await viewport.evaluate(element=>element.scrollLeft)>scrollBefore);
+  await artist.getByRole('button',{name:'إرجاع الزوم إلى الحجم الأصلي',exact:true}).press('Enter');
+  assert.ok(await board.evaluate(canvas=>canvas.clientWidth===canvas.parentElement.clientWidth));
+  const savedArt=await artist.evaluate(()=>sketchDraft.strokes.join('.'));
+  const pixels=()=>board.evaluate(canvas=>canvas.toDataURL());
+  const originalPixels=await pixels();
+  await artist.locator('[data-action="sketch-enhance"]').press('Enter');
+  assert.notEqual(await pixels(),originalPixels);
+  assert.equal(await artist.evaluate(()=>sketchDraft.strokes.join('.')),savedArt);
+  assert.equal(await guesser.locator('[data-action="sketch-enhance"]').count(),0);
+  assert.equal(await guesser.locator('#sketch-board').count(),0);
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await guesser.locator('#sketch-board').waitFor();
+  assert.equal(await guesser.evaluate(()=>state.art),savedArt);
   await waiting.waitFor({state:'hidden'});
   await guesser.close();
   await artist.close();

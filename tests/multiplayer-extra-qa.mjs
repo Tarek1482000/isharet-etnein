@@ -235,13 +235,21 @@ test('A 12-player challenge rotates both roles fairly and keeps prompts fresh on
  const fromSeats=new Set(),toSeats=new Set(),prompts=new Set();
  let skippedPlayer;
  for(let round=0;round<12;round++){
-  const {from,to,scene,prompt}=state.challenge;
+  const {from,to}=state.challenge;
   assert.notEqual(from,to);
-  assert.equal(state.roundPlayerStatus[to],'turn');
-  assert.equal(state.roundPlayerStatus[from],'help');
+  assert.equal(state.roundPlayerStatus[from],'turn');
+  assert.equal(state.roundPlayerStatus[to],'queued');
+  assert.equal(state.challenge.selecting,true);
+  assert.equal(state.challenge.prompt,undefined);
+  assert.equal(state.dueAt,undefined);
+  await room.act(to,'challenge-use-ready',{round},409);
+  await room.act(to,'challenge-choice',{round,choice:0},409);
+  const opened=await room.act(from,'challenge-use-ready',{round});
+  assert.equal(opened.roundPlayerStatus[to],'turn');
+  assert.ok(opened.dueAt>opened.serverTime);
   fromSeats.add(from);
   toSeats.add(to);
-  prompts.add(scene+' '+prompt);
+  prompts.add(opened.challenge.scene+' '+opened.challenge.prompt);
   const spectator=state.names.findIndex((_,seat)=>seat!==from&&seat!==to);
   assert.equal((await room.act(spectator,'challenge-skip',{round})).phase,'play');
   assert.equal((await room.act(from,'challenge-choice',{round,choice:0})).phase,'play');
@@ -274,8 +282,9 @@ test('A 12-player challenge rotates both roles fairly and keeps prompts fresh on
  assert.deepEqual(state.challengeMatch.seats,[skippedPlayer]);
  const rematch=await room.act(0,'again');
  assert.equal(rematch.kind,'challenge');
- assert.equal(prompts.has(rematch.challenge.scene+' '+rematch.challenge.prompt),false);
  await room.act(rematch.challenge.to,'challenge-done',{round:0,match:state.match},409);
+ const fresh=await room.act(rematch.challenge.from,'challenge-use-ready',{round:0});
+ assert.equal(prompts.has(fresh.challenge.scene+' '+fresh.challenge.prompt),false);
  assert.equal((await room.act(0,'state')).phase,'play');
 });
 
@@ -289,6 +298,7 @@ test('Two players can take turns and the host can skip a stuck round without ass
  const second=await room.act(0,'advance',{round:0});
  assert.equal(second.challenge.from,first.challenge.to);
  assert.equal(second.challenge.to,first.challenge.from);
+ await room.act(second.challenge.from,'challenge-use-ready',{round:1});
  const done=await room.act(second.challenge.to,'challenge-done',{round:1,match:second.match});
  assert.equal(done.challenge.outcome,'done');
 });
@@ -303,10 +313,13 @@ test('A third player writes both options and only the responder can choose',asyn
  const question=await room.act(from,'challenge-question',fields);
  assert.equal(question.challenge.optionWriter,author);
  assert.equal(question.challenge.preparing,true);
+ assert.equal(question.dueAt,undefined);
  const options={round:0,first:'البحر',second:'الحديقة'};
  await room.act(to,'challenge-options',options,409);
+ await room.act(to,'challenge-choice',{round:0,choice:0},409);
  await room.act(author,'challenge-options',{...options,second:options.first},409);
- await room.act(author,'challenge-options',options);
+ const ready=await room.act(author,'challenge-options',options);
+ assert.ok(ready.dueAt>ready.serverTime);
  for(const seat of [from,to,author]){
   const state=await room.act(seat,'state');
   assert.deepEqual(state.challenge.options,['البحر','الحديقة']);

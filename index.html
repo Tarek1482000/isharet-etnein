@@ -492,6 +492,13 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 #app-update[hidden]{display:none}
 #app-update p{margin:3px 0 0}
 #app-update button{min-height:44px}
+.sketch-viewport{direction:ltr;overflow:auto;max-width:100%;border-radius:14px;margin-block:12px}
+.sketch-viewport canvas{max-width:none;display:block;margin:0}
+.sketch-viewport[data-sketch-pan] canvas{cursor:grab}
+.sketch-view-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:8px}
+.sketch-view-tools button{min-height:44px}
+.sketch-viewport [data-sketch-preview]{cursor:default}
+#sketch-preview-status:empty{display:none}
 </style>
 </head>
 <body><main>
@@ -2428,11 +2435,11 @@ function storyMarkup(s){
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
 }
 function challengeMarkup(s){
- const {from,to,scene,prompt,outcome,penalty,options,choice,preparing,optionWriter,penaltyOptions,penaltyPending,penaltySent,penaltyWaiting}=s.challenge;
+ const {from,to,scene,prompt,outcome,penalty,options,choice,selecting,preparing,optionWriter,penaltyOptions,penaltyPending,penaltySent,penaltyWaiting}=s.challenge;
  const player=seat=>'<bdi>'+safe(s.names[seat])+'</bdi>';
  const pair='<dl class="challenge-pair"><div><dt>بيسأل</dt><dd>'+player(from)+'</dd></div>'+
    '<div><dt>بيجاوب</dt><dd>'+player(to)+'</dd></div></dl>';
- const card='<div class="clue challenge-card">'+(scene?'<small>'+safe(scene)+'</small>':'')+'<p>'+safe(prompt)+'</p></div>';
+ const card=prompt?'<div class="clue challenge-card">'+(scene?'<small>'+safe(scene)+'</small>':'')+'<p>'+safe(prompt)+'</p></div>':'';
  const optionList=options?'<ul class="challenge-choices challenge-options-view" aria-label="اختيارات السؤال">'+options.map((option,index)=>
    '<li'+(choice===index?' data-picked':'')+'>'+safe(option)+(choice===index?' ✓':'')+'</li>').join('')+'</ul>':'';
  if(s.phase==='reveal'){
@@ -2448,11 +2455,17 @@ function challengeMarkup(s){
    return pair+card+optionList+'<p class="clue" role="status">'+(outcome==='done'?player(to)+(options?.[choice]?' اختار '+safe(options[choice])+'.':' نفّذ التحدّي.'):'التحدّي اتعدّى.')+'</p>'+result;
  }
  const replying=s.i===to, asking=s.i===from;
+ if(selecting){
+   if(!asking)return pair+'<h2 class="challenge-role">'+player(from)+' بيختار السؤال</h2><p role="status">الاختيارات هتظهر لما السؤال يبقى جاهز.</p>';
+   return '<h2 class="challenge-role">دورك تسأل</h2>'+pair+
+     '<div class="challenge-actions"><button class="primary" type="button" data-action="challenge-use-ready">سؤال عشوائي</button></div>'+
+     '<details class="round-tools"><summary>اكتب سؤالك</summary><form id="challenge-question-form" class="challenge-editor"><label for="challenge-question-text">السؤال</label><input id="challenge-question-text" name="prompt" dir="auto" maxlength="140" required><button class="primary">كمّل للاختيارات</button></form></details>';
+ }
  if(preparing){
    const editing=s.i===optionWriter;
    const editor=editing?'<form id="challenge-options-form" class="challenge-editor"><label for="challenge-first">الإجابة الأولى</label><input id="challenge-first" name="first" dir="auto" maxlength="60" required><label for="challenge-second">الإجابة التانية</label><input id="challenge-second" name="second" dir="auto" maxlength="60" required><button class="primary">اعرض الاختيارات</button></form>':'';
    return pair+card+'<h2>'+ (editing?'دورك تكتب الاختيارات':player(optionWriter)+' بيجهّز الاختيارات')+'</h2>'+editor+
-     (asking?'<button type="button" data-action="challenge-use-ready">ارجع للسؤال الجاهز</button>':'');
+     (asking?'<button type="button" data-action="challenge-use-ready">استخدم سؤال عشوائي</button>':'');
  }
  const role=replying?(options?'دورك تختار':'دورك تجاوب'):asking?'دورك تسأل':'اتفرّج على الجولة';
  if(options){
@@ -2461,8 +2474,7 @@ function challengeMarkup(s){
   const picks=replying?'<div class="challenge-choices">'+options.map((option,index)=>
     '<button type="button" data-challenge-choice="'+index+'">'+safe(option)+'</button>').join('')+'</div>':optionList;
   const skip=replying||asking?'<button type="button" class="challenge-pass" data-action="challenge-skip">عدّي السؤال</button>':'';
-  const custom=asking&&optionWriter===undefined?'<details class="round-tools"><summary>اسأل سؤال من عندك</summary><form id="challenge-question-form" class="challenge-editor"><label for="challenge-question-text">السؤال</label><input id="challenge-question-text" name="prompt" dir="auto" maxlength="140" required><button class="primary">ثبّت السؤال</button></form></details>':'';
-  return '<h2 class="challenge-role">'+heading+'</h2><p>'+steps+'</p>'+pair+card+picks+skip+custom;
+  return '<h2 class="challenge-role">'+heading+'</h2><p>'+steps+'</p>'+pair+card+picks+skip;
  }
  const next=replying?'جاوب على السؤال بكلمة أو جملة. بعد ما ترد، دوس «خلصت».':
    asking?'اسأل '+player(to)+' السؤال اللي تحت، واستنّى الرد.':

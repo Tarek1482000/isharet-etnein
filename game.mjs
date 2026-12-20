@@ -420,7 +420,9 @@ function waitingPlayers(r){
  if(duelModes.includes(kind))return [duelTurn(r)];
  if(kind==='puzzle')return [solver(r)];
  if(kind==='story')return [storyTurn(r)];
- if(kind==='challenge')return [r.challengePair.to];
+ if(kind==='challenge')return [r.challengeReady===false
+   ?r.challengeCustom?challengeOptionWriter(r):r.challengePair.from
+   :r.challengePair.to];
  if(kind==='sketch')return sketchWaiting(r);
  if(patternModes.includes(kind))return patternWaiting(r,kind);
  return r.names.flatMap((_,i)=>r.answers[i]===null?[i]:[]);
@@ -440,7 +442,8 @@ function roundPlayerStatus(r){
    return r.names.map((_,seat)=>waiting.has(seat)?'turn':completed.has(seat)?'done':upcoming.has(seat)?'queued':'spectator');
  }
  if(kind==='puzzle')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'help');
- if(kind==='challenge')return r.names.map((_,seat)=>seat===r.challengePair.to?'turn':seat===r.challengePair.from?'help':'spectator');
+ if(kind==='challenge')return r.names.map((_,seat)=>waiting.has(seat)?'turn':
+   seat===r.challengePair.from?'help':seat===r.challengePair.to?'queued':'spectator');
  if(kind==='code')return r.names.map((_,seat)=>waiting.has(seat)?'turn':'queued');
  if(kind==='sketch'){
    const artist=sketchArtist(r);
@@ -509,6 +512,7 @@ function resetRound(r,now){
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='bluff')bluffReset(r);
  if(r.phase==='play'&&duelModes.includes(cardAt(r,r.round)[0]))duelReset(r,cardAt(r,r.round)[0]);
  r.dueAt=r.phase==='play'?now+answerWindow(r):null;
+ if(r.phase==='play'&&cardAt(r,r.round)[0]==='challenge')r.dueAt=null;
  if(r.phase==='play'&&cardAt(r,r.round)[0]==='memory'){r.peekUntil=now+7000;r.dueAt=r.peekUntil+answerWindow(r);}
  r.reminded=false;
 }
@@ -615,7 +619,7 @@ function update(r,i,b,now,web) {
  if(duelModes.includes(kind))return updateDuel(r,i,b,now,kind);
  if(kind==='sketch')return updateSketch(r,i,b,now);
  if(kind==='story')return updateStory(r,i,b,now,id);
- if(kind==='challenge')return updateChallenge(r,i,b);
+ if(kind==='challenge')return updateChallenge(r,i,b,now);
  if(kind==='predict')return updatePrediction(r,i,b);
  if(kind==='word'||kind==='oddword')return updateWords(r,i,b,id,kind);
  if(patternModes.includes(kind))return updatePattern(r,i,b,now,kind,id);
@@ -852,6 +856,9 @@ const worker={
      }else if(!update(r,i,action,now,web)){
        if(b.action==='challenge-options')return json({error:'اكتب اختيارين مختلفين لو الدور عليك.'},409);
        if(b.action==='challenge-question')return json({error:'اكتب السؤال وإبعته وإنت اللي عليك السؤال في الجولة دي.'},409);
+       if(b.action==='challenge-use-ready')return json({error:'اللي عليه السؤال هو اللي يختار السؤال العشوائي قبل ما الإجابة تبدأ.'},409);
+       if(b.action==='challenge-choice'&&r.phase==='play'&&r.challengeReady===false)
+         return json({error:'استنّى لحد ما السؤال والاختيارات يبقوا جاهزين.'},409);
        if(b.action==='challenge-penalty')return json({error:'العقاب يتبعت مرة واحدة بعد ما اللاعب يعدّي السؤال.'},409);
        if(['sketch-correct','sketch-retry'].includes(b.action)||(b.action==='sketch-pick'&&b.previous!==undefined)){
          return json({error:'التخمين أو الجولة اتغيّروا. استنى التحديث وجرّب تاني.'},409);

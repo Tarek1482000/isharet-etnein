@@ -119,6 +119,7 @@ function resetChallenge(r,id){
  }
  r.challengeChoice=null;
  r.challengeCustom=null;
+ r.challengeReady=false;
  r.challengePenaltyDecision=null;
  r.challengeOutcome=null;
  r.challengePenalty=challengePenalties[between(0,challengePenalties.length-1)];
@@ -143,10 +144,12 @@ function challengeText(value,max){
 function challengeView(r,result,id){
  const {from,to}=r.challengePair;
  const draft=r.challengeCustom;
- const card=draft?{prompt:draft.prompt,options:draft.options}:challengeCard(id);
+ const selecting=r.challengeReady===false&&!draft;
+ const card=draft?{prompt:draft.prompt,options:draft.options}:selecting?{}:challengeCard(id);
  const deciding=r.challengeOutcome==='passed'&&r.challengePenaltyDecision==null;
  return {...result,kind:'challenge',challenge:{
   from,to,...card,outcome:r.challengeOutcome,choice:r.challengeChoice??null,
+  ...(selecting&&r.phase==='play'?{selecting:true}:{}),
   ...(draft?{optionWriter:challengeOptionWriter(r),preparing:!draft.options}:{}),
   ...(deciding?{penaltyWaiting:true}:{}),
   ...(deciding&&result.i===from?{penaltyOptions:challengePenaltyOptions(r)}:{}),
@@ -169,24 +172,34 @@ function updateChallengePenalty(r,i,b){
  return true;
 }
 
-function updateChallenge(r,i,b){
+function updateChallenge(r,i,b,now){
  const {from,to}=r.challengePair;
- if(b.action==='challenge-question'&&i===from&&!r.challengeCustom){
+ if(b.action==='challenge-question'&&i===from&&!r.challengeCustom&&r.challengeReady!==true){
   const prompt=challengeText(b.prompt,140);
   if(!prompt)return false;
   r.challengeCustom={prompt,options:null};
+  r.challengeReady=false;
+  r.dueAt=null;
   return true;
  }
  if(b.action==='challenge-options'&&r.challengeCustom&&!r.challengeCustom.options&&i===challengeOptionWriter(r)){
   const first=challengeText(b.first,60),second=challengeText(b.second,60);
   if(!first||!second||first.normalize('NFKC').toLowerCase()===second.normalize('NFKC').toLowerCase())return false;
   r.challengeCustom.options=[first,second];
+  r.challengeReady=true;
+  r.dueAt=now+answerWindow(r);
+  r.reminded=false;
   return true;
  }
- if(b.action==='challenge-use-ready'&&i===from&&r.challengeCustom&&!r.challengeCustom.options){
+ const preparing=r.challengeReady===false||Boolean(r.challengeCustom&&!r.challengeCustom.options);
+ if(b.action==='challenge-use-ready'&&i===from&&preparing){
   r.challengeCustom=null;
+  r.challengeReady=true;
+  r.dueAt=now+answerWindow(r);
+  r.reminded=false;
   return true;
  }
+ if(preparing&&!(b.action==='close'&&i===0))return false;
  const quick=r.challengeCustom?Boolean(r.challengeCustom.options):r.order[r.round][1]>=quickChallengeStart;
  const choosing=b.action==='challenge-choice'&&quick&&[0,1].includes(b.choice);
  const complete=i===to&&(choosing||b.action==='challenge-done'&&!r.challengeCustom);
