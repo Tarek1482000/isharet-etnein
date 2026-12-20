@@ -85,8 +85,13 @@ Object.assign(assets,offlineAssets);
 assets['/offline/index.html']=offlineAssets['/offline/'];
 
 await mkdir('dist/server',{recursive:true});
-const payload = 'const HTML = '+JSON.stringify(html.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
-await writeFile('dist/server/index.js',payload+supabaseQueries+'\n'+supabaseDb+'\n'+push+'\n'+webTopics+'\n'+media+'\n'+accounts+'\n'+accountEmail+'\n'+onlineAdmin+'\n'+social+'\n'+sketch+'\n'+patterns+'\n'+duel+'\n'+multiplayerExtra+'\n'+party+'\n'+prediction+'\n'+challenge+'\n'+story+'\n'+voiceServer+'\n'+game);
+const serverCode=[supabaseQueries,supabaseDb,push,webTopics,media,accounts,accountEmail,onlineAdmin,social,sketch,patterns,duel,multiplayerExtra,party,prediction,challenge,story,voiceServer,game].join('\n');
+const revision=createHash('sha256').update(html).update(serverCode).update(JSON.stringify([assets,topicPacks,onlineAdminPage])).digest('hex').slice(0,24);
+const version=JSON.stringify({revision});
+const versionedHtml=html.replace('__APP_REVISION__',revision);
+assets['/app-version.json']=['application/json; charset=utf-8',Buffer.from(version).toString('base64')];
+const payload = 'const HTML = '+JSON.stringify(versionedHtml.replace('__PAGES_API_ORIGIN__','null'))+';\nconst ADMIN_HTML = '+JSON.stringify(onlineAdminPage)+';\nconst ASSETS = '+JSON.stringify(assets)+';\nconst TOPICS = '+JSON.stringify(topicPacks)+';\nconst maxStickerData = '+stickerLimit+';\n';
+await writeFile('dist/server/index.js',payload+serverCode);
 // The Pages artifact contains UI/assets only. Never include the Worker/database code or secrets.
 const pagesBase='/isharet-etnein/';
 const pagesApiOrigin='https://isharet-etnein.tarekahmed0128.workers.dev';
@@ -101,7 +106,8 @@ for(const [path,[,contents]] of Object.entries(offlineAssets)){
  await writeFile('dist/pages'+target,Buffer.from(contents,'base64'));
 }
 
-await writeFile('dist/pages/index.html',pagesPaths(html.replace('__PAGES_API_ORIGIN__',JSON.stringify(pagesApiOrigin))).replace('<head>','<head><meta name="referrer" content="no-referrer">'));
+await writeFile('dist/pages/index.html',pagesPaths(versionedHtml.replace('__PAGES_API_ORIGIN__',JSON.stringify(pagesApiOrigin))).replace('<head>','<head><meta name="referrer" content="no-referrer">'));
+await writeFile('dist/pages/app-version.json',version);
 await writeFile('dist/pages/arcade/index.html',pagesPaths(arcade));
 await writeFile('dist/pages/lamma-offline.html',standalone);
 await copyFile('arcade.mjs','dist/pages/arcade.mjs');

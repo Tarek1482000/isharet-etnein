@@ -149,7 +149,8 @@ try {
 
   const host = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
   await host.context().grantPermissions(['microphone','notifications'],{origin:base.origin});
-  const guest = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+  const guestContext=await browser.newContext({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
+  const guest=await guestContext.newPage();
   await host.goto(base.href, {waitUntil:'domcontentloaded'});
   await host.getByRole('link',{name:/اعمل أوضة جديدة/}).tap();
   await host.getByLabel('اسمك في اللعبة').fill('QA host');
@@ -320,6 +321,29 @@ try {
   await guest.locator('#mention-latest').press('Enter');
   await guest.locator('.mention-mine .message-text',{hasText:'QA mention'}).waitFor();
   for(const player of [guest,host])await player.locator('#chatbox').getByRole('button',{name:'رجوع',exact:true}).press('Enter');
+  const updateRoute='**/app-version.json?*';
+  const newerRevision='1234567890abcdef12345678';
+  const mockUpdate=route=>route.fulfill({json:{revision:newerRevision}});
+  const gameProgress=player=>player.evaluate(()=>({room:invite,mode:state.mode,match:state.match,round:state.round,phase:state.phase,seat:state.i}));
+  const beforeUpdate=await gameProgress(host);
+  await host.route(updateRoute,mockUpdate);
+  await host.bringToFront();
+  await host.evaluate(()=>checkAppUpdate());
+  await host.locator('#app-update').waitFor();
+  await host.unroute(updateRoute,mockUpdate);
+  await Promise.all([host.waitForURL(url=>url.searchParams.get('app')===newerRevision),host.locator('#app-update-restart').press('Enter')]);
+  await host.waitForFunction(()=>Number.isInteger(state?.round));
+  assert.deepEqual(await gameProgress(host),beforeUpdate,'Refreshing keeps the same room, seat and round');
+  await guest.route(updateRoute,mockUpdate);
+  await guest.bringToFront();
+  await guest.evaluate(()=>checkAppUpdate());
+  await guest.locator('#app-update').waitFor();
+  const beforeReopen=await gameProgress(guest);
+  const reopenedAfterUpdate=await guest.context().newPage();
+  await reopenedAfterUpdate.goto(base.href);
+  await reopenedAfterUpdate.waitForFunction(()=>Number.isInteger(state?.round));
+  assert.deepEqual(await gameProgress(reopenedAfterUpdate),beforeReopen,'Opening from the home icon restores the saved seat');
+  await reopenedAfterUpdate.close();
   const finishCodeMatch=async()=>{
     const gameHeading=host.locator('#screen .round-meta');
     for(const number of ['١','٢','٣']){
@@ -350,8 +374,19 @@ try {
   await host.locator('#rematch [data-home-mode="xo"]').tap();
   await host.getByRole('button',{name:'ابدأ في نفس الأوضة',exact:true}).tap();
   for(const player of [host,guest])await player.locator('.duel-board').waitFor();
+  await guest.bringToFront();
+  await guest.evaluate(()=>checkAppUpdate());
+  await guest.waitForFunction(()=>JSON.parse(localStorage.getItem(updateRoomKey))?.room===invite);
+  const reopenedAfterGameChange=await guest.context().newPage();
+  await reopenedAfterGameChange.goto(base.href);
+  await reopenedAfterGameChange.locator('.duel-board').waitFor();
+  const changedGame=await gameProgress(reopenedAfterGameChange);
+  assert.equal(changedGame.room,beforeReopen.room);
+  assert.equal(changedGame.mode,'xo');
+  assert.notEqual(changedGame.match,beforeReopen.match);
+  await reopenedAfterGameChange.close();
   await host.close();
-  await guest.close();
+  await guestContext.close();
 
   await page.getByRole('link', {name: /نفس الجهاز/}).tap();
   await page.getByRole('heading', {name: 'X O مع صاحبك'}).waitFor();

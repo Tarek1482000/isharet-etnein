@@ -488,12 +488,20 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media(max-width:420px){.mobile-nav{gap:4px;padding-inline:6px}.mobile-nav button{padding-inline:5px;font-size:.82rem}.invite-item{grid-template-columns:minmax(0,1fr)}.invite-item button{width:100%}}
 @media(prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none;border-inline-end-color:currentColor}}
+#app-update{margin-block:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#app-update[hidden]{display:none}
+#app-update p{margin:3px 0 0}
+#app-update button{min-height:44px}
 </style>
 </head>
 <body><main>
 <header><strong>✦ لمّة لعب</strong><div class="header-actions"><a href="/" id="home-link" class="top-home" hidden>الرئيسية</a><button type="button" id="friends-button">الأصحاب</button><button type="button" id="account-button">دخول</button></div></header>
 <p id="connection-status" class="connection" role="status"></p>
 <p class="feedback-box" id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+<aside id="app-update" hidden aria-label="تحديث اللعبة">
+  <div role="status"><strong>تحديث جديد للعبة</strong><p id="app-update-message">اقفل اللعبة وافتحها تاني، أو اضغط «افتح النسخة الجديدة».</p></div>
+  <button type="button" class="primary" id="app-update-restart">افتح النسخة الجديدة</button>
+</aside>
 <div id="room-bar" hidden><details id="room-players"><summary id="room-players-title"><span aria-live="polite">اللاعبين في الأوضة</span></summary><div data-room-roster></div></details><button type="button" id="round-chat">الشات</button></div>
 <section id="screen" class="card"></section>
 <footer class="room-dock"><section id="room-voice" aria-label="صوت الأوضة" hidden>
@@ -808,6 +816,60 @@ const codeOnly=query.get('join')==='code';
 const embeddedCode=new URLSearchParams(location.hash.slice(1)).get('code');
 const linkCode=/^[a-f0-9]{12}$/i.test(embeddedCode??'')?embeddedCode:'';
 let invite=query.get('room')||'', state=null, key=null, polling=null, busy=false, rendered='', chatRendered=null;
+const appRevision='__APP_REVISION__';
+const updateRoomKey='lamma:update-room';
+const updateNotice=document.querySelector('#app-update');
+const updateMessage=document.querySelector('#app-update-message');
+const updateRestart=document.querySelector('#app-update-restart');
+let updateCheckPending=false;
+try{
+ const saved=JSON.parse(localStorage.getItem(updateRoomKey));
+ const roomUrl=new URL(location.href);
+ if(!invite&&!query.has('join')&&!linkCode&&/^[a-f0-9]{16}$/.test(saved?.room??'')&&
+    saved.until>Date.now()&&localStorage.getItem('eshara:'+saved.room)){
+   invite=saved.room;
+   roomUrl.searchParams.set('room',invite);
+ }
+ if(query.get('app')===appRevision)roomUrl.searchParams.delete('app');
+ if(roomUrl.href!==location.href)history.replaceState(null,'',roomUrl);
+ localStorage.removeItem(updateRoomKey);
+}catch{}
+function rememberUpdateRoom(){
+ try{
+   if(key&&invite)localStorage.setItem(updateRoomKey,JSON.stringify({room:invite,until:Date.now()+86400000}));
+   else localStorage.removeItem(updateRoomKey);
+ }catch{}
+}
+async function checkAppUpdate(){
+ if(document.hidden||updateCheckPending||document.documentElement.hasAttribute('data-local-offline'))return;
+ updateCheckPending=true;
+ try{
+   const url=new URL('./app-version.json',location.href);
+   url.searchParams.set('_',Date.now());
+   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout?.(8000)});
+   if(!response.ok)return;
+   const {revision}=await response.json();
+   if(!/^[a-f0-9]{24}$/.test(revision)||revision===appRevision)return;
+   updateRestart.dataset.revision=revision;
+   const message='اقفل اللعبة وافتحها تاني، أو اضغط «افتح النسخة الجديدة».';
+   const detail=state&&key?' هترجع لنفس الأوضة وتكمل من مكانها الحالي.':'';
+   if(updateMessage.textContent!==message+detail)updateMessage.textContent=message+detail;
+   updateNotice.hidden=false;
+   rememberUpdateRoom();
+ }catch{}finally{updateCheckPending=false;}
+}
+updateRestart.onclick=()=>{
+ if(busy){
+   updateMessage.textContent='استنى لحظة لحد ما الحركة تتحفظ، وبعدين اضغط تاني.';
+   return;
+ }
+ rememberUpdateRoom();
+ const target=new URL(location.href);
+ if(key&&invite)target.searchParams.set('room',invite);
+ target.searchParams.set('app',updateRestart.dataset.revision);
+ location.replace(target);
+};
+window.addEventListener('pagehide',()=>{if(!updateNotice.hidden)rememberUpdateRoom();});
 let ordering=[], orderingKey='';
 const chatbox=document.querySelector('#chatbox');
 const help=document.querySelector('#help');
@@ -3102,6 +3164,10 @@ document.querySelector('#chat').addEventListener('submit',async e=>{
 });
 registerNotifications();
 draw();
+void checkAppUpdate();
+setInterval(checkAppUpdate,60000);
+document.addEventListener('visibilitychange',checkAppUpdate);
+window.addEventListener('online',checkAppUpdate);
 function reconnecting(message=''){
  if(connectionNotice.textContent!==message)connectionNotice.textContent=message;
  const sheetConnection=openDialog?.querySelector('[data-sheet-connection]');

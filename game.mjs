@@ -667,7 +667,7 @@ const worker={
    if(request.method==='GET' && Object.hasOwn(ASSETS,path)){
      const [contentType,base64]=ASSETS[path];
      return new Response(Uint8Array.from(atob(base64),char=>char.charCodeAt(0)),{
-       headers:{'Content-Type':contentType,'Cache-Control':path==='/sw.js'||path.startsWith('/arcade')||path.startsWith('/offline/')?'no-cache':'public, max-age=3600'}
+       headers:{'Content-Type':contentType,'Cache-Control':path==='/app-version.json'||path==='/sw.js'||path.startsWith('/arcade')||path.startsWith('/offline/')?'no-cache':'public, max-age=3600'}
      });
    }
    if(path==='/push-key' && request.method==='GET')return json({key:canPush(env)?env.VAPID_PUBLIC_KEY:null});
