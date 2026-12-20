@@ -77,7 +77,7 @@ try {
   assert.equal(await password.inputValue(),'draft-password');
   assert.equal(await signupEmail.inputValue(),'signup-draft@example.com');
   await page.unroute(worker.href);
-  await signup.getByRole('heading').tap();
+  await signup.getByRole('heading',{level:2,name:'إنشاء حساب جديد',exact:true}).tap();
   assert.equal(await signup.isVisible(),true);
   const sheet=await signup.locator('.sheet-inner').boundingBox();
   assert.ok(sheet.y>12,'Visible area above sheet is tappable');
