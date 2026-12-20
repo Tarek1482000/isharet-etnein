@@ -118,22 +118,78 @@ function resetChallenge(r,id){
   r.challengeSeen=[...played.filter(previous=>previous!==id),id];
  }
  r.challengeChoice=null;
+ r.challengeCustom=null;
+ r.challengePenaltyDecision=null;
  r.challengeOutcome=null;
  r.challengePenalty=challengePenalties[between(0,challengePenalties.length-1)];
 }
 
+function challengeOptionWriter(r){
+ const {from,to}=r.challengePair;
+ const another=(from+1)%r.names.length;
+ return r.names.length===2?from:another===to?(another+1)%r.names.length:another;
+}
+
+function challengePenaltyOptions(r){
+ const start=Math.max(0,challengePenalties.indexOf(r.challengePenalty));
+ return [0,1,2].map(offset=>challengePenalties[(start+offset)%challengePenalties.length]);
+}
+
+function challengeText(value,max){
+ const text=typeof value==='string'?value.trim():'';
+ return text.length>0&&text.length<=max?text:null;
+}
+
 function challengeView(r,result,id){
+ const {from,to}=r.challengePair;
+ const draft=r.challengeCustom;
+ const card=draft?{prompt:draft.prompt,options:draft.options}:challengeCard(id);
+ const deciding=r.challengeOutcome==='passed'&&r.challengePenaltyDecision==null;
  return {...result,kind:'challenge',challenge:{
-  ...r.challengePair,...challengeCard(id),outcome:r.challengeOutcome,choice:r.challengeChoice??null,
-  ...(r.challengeOutcome==='passed'?{penalty:r.challengePenalty}:{})
+  from,to,...card,outcome:r.challengeOutcome,choice:r.challengeChoice??null,
+  ...(draft?{optionWriter:challengeOptionWriter(r),preparing:!draft.options}:{}),
+  ...(deciding?{penaltyWaiting:true}:{}),
+  ...(deciding&&result.i===from?{penaltyOptions:challengePenaltyOptions(r)}:{}),
+  ...(deciding&&result.i===to?{penaltyPending:true}:{}),
+  ...(result.i===to&&r.challengePenaltyDecision?.text?{penalty:r.challengePenaltyDecision.text}:{}),
+  ...(result.i===from&&r.challengePenaltyDecision?.text?{penaltySent:true}:{})
  }};
+}
+
+function updateChallengePenalty(r,i,b){
+ if(r.challengeOutcome!=='passed'||r.challengePenaltyDecision!=null)return false;
+ if(i!==r.challengePair.from&&!(i===0&&b.dismiss===true))return false;
+ if(b.dismiss===true){
+  r.challengePenaltyDecision={text:null};
+  return true;
+ }
+ const text=Number.isInteger(b.preset)?challengePenaltyOptions(r)[b.preset]:challengeText(b.text,140);
+ if(!text)return false;
+ r.challengePenaltyDecision={text};
+ return true;
 }
 
 function updateChallenge(r,i,b){
  const {from,to}=r.challengePair;
- const quick=r.order[r.round][1]>=quickChallengeStart;
+ if(b.action==='challenge-question'&&i===from&&!r.challengeCustom){
+  const prompt=challengeText(b.prompt,140);
+  if(!prompt)return false;
+  r.challengeCustom={prompt,options:null};
+  return true;
+ }
+ if(b.action==='challenge-options'&&r.challengeCustom&&!r.challengeCustom.options&&i===challengeOptionWriter(r)){
+  const first=challengeText(b.first,60),second=challengeText(b.second,60);
+  if(!first||!second||first.normalize('NFKC').toLowerCase()===second.normalize('NFKC').toLowerCase())return false;
+  r.challengeCustom.options=[first,second];
+  return true;
+ }
+ if(b.action==='challenge-use-ready'&&i===from&&r.challengeCustom&&!r.challengeCustom.options){
+  r.challengeCustom=null;
+  return true;
+ }
+ const quick=r.challengeCustom?Boolean(r.challengeCustom.options):r.order[r.round][1]>=quickChallengeStart;
  const choosing=b.action==='challenge-choice'&&quick&&[0,1].includes(b.choice);
- const complete=i===to&&(choosing||b.action==='challenge-done');
+ const complete=i===to&&(choosing||b.action==='challenge-done'&&!r.challengeCustom);
  const skip=(b.action==='challenge-skip'&&(i===from||i===to))||(b.action==='close'&&i===0);
  if(!complete&&!skip)return false;
  if(complete&&choosing)r.challengeChoice=b.choice;

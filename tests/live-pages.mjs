@@ -167,6 +167,17 @@ try {
   await host.getByRole('button',{name:'غيّر اللعبة',exact:true}).tap();
   const switcher=host.getByRole('dialog',{name:'غيّر اللعبة',exact:true});
   await switcher.locator('[data-home-mode="truth"]').waitFor();
+  const sheetLayout=await switcher.evaluate(dialog=>{
+    const body=dialog.querySelector('.change-game-scroll');
+    const head=dialog.querySelector('.sheet-head');
+    const footer=dialog.querySelector('.change-game-footer');
+    const top=head.getBoundingClientRect().top;
+    const bottom=footer.getBoundingClientRect().bottom;
+    body.scrollTop=body.scrollHeight;
+    return body.scrollTop>0&&head.getBoundingClientRect().top===top&&footer.getBoundingClientRect().bottom===bottom&&
+      head.getBoundingClientRect().bottom<=body.getBoundingClientRect().top;
+  });
+  assert.equal(sheetLayout,true,'Game picker scrolls between the fixed header and save action');
   await switcher.getByRole('button',{name:'الجديد',exact:true}).press('Enter');
   await switcher.locator('[data-home-mode="challenge"] .home-mode-new').waitFor();
   assert.equal(await switcher.locator('[data-home-mode]:visible').count(),1);
@@ -252,6 +263,16 @@ try {
   await guest.waitForFunction(()=>!voiceListening&&voiceOutput.gain.value===0);
   await host.locator('#voice-mic').press('Enter');
   await host.waitForFunction(()=>voiceMicTrack?.enabled);
+  await host.locator('#voice-mic[data-speaking]').waitFor();
+  await host.evaluate(()=>{
+    Object.defineProperty(voiceMicTrack,'muted',{configurable:true,value:true});
+    voiceMicTrack.dispatchEvent(new Event('mute'));
+  });
+  await host.locator('#voice-mic').getByText('متوقف مؤقتًا',{exact:true}).waitFor();
+  await host.evaluate(()=>{
+    delete voiceMicTrack.muted;
+    voiceMicTrack.dispatchEvent(new Event('unmute'));
+  });
   await guest.locator('#voice-talkers').getByText('QA host',{exact:true}).waitFor({timeout:20000});
   const setBackground=(page,hidden)=>page.evaluate(value=>{
     if(value)Object.defineProperty(document,'hidden',{configurable:true,value:true});
@@ -569,6 +590,7 @@ try {
   await asker.getByRole('heading',{name:'السؤال لصاحبك',exact:true}).waitFor();
   await responder.getByRole('heading',{name:'دورك تختار',exact:true}).waitFor();
   assert.equal(await asker.locator('[data-challenge-choice]').count(),0);
+  assert.equal(await asker.locator('.challenge-options-view li').count(),2);
   assert.equal(await responder.locator('[data-challenge-choice]').count(),2);
   for(const player of [asker,responder]){
     const controls=player.locator('.room-dock #room-voice');
@@ -586,11 +608,25 @@ try {
     await player.waitForFunction(()=>voiceRoom&&!voiceMicTrack);
     assert.equal(await controls.locator('#voice-speaker').getAttribute('aria-pressed'),'true');
   }
+  await asker.getByText('اسأل سؤال من عندك',{exact:true}).press('Enter');
+  await asker.locator('#challenge-question-text').fill('نعمل إيه الجمعة؟');
+  await asker.getByRole('button',{name:'ثبّت السؤال',exact:true}).press('Enter');
+  await asker.locator('#challenge-first').fill('نتمشى');
+  await asker.locator('#challenge-second').fill('نتفرج على فيلم');
+  await asker.getByRole('button',{name:'اعرض الاختيارات',exact:true}).press('Enter');
+  await responder.getByRole('button',{name:'نتمشى',exact:true}).waitFor();
+  await asker.locator('.challenge-options-view').getByText('نتمشى',{exact:true}).waitFor();
   await responder.getByRole('button',{name:'عدّي السؤال',exact:true}).press('Enter');
   for(const player of [asker,responder]){
     await player.getByText('التحدّي اتعدّى.',{exact:true}).waitFor();
-    await player.getByText(/جزاء خفيف/).waitFor();
   }
+  await asker.locator('[data-challenge-penalty]').first().waitFor();
+  assert.equal(await asker.locator('[data-challenge-penalty]').count(),3);
+  assert.equal(await responder.locator('[data-challenge-penalty]').count(),0);
+  await asker.locator('#challenge-penalty-text').fill('اعمل صوت قطة');
+  await asker.getByRole('button',{name:'ابعت العقاب',exact:true}).press('Enter');
+  await responder.getByText('اعمل صوت قطة',{exact:false}).waitFor();
+  assert.equal(await asker.getByText('اعمل صوت قطة',{exact:false}).count(),0);
   await roomRequest({action:'advance',id:challengeRoom.host.id,token:challengeRoom.host.token,round:0});
   const nextChallenge=(await roomRequest({action:'state',id:challengeRoom.host.id,token:challengeRoom.host.token})).state.challenge;
   const nextResponder=nextChallenge.to===to?responder:asker;
@@ -675,6 +711,31 @@ try {
   await artist.mouse.down();
   await artist.mouse.move(canvasBox.x+100,canvasBox.y+75,{steps:5});
   await artist.mouse.up();
+  const bounds=()=>artist.evaluate(()=>{
+    const {left,right,top,bottom}=sketchGeometry(sketchDraft.strokes[0]);
+    return {left,right,top,bottom};
+  });
+  const originalShape=await bounds();
+  const dragShape=async(tool,dx,dy)=>{
+    await artist.locator('[data-sketch-tool="'+tool+'"]').press('Enter');
+    await board.scrollIntoViewIfNeeded();
+    const box=await board.boundingBox();
+    const shape=await bounds();
+    const x=box.x+shape.right*box.width/255,y=box.y+shape.bottom*box.height/255;
+    await artist.mouse.move(x,y);
+    await artist.mouse.down();
+    await artist.mouse.move(x+dx,y+dy,{steps:4});
+    await artist.mouse.up();
+  };
+  await dragShape('move',18,12);
+  const moved=await bounds();
+  assert.ok(moved.left>originalShape.left&&moved.top>originalShape.top);
+  assert.equal(moved.right-moved.left,originalShape.right-originalShape.left);
+  await dragShape('stretch',20,15);
+  const stretched=await bounds();
+  assert.ok(stretched.right>moved.right&&stretched.bottom>moved.bottom);
+  await artist.getByRole('button',{name:'تراجع',exact:true}).press('Enter');
+  assert.deepEqual(await bounds(),moved);
   await publish.click();
   await publish.waitFor({state:'hidden'});
   await guesser.locator('#sketch-board').waitFor();

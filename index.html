@@ -308,6 +308,16 @@ form:not(:has([name=mode][value=surprise]:checked)) .activity-settings{display:n
 .challenge-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .challenge-choices button{min-height:54px;border-color:var(--mint);background:#214442;color:#e5fff8;touch-action:manipulation;overflow-wrap:anywhere}
 .challenge-pass{margin-block:4px 8px;min-height:44px;background:transparent}
+.challenge-options-view{list-style:none;padding:0}
+.challenge-options-view li{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow-wrap:anywhere}
+.challenge-options-view li[data-picked]{border-color:var(--mint);color:var(--mint);font-weight:750}
+.challenge-editor{margin-block:12px;overflow-wrap:anywhere}
+.challenge-penalty-options{display:grid;gap:8px;margin-block:8px 12px}
+#change-game-panel .sheet-inner{grid-template-rows:auto minmax(0,1fr);gap:0;padding:0;overflow:hidden}
+#change-game-panel .sheet-head{position:static;padding:12px 14px;border-bottom:1px solid var(--line)}
+#change-game-form{min-height:0;grid-template-rows:minmax(0,1fr) auto;gap:0}
+.change-game-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 14px}
+.change-game-footer{padding:8px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .challenge-card{margin-block:12px}
 .challenge-card p{margin:0;color:var(--ink)}
 .challenge-card small{display:block;margin-bottom:4px}
@@ -416,7 +426,8 @@ button[aria-busy=true]::after{content:'';display:inline-block;width:12px;height:
 #voice-controls button small{display:block;margin-top:2px;color:inherit;font-size:.71rem;font-weight:500}
 #voice-speaker[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 #voice-hold{touch-action:none;user-select:none;-webkit-touch-callout:none}
-#voice-mic[aria-pressed=true],#voice-hold[data-speaking]{color:#182326;background:var(--mint);border-color:var(--mint)}
+#voice-mic[data-speaking],#voice-hold[data-speaking]{color:#182326;background:var(--mint);border-color:var(--mint)}
+#voice-mic[aria-pressed=true]:not([data-speaking]){border-color:var(--gold);color:var(--gold)}
 .voice-toolbar{display:flex;align-items:center;gap:8px;min-width:0}
 #voice-inline-status{flex:1;margin:0;color:var(--muted);font-size:.75rem;line-height:1.25;overflow-wrap:anywhere}
 #voice-open{min-width:44px;padding-inline:6px;white-space:nowrap}
@@ -765,9 +776,10 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
 </div></dialog>
 <dialog id="change-game-panel" aria-labelledby="change-game-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="change-game-title">غيّر اللعبة</h2><button type="button" data-close>رجوع</button></div>
-  <p id="change-game-note"></p>
-  <form id="change-game-form"><div id="change-game-options"></div><button type="submit" class="primary">ثبّت اللعبة</button></form>
-  <p class="feedback-box" data-action-feedback role="status"></p>
+  <form id="change-game-form">
+    <div class="change-game-scroll"><p id="change-game-note"></p><div id="change-game-options"></div></div>
+    <div class="change-game-footer"><p class="feedback-box" data-action-feedback role="status"></p><button type="submit" class="primary">ثبّت اللعبة</button></div>
+  </form>
 </div></dialog>
 <dialog id="notifications" aria-labelledby="push-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="push-title">تنبيهات الأوضة</h2><button type="button" data-close>رجوع</button></div>
@@ -1192,7 +1204,8 @@ for(const dialog of document.querySelectorAll('dialog')){
  const connection=document.createElement('p');
  connection.dataset.sheetConnection='';
  connection.setAttribute('role','status');
- dialog.querySelector('.sheet-head').after(connection);
+ if(dialog.id==='change-game-panel')dialog.querySelector('.change-game-scroll').prepend(connection);
+ else dialog.querySelector('.sheet-head').after(connection);
  dialog.querySelector('[data-close]').onclick=()=>{
    if(dialog===accountPanel&&emailRequired())changeAccount({action:'logout'});
    else dismissSheet();
@@ -2323,6 +2336,7 @@ function openGameChange(opener){
  setFeedback(changeGamePanel.querySelector('[data-action-feedback]'),'');
  bindHomeEnhancements(changeGameForm);
  openSheet(changeGamePanel,opener);
+ changeGameForm.querySelector('.change-game-scroll').scrollTop=0;
 }
 changeGameForm.addEventListener('submit',async event=>{
  event.preventDefault();
@@ -2350,24 +2364,41 @@ function storyMarkup(s){
  return title+step+'<p class="clue">'+safe(s.previous)+'</p><p class="turn-banner story-twist">'+safe(s.twist)+'</p><form id="story-form"><label for="story-line">كمّل بجملة فيها كلمة «'+safe(s.keyword)+'»</label><textarea id="story-line" name="line" rows="3" maxlength="130" required></textarea><button class="primary">ضيف جملتك</button><button type="button" data-action="story-pass">عدّي دورك</button></form>';
 }
 function challengeMarkup(s){
- const {from,to,scene,prompt,outcome,penalty,options,choice}=s.challenge;
+ const {from,to,scene,prompt,outcome,penalty,options,choice,preparing,optionWriter,penaltyOptions,penaltyPending,penaltySent,penaltyWaiting}=s.challenge;
  const player=seat=>'<bdi>'+safe(s.names[seat])+'</bdi>';
  const pair='<dl class="challenge-pair"><div><dt>بيسأل</dt><dd>'+player(from)+'</dd></div>'+
    '<div><dt>بيجاوب</dt><dd>'+player(to)+'</dd></div></dl>';
- const card='<div class="clue challenge-card"><small>'+safe(scene)+'</small><p>'+safe(prompt)+'</p></div>';
+ const card='<div class="clue challenge-card">'+(scene?'<small>'+safe(scene)+'</small>':'')+'<p>'+safe(prompt)+'</p></div>';
+ const optionList=options?'<ul class="challenge-choices challenge-options-view" aria-label="اختيارات السؤال">'+options.map((option,index)=>
+   '<li'+(choice===index?' data-picked':'')+'>'+safe(option)+(choice===index?' ✓':'')+'</li>').join('')+'</ul>':'';
  if(s.phase==='reveal'){
-   return pair+card+'<p class="clue" role="status">'+(outcome==='done'?player(to)+(options?.[choice]?' اختار '+safe(options[choice])+'.':' نفّذ التحدّي.'):'التحدّي اتعدّى.')+'</p>'+
-     (penalty?'<p><strong>جزاء خفيف لـ '+player(to)+' لو حابب:</strong> '+safe(penalty)+'</p>':'');
+   let result='';
+   if(penaltyOptions){
+     result='<section class="challenge-editor"><h3>اختار عقاب لـ '+player(to)+'</h3><p>دوس على عقاب جاهز عشان تبعته له في الخاص.</p>'+
+       '<div class="challenge-penalty-options">'+penaltyOptions.map((option,index)=>'<button type="button" data-challenge-penalty="'+index+'">'+safe(option)+'</button>').join('')+'</div>'+
+       '<form id="challenge-penalty-form"><label for="challenge-penalty-text">أو اكتب عقاب من عندك</label><input id="challenge-penalty-text" name="text" dir="auto" maxlength="140" required><button class="primary">ابعت العقاب</button></form></section>';
+   }else if(penaltyPending)result='<p role="status">استنّى '+player(from)+' يختار العقاب.</p>';
+   else if(penalty)result='<p class="clue"><strong>العقاب اللي اتبعت لك</strong><br>'+safe(penalty)+'</p>';
+   else if(penaltySent)result='<p role="status">العقاب اتبعت في الخاص.</p>';
+   if(penaltyWaiting&&(s.i===from||s.i===0))result+='<button type="button" data-action="challenge-no-penalty">كمّل من غير عقاب</button>';
+   return pair+card+optionList+'<p class="clue" role="status">'+(outcome==='done'?player(to)+(options?.[choice]?' اختار '+safe(options[choice])+'.':' نفّذ التحدّي.'):'التحدّي اتعدّى.')+'</p>'+result;
  }
  const replying=s.i===to, asking=s.i===from;
+ if(preparing){
+   const editing=s.i===optionWriter;
+   const editor=editing?'<form id="challenge-options-form" class="challenge-editor"><label for="challenge-first">الإجابة الأولى</label><input id="challenge-first" name="first" dir="auto" maxlength="60" required><label for="challenge-second">الإجابة التانية</label><input id="challenge-second" name="second" dir="auto" maxlength="60" required><button class="primary">اعرض الاختيارات</button></form>':'';
+   return pair+card+'<h2>'+ (editing?'دورك تكتب الاختيارات':player(optionWriter)+' بيجهّز الاختيارات')+'</h2>'+editor+
+     (asking?'<button type="button" data-action="challenge-use-ready">ارجع للسؤال الجاهز</button>':'');
+ }
  const role=replying?(options?'دورك تختار':'دورك تجاوب'):asking?'دورك تسأل':'اتفرّج على الجولة';
  if(options){
   const heading=replying?role:asking?'السؤال لصاحبك':role;
   const steps=replying?'دوس على إجابة واحدة. اختيارك هيظهر للكل.':player(to)+' بيختار دلوقتي. النتيجة هتظهر هنا.';
   const picks=replying?'<div class="challenge-choices">'+options.map((option,index)=>
-    '<button type="button" data-challenge-choice="'+index+'">'+safe(option)+'</button>').join('')+'</div>':'';
+    '<button type="button" data-challenge-choice="'+index+'">'+safe(option)+'</button>').join('')+'</div>':optionList;
   const skip=replying||asking?'<button type="button" class="challenge-pass" data-action="challenge-skip">عدّي السؤال</button>':'';
-  return '<h2 class="challenge-role">'+heading+'</h2><p>'+steps+'</p>'+pair+card+picks+skip;
+  const custom=asking&&optionWriter===undefined?'<details class="round-tools"><summary>اسأل سؤال من عندك</summary><form id="challenge-question-form" class="challenge-editor"><label for="challenge-question-text">السؤال</label><input id="challenge-question-text" name="prompt" dir="auto" maxlength="140" required><button class="primary">ثبّت السؤال</button></form></details>':'';
+  return '<h2 class="challenge-role">'+heading+'</h2><p>'+steps+'</p>'+pair+card+picks+skip+custom;
  }
  const next=replying?'جاوب على السؤال بكلمة أو جملة. بعد ما ترد، دوس «خلصت».':
    asking?'اسأل '+player(to)+' السؤال اللي تحت، واستنّى الرد.':
@@ -2626,7 +2657,7 @@ function draw(){
        markup+=options(s);
      }
    }
-   if(reveal){
+   if(reveal&&!s.challenge?.penaltyWaiting){
      const label=s.round===s.total-1?'شوف نتيجة الماتش':'كمّل للجولة الجاية';
      markup+=roundReactions()+(s.kind==='challenge'&&s.i===0?'<button type="button" class="primary" data-action="advance">'+label+'</button>':ready('next',label,s));
    }
@@ -2959,6 +2990,9 @@ stickerPicker.addEventListener('click',async event=>{
 });
 screen.addEventListener('submit',e=>{
  e.preventDefault();const fields=new FormData(e.target);
+ if(e.target.id==='challenge-question-form'){run('challenge-question',{round:state.round,prompt:fields.get('prompt')});return;}
+ if(e.target.id==='challenge-options-form'){run('challenge-options',{round:state.round,first:fields.get('first'),second:fields.get('second')});return;}
+ if(e.target.id==='challenge-penalty-form'){run('challenge-penalty',{round:state.round,text:fields.get('text')});return;}
  if(bluffSubmit(e.target,fields))return;
  if(e.target.id==='rematch'){const settings=readGameSettings(fields);if(settings)run('again',settings);return;}
  if(e.target.id==='story-form'){
@@ -3013,6 +3047,8 @@ screen.addEventListener('click',async e=>{
  if(state?.kind==='sketch'&&handleSketchClick(b))return;
  if((state?.kind==='code'||state?.kind==='memory')&&handlePatternClick(b))return;
  if(b.hasAttribute('data-challenge-choice')){run('challenge-choice',{round:state.round,choice:Number(b.dataset.challengeChoice)});return;}
+ if(b.hasAttribute('data-challenge-penalty')){run('challenge-penalty',{round:state.round,preset:Number(b.dataset.challengePenalty)});return;}
+ if(b.dataset.action==='challenge-no-penalty'){run('challenge-penalty',{round:state.round,dismiss:true});return;}
  if(b.dataset.action==='challenge-chat'){openSheet(chatbox,b);return;}
  if(b.dataset.action==='invite-friends'){showFriends(b);return;}
  if(b.dataset.action==='change-game-panel'){openGameChange(b);return;}

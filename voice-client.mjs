@@ -26,7 +26,7 @@ function voiceStatusText(message=''){
  voiceStatusMessage=message;
  drawVoice();
 }
-function voiceMicActive(){return Boolean(voiceMicTrack?.enabled);}
+function voiceMicActive(){return Boolean(voiceMicTrack?.enabled&&!voiceMicTrack.muted&&voiceMicTrack.readyState==='live');}
 function drawVoice(){
  voiceBar.hidden=!state;
  voiceBar.toggleAttribute('data-joined',Boolean(voiceRoom));
@@ -34,13 +34,18 @@ function drawVoice(){
  voiceSpeaker.setAttribute('aria-pressed',String(voiceListening));
  voiceSpeaker.querySelector('small').textContent=voiceListening?'شغّالة':'مقفولة';
  voiceMic.setAttribute('aria-pressed',String(voiceLive));
- voiceMic.querySelector('small').textContent=voiceLive?(voiceMicActive()?'مفتوح':'بنفتح المايك…'):'مقفول';
- voiceHold.toggleAttribute('data-speaking',voiceHeld&&voiceMicActive());
+ const capturing=voiceMicActive();
+ const interrupted=(voiceLive||voiceHeld)&&Boolean(voiceMicTrack?.muted);
+ voiceMic.querySelector('small').textContent=voiceLive?(capturing?'مفتوح':interrupted?'متوقف مؤقتًا':'بنفتح المايك…'):'مقفول';
+ voiceMic.toggleAttribute('data-speaking',voiceLive&&capturing);
+ voiceHold.toggleAttribute('data-speaking',voiceHeld&&capturing);
  const total=[...voicePeers.values()].filter(peer=>peer.pc.connectionState==='connected').length;
  let text=voiceStatusMessage;
  if(!text){
   if(voiceJoining)text='بنوصل صوت الأوضة…';
   else if(!voiceRoom)text='الصوت بيوصل لما حد يدخل الأوضة.';
+  else if(interrupted)text='الجهاز وقّف التقاط المايك مؤقتًا.';
+  else if(capturing)text=total?'مايكك شغّال في الأوضة.':'مايكك شغّال. مستنيين الاتصال باللاعبين.';
   else if(voiceListening&&voiceContext?.state==='suspended')text='دوس على السماعة عشان تسمع.';
   else if(!voiceListening)text='السماعة مقفولة عندك.';
   else text=total?'الصوت متوصل مع '+digit(total)+' من اللاعبين.':'مستنيين اتصال صوت اللاعبين.';
@@ -159,6 +164,8 @@ async function enableVoiceMic(){
    track.enabled=false;
    voiceMicTrack=track;
    voiceMeter=voiceMeasure(track,false);
+   track.addEventListener('mute',drawVoice);
+   track.addEventListener('unmute',drawVoice);
    track.addEventListener('ended',()=>{
     if(voiceMicTrack!==track)return;
     voiceMeter?.source.disconnect();
@@ -404,6 +411,7 @@ function restoreRoomVoice(){
  setVoiceOutput();
  resumeVoiceOutput();
  scheduleVoiceSync(0);
+ drawVoice();
 }
 window.addEventListener('pagehide',event=>{
  if(!event.persisted)closeRoomVoice();

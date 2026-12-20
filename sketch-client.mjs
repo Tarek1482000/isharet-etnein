@@ -1,7 +1,7 @@
 const sketchColors=['#201836','#d23669','#236da7','#1c7b56','#d0770e'];
-const sketchTools={pen:'قلم',line:'خط',rectangle:'مستطيل',ellipse:'دايرة',eraser:'ممحاة'};
+const sketchTools={pen:'قلم',line:'خط',rectangle:'مستطيل',ellipse:'دايرة',eraser:'ممحاة',move:'حرّك',stretch:'مطّ'};
 const sketchSizes=[7,3,14];
-let sketchDraft={key:null,strokes:[],ink:0,tool:'pen',size:0};
+let sketchDraft={key:null,strokes:[],ink:0,tool:'pen',size:0,history:[],selected:-1};
 let sketchBoard=null;
 let editingSketchGuess=null;
 let sketchActivity=null;
@@ -55,7 +55,24 @@ function sketchMarkup(s){
  if(s.selected!==null&&!editing)return title+board+'<p class="clue">تخمينك <strong>'+safe(s.selected)+'</strong></p><button type="button" data-action="sketch-edit-guess">صحّح تخمينك</button>';
  return title+board+'<form id="sketch-guess"><label for="sketch-text">'+(editing?'عدّل تخمينك':'الرسمة دي بتقول إيه؟')+'</label><input id="sketch-text" name="guess" maxlength="90" placeholder="اكتب تخمينك" autocomplete="off" value="'+safe(editing?editingSketchGuess.previous:'')+'" required><button class="primary">'+(editing?'ابعت التصحيح':s.retryRequested?'ابعت تخمين جديد':'ابعت التخمين')+'</button>'+(editing?'<button type="button" data-action="sketch-cancel-edit">إلغاء التصحيح</button>':'')+'</form>';
 }
-function paintSketch(canvas,strokes,preview){
+function sketchGeometry(stroke){
+ const points=[];
+ for(let i=1;i<stroke.length;i+=4)points.push([parseInt(stroke.slice(i,i+2),16),parseInt(stroke.slice(i+2,i+4),16)]);
+ const xs=points.map(point=>point[0]),ys=points.map(point=>point[1]);
+ return {points,left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)};
+}
+function sketchHit(point,geometry,outline=false){
+ const [x,y]=point;
+ if(x<geometry.left-7||x>geometry.right+7||y<geometry.top-7||y>geometry.bottom+7)return false;
+ if(!outline)return true;
+ return geometry.points.some(([ax,ay],index)=>{
+   const [bx,by]=geometry.points[index+1]??[ax,ay];
+   const dx=bx-ax,dy=by-ay,length=dx*dx+dy*dy;
+   const along=length?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/length)):0;
+   return Math.hypot(x-ax-along*dx,y-ay-along*dy)<=7;
+ });
+}
+function paintSketch(canvas,strokes,preview,selected=-1){
  const ctx=canvas.getContext('2d');
  ctx.clearRect(0,0,canvas.width,canvas.height);
  ctx.lineCap=ctx.lineJoin='round';
@@ -74,6 +91,19 @@ function paintSketch(canvas,strokes,preview){
    ctx.stroke();
  }
  ctx.globalCompositeOperation='source-over';
+ if(selected>=0&&strokes[selected]){
+   const {left,top,right,bottom}=sketchGeometry(strokes[selected]);
+   const x=left*canvas.width/255,y=top*canvas.height/255;
+   const w=(right-left)*canvas.width/255,h=(bottom-top)*canvas.height/255;
+   ctx.save();
+   ctx.strokeStyle='#007c73';
+   ctx.lineWidth=2;
+   ctx.setLineDash([6,4]);
+   ctx.strokeRect(x-4,y-4,w+8,h+8);
+   ctx.fillStyle='#007c73';
+   ctx.fillRect(x+w-4,y+h-4,8,8);
+   ctx.restore();
+ }
 }
 function refreshSketchTools(){
  const strokes=sketchDraft.strokes;
@@ -83,7 +113,7 @@ function refreshSketchTools(){
  if(size)size.value=String(sketchDraft.size);
  const undo=screen.querySelector('[data-action="sketch-undo"]');
  const publish=screen.querySelector('[data-action="sketch-publish"]');
- if(undo)undo.disabled=!strokes.length;
+ if(undo)undo.disabled=!sketchDraft.history.length;
  if(publish)publish.disabled=!strokes.length;
 }
 function bindSketch(s){
@@ -93,7 +123,7 @@ function bindSketch(s){
  sketchBoard=canvas;
  if(s.art){paintSketch(canvas,s.art.split('.'));return;}
  const key=guessRoundKey(s);
- if(sketchDraft.key!==key){sketchDraft={key,strokes:[],ink:0,tool:'pen',size:0};}
+ if(sketchDraft.key!==key){sketchDraft={key,strokes:[],ink:0,tool:'pen',size:0,history:[],selected:-1};}
  const strokes=sketchDraft.strokes;
  let drag=null,frame=0;
  const sizeControl=screen.querySelector('#sketch-size');
@@ -104,6 +134,19 @@ function bindSketch(s){
    return [quantize((event.clientX-rect.left)/rect.width),quantize((event.clientY-rect.top)/rect.height)];
  };
  const encode=point=>point.map(value=>value.toString(16).padStart(2,'0')).join('');
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const transform=()=>{
+   const {geometry:{points,left,top,right,bottom},from,to,tool,code}=drag;
+   const dx=to[0]-from[0],dy=to[1]-from[1];
+   if(tool==='move'){
+     const shiftX=clamp(dx,-left,255-right),shiftY=clamp(dy,-top,255-bottom);
+     return code+points.map(([x,y])=>encode([x+shiftX,y+shiftY])).join('');
+   }
+   const width=right-left,height=bottom-top;
+   const scaleX=width?clamp(width+dx,Math.min(2,width),255-left)/width:1;
+   const scaleY=height?clamp(height+dy,Math.min(2,height),255-top)/height:1;
+   return code+points.map(([x,y])=>encode([Math.round(left+(x-left)*scaleX),Math.round(top+(y-top)*scaleY)])).join('');
+ };
  const preview=()=>{
    if(!drag)return null;
    if(drag.tool==='pen'||drag.tool==='eraser')return drag.stroke;
@@ -123,14 +166,13 @@ function bindSketch(s){
    if(frame)return;
    frame=requestAnimationFrame(()=>{
      frame=0;
-     if(canvas.isConnected)paintSketch(canvas,strokes,preview());
+     if(!canvas.isConnected)return;
+     if(drag?.geometry){
+       const draft=[...strokes];
+       draft[drag.index]=transform();
+       paintSketch(canvas,draft,null,drag.index);
+     }else paintSketch(canvas,strokes,preview(),sketchDraft.selected);
    });
- };
- const activity=()=>{
-   const now=Date.now();
-   if(now-sketchActivityAt<4000)return;
-   sketchActivityAt=now;
-   api('sketch-activity',{round:s.round,match:s.match}).catch(()=>{});
  };
  const move=event=>{
    if(drag?.id!==event.pointerId)return;
@@ -139,14 +181,29 @@ function bindSketch(s){
    if(encode(drag.to)===coded)return;
    drag.to=point;
    if((drag.tool==='pen'||drag.tool==='eraser')&&strokes.join('.').length+drag.stroke.length+5<=12288)drag.stroke+=coded;
-   noteSketchActivity('drawing');
+   noteSketchActivity(drag.geometry?'editing':'drawing');
    repaint();
  };
  canvas.onpointerdown=event=>{
-   if(drag||event.button!==0||strokes.length>=140||strokes.join('.').length+6>12288)return;
-   try{canvas.setPointerCapture(event.pointerId);}catch{}
+   if(drag||event.button!==0)return;
    const from=pointOf(event);
    const {tool,ink,size}=sketchDraft;
+   if(tool==='move'||tool==='stretch'){
+     const selected=sketchDraft.selected;
+     const find=outline=>strokes.findLastIndex(stroke=>stroke[0]!=='f'&&sketchHit(from,sketchGeometry(stroke),outline));
+     let index=tool==='stretch'&&strokes[selected]&&sketchHit(from,sketchGeometry(strokes[selected]))?selected:find(true);
+     if(index<0)index=find(false);
+     sketchDraft.selected=index;
+     repaint();
+     if(index<0)return;
+     const stroke=strokes[index];
+     try{canvas.setPointerCapture(event.pointerId);}catch{}
+     drag={id:event.pointerId,from,to:from,tool,index,code:stroke[0],geometry:sketchGeometry(stroke)};
+     return;
+   }
+   if(strokes.length>=140||strokes.join('.').length+6>12288)return;
+   sketchDraft.selected=-1;
+   try{canvas.setPointerCapture(event.pointerId);}catch{}
    const code=(tool==='eraser'?15:ink+size*5).toString(16);
    drag={id:event.pointerId,from,to:from,tool,code,stroke:code+encode(from)};
    noteSketchActivity('drawing');
@@ -156,9 +213,19 @@ function bindSketch(s){
  canvas.onpointerup=event=>{
    if(drag?.id!==event.pointerId)return;
    move(event);
-   const stroke=preview();
-   if(strokes.join('.').length+stroke.length+1<=12288)strokes.push(stroke);
-   else screen.querySelector('#sketch-status').textContent='الرسمة جاهزة للإرسال. لو عايز تغيّر حاجة اضغط تراجع.';
+   if(drag.geometry){
+     const stroke=transform(),previous=strokes[drag.index];
+     if(stroke!==previous){
+       sketchDraft.history.push({index:drag.index,previous});
+       strokes[drag.index]=stroke;
+     }
+   }else{
+     const stroke=preview();
+     if(strokes.join('.').length+stroke.length+1<=12288){
+       sketchDraft.history.push({index:strokes.length});
+       strokes.push(stroke);
+     }else screen.querySelector('#sketch-status').textContent='الرسمة جاهزة للإرسال. لو عايز تغيّر حاجة اضغط تراجع.';
+   }
    drag=null;
    refreshSketchTools();
    repaint();
@@ -168,12 +235,16 @@ function bindSketch(s){
    drag=null;
    repaint();
  };
- paintSketch(canvas,strokes);
+ paintSketch(canvas,strokes,null,sketchDraft.selected);
  refreshSketchTools();
 }
 function handleSketchClick(button){
  if(button.dataset.sketchTool){
    sketchDraft.tool=button.dataset.sketchTool;
+   const moving=sketchDraft.tool==='move',stretching=sketchDraft.tool==='stretch';
+   if(!moving&&!stretching)sketchDraft.selected=-1;
+   paintSketch(sketchBoard,sketchDraft.strokes,null,sketchDraft.selected);
+   screen.querySelector('#sketch-status').textContent=moving?'امسك أي شكل واسحبه.':stretching?'امسك شكل واسحب عشان تغيّر عرضه وطوله.':'';
    refreshSketchTools();
    return true;
  }
@@ -195,7 +266,11 @@ function handleSketchClick(button){
    return true;
  }
  if(button.dataset.action==='sketch-undo'){
-   sketchDraft.strokes.pop();
+   const action=sketchDraft.history.pop();
+   if(!action)return true;
+   if(action.previous)sketchDraft.strokes[action.index]=action.previous;
+   else sketchDraft.strokes.splice(action.index,1);
+   sketchDraft.selected=-1;
    noteSketchActivity('editing');
    paintSketch(sketchBoard,sketchDraft.strokes);
    screen.querySelector('#sketch-status').textContent='';

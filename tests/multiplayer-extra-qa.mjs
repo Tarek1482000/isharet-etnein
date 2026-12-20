@@ -250,7 +250,16 @@ test('A 12-player challenge rotates both roles fairly and keeps prompts fresh on
   if(round===0){
    skippedPlayer=to;
    assert.equal(result.challenge.outcome,'passed');
-   assert.ok(result.challenge.penalty);
+   assert.equal(result.challenge.penaltyPending,true);
+   assert.equal(result.challenge.penalty,undefined);
+   const chooser=await room.act(from,'state');
+   assert.equal(chooser.challenge.penaltyOptions.length,3);
+   await room.act(spectator,'challenge-penalty',{round,preset:0},409);
+   const sent=await room.act(from,'challenge-penalty',{round,preset:0});
+   assert.equal(sent.challenge.penaltySent,true);
+   assert.equal(sent.challenge.penalty,undefined);
+   assert.equal((await room.act(to,'state')).challenge.penalty,chooser.challenge.penaltyOptions[0]);
+   assert.equal((await room.act(spectator,'state')).challenge.penalty,undefined);
   }else{
    assert.equal(result.challenge.outcome,'done');
    assert.equal(result.challenge.choice,1);
@@ -282,4 +291,26 @@ test('Two players can take turns and the host can skip a stuck round without ass
  assert.equal(second.challenge.to,first.challenge.from);
  const done=await room.act(second.challenge.to,'challenge-done',{round:1,match:second.match});
  assert.equal(done.challenge.outcome,'done');
+});
+
+test('A third player writes both options and only the responder can choose',async()=>{
+ const room=await roomFor(3,'challenge');
+ const initial=await room.start();
+ const {from,to}=initial.challenge;
+ const author=initial.names.findIndex((_,seat)=>seat!==from&&seat!==to);
+ const fields={round:0,prompt:'نروح فين؟'};
+ await room.act(to,'challenge-question',fields,409);
+ const question=await room.act(from,'challenge-question',fields);
+ assert.equal(question.challenge.optionWriter,author);
+ assert.equal(question.challenge.preparing,true);
+ const options={round:0,first:'البحر',second:'الحديقة'};
+ await room.act(to,'challenge-options',options,409);
+ await room.act(author,'challenge-options',{...options,second:options.first},409);
+ await room.act(author,'challenge-options',options);
+ for(const seat of [from,to,author]){
+  const state=await room.act(seat,'state');
+  assert.deepEqual(state.challenge.options,['البحر','الحديقة']);
+ }
+ const chosen=await room.act(to,'challenge-choice',{round:0,choice:1});
+ assert.equal(chosen.challenge.choice,1);
 });

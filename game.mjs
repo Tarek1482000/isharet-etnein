@@ -591,12 +591,15 @@ function update(r,i,b,now,web) {
    return true;
  }
  if(b.round!==r.round) return false;
+ const challengeReveal=r.phase==='reveal'&&cardAt(r,r.round)[0]==='challenge';
+ if(challengeReveal&&b.action==='challenge-penalty')return updateChallengePenalty(r,i,b);
  if(b.action==='round-react'&&r.phase==='reveal'&&roundReactionKeys.includes(b.reaction)){
    r.roundReactions??=r.names.map(()=>null);
    r.roundReactions[i]=r.roundReactions[i]===b.reaction?null:b.reaction;
    return true;
  }
  if((b.action==='next'||(b.action==='advance'&&i===0)) && r.phase==='reveal'){
+   if(challengeReveal&&r.challengeOutcome==='passed'&&r.challengePenaltyDecision==null)return false;
    r.ready[i]=true;
    if(b.action==='advance'||r.ready.every(Boolean)){
      if(cardAt(r,r.round)[0]==='code')r.codeNext=((r.codeNext??roleTurns(r,'code'))+Math.max(1,r.guesses.length))%r.names.length;
@@ -847,6 +850,9 @@ const worker={
        if(!deleted)return json({error:'تقدر تحذف رسالة بعتها بنفسك ولسه موجودة.'},404);
        r.chat=r.chat.filter(entry=>entry.id!==deleted.id);
      }else if(!update(r,i,action,now,web)){
+       if(b.action==='challenge-options')return json({error:'اكتب اختيارين مختلفين لو الدور عليك.'},409);
+       if(b.action==='challenge-question')return json({error:'اكتب السؤال وإبعته وإنت اللي عليك السؤال في الجولة دي.'},409);
+       if(b.action==='challenge-penalty')return json({error:'العقاب يتبعت مرة واحدة بعد ما اللاعب يعدّي السؤال.'},409);
        if(['sketch-correct','sketch-retry'].includes(b.action)||(b.action==='sketch-pick'&&b.previous!==undefined)){
          return json({error:'التخمين أو الجولة اتغيّروا. استنى التحديث وجرّب تاني.'},409);
        }
