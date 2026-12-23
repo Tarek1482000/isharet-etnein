@@ -3,8 +3,6 @@ const voiceBar=document.querySelector('#room-voice');
 const voiceOpen=document.querySelector('#voice-open');
 const voiceSpeaker=document.querySelector('#voice-speaker');
 const voiceInlineStatus=document.querySelector('#voice-inline-status');
-const voiceNotificationButton=document.querySelector('#voice-notification-enable');
-const voiceNotificationStatus=document.querySelector('#voice-notification-status');
 const roomDock=document.querySelector('.room-dock');
 const voiceMic=document.querySelector('#voice-mic');
 const voiceHold=document.querySelector('#voice-hold');
@@ -18,7 +16,6 @@ let voiceTimer=0,voiceMonitor=0,voiceSynching=false,voiceJoining=false,voiceLive
 let voiceMemberKey='',voiceStatusMessage='',voiceSettingsKey='',voiceNextAttempt=0;
 let voiceListening=true;
 const voicePeers=new Map();
-let backgroundMicNotice=null;
 const dockSize=new ResizeObserver(([entry])=>{
  const height=entry.borderBoxSize?.[0]?.blockSize??roomDock.getBoundingClientRect().height;
  document.documentElement.style.setProperty('--room-dock-height',Math.ceil(height)+'px');
@@ -58,19 +55,24 @@ function drawVoice(){
  }
 }
 function setVoiceOutput(){
- const volume=voiceListening?Number(voiceVolume.value)/100:0;
- // Let the media element play the remote track when a browser pauses Web Audio in the background.
- const useMedia=document.hidden||voiceContext?.state==='interrupted';
- if(voiceOutput)voiceOutput.gain.value=useMedia?0:volume;
+ const volume=voiceListening&&!document.hidden?Number(voiceVolume.value)/100:0;
+ if(voiceOutput)voiceOutput.gain.value=volume;
  for(const {audio} of voicePeers.values()){
   if(!audio)continue;
   audio.volume=volume;
-  audio.muted=!useMedia||volume===0;
-  if(!audio.muted&&audio.paused)audio.play().catch(()=>{});
+  audio.muted=true;
+  if(!volume)audio.pause();
+  else if(audio.paused)audio.play().catch(()=>{});
  }
 }
 function resumeVoiceOutput(){
- if(['suspended','interrupted'].includes(voiceContext?.state))voiceContext.resume().catch(()=>{});
+ if(!document.hidden&&(voiceListening||voiceLive||voiceHeld)&&['suspended','interrupted'].includes(voiceContext?.state))voiceContext.resume().catch(()=>{});
+}
+function updateDeviceAudioSession(){
+ const session=navigator.audioSession;
+ if(!session)return;
+ const type=!document.hidden&&voiceRoom&&(voiceLive||voiceHeld)?'play-and-record':'ambient';
+ try{if(session.type!==type)session.type=type;}catch{}
 }
 function disposeVoicePeer(peer){
  peer.pc.close();
@@ -80,8 +82,19 @@ function disposeVoicePeer(peer){
  voicePeers.delete(peer.seat);
 }
 function resetVoiceMic(){
- if(voiceMicTrack)voiceMicTrack.enabled=voiceLive||voiceHeld;
+ if(!voiceLive&&!voiceHeld)stopVoiceCapture();
+ updateDeviceAudioSession();
  drawVoice();
+}
+function stopVoiceCapture(){
+ const track=voiceMicTrack;
+ voiceMicTrack=null;
+ track?.stop();
+ voiceMeter?.source.disconnect();
+ voiceMeter?.analyser.disconnect();
+ voiceMeter?.output.disconnect();
+ voiceMeter=null;
+ if(track)for(const {sender} of voicePeers.values())sender?.replaceTrack(null).catch(()=>{});
 }
 function releaseVoiceHold(){
  voicePointer=null;
@@ -89,17 +102,15 @@ function releaseVoiceHold(){
  resetVoiceMic();
 }
 function closeRoomVoice(tellServer=true){
- clearBackgroundMicNotice();
  const leaving=voiceRoom;
  voiceRoom=null;
  clearTimeout(voiceTimer);
  clearInterval(voiceMonitor);
  for(const peer of voicePeers.values())disposeVoicePeer(peer);
- voiceMicTrack?.stop();
- voiceMicTrack=null;
- voiceMeter=null;
+ stopVoiceCapture();
  voiceMicRequest=null;
  voiceLive=voiceHeld=false;
+ updateDeviceAudioSession();
  voicePointer=null;
  voiceMemberKey='';
  voiceStatusMessage='';
@@ -127,7 +138,6 @@ function voiceMeasure(track,remote){
  if(audio){
   audio.muted=true;
   audio.srcObject=stream;
-  audio.play().catch(()=>{});
  }
  const analyser=voiceContext.createAnalyser();
  analyser.fftSize=512;
@@ -135,7 +145,7 @@ function voiceMeasure(track,remote){
  if(!remote){output.gain.value=0;output.connect(voiceContext.destination);}
  source.connect(analyser);
  analyser.connect(output);
- return {source,analyser,audio,samples:new Float32Array(analyser.fftSize),until:0};
+ return {source,analyser,audio,...(!remote?{output}:{}),samples:new Float32Array(analyser.fftSize),until:0};
 }
 function voiceIsSpeaking(meter,now){
  if(!meter?.analyser)return false;
@@ -165,23 +175,21 @@ async function enableVoiceMic(){
    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
    const track=stream.getAudioTracks()[0];
    if(!track)return false;
-   if(voiceRoom!==room){track.stop();return false;}
-   track.enabled=false;
+   if(voiceRoom!==room||document.hidden||!(voiceLive||voiceHeld)){track.stop();return false;}
    voiceMicTrack=track;
    voiceMeter=voiceMeasure(track,false);
    track.addEventListener('mute',drawVoice);
    track.addEventListener('unmute',drawVoice);
    track.addEventListener('ended',()=>{
     if(voiceMicTrack!==track)return;
-    voiceMeter?.source.disconnect();
-    voiceMeter?.analyser.disconnect();
-    voiceMeter=null;voiceMicTrack=null;voiceLive=false;releaseVoiceHold();
+    voiceLive=false;releaseVoiceHold();
     voiceStatusText('الميكروفون اتفصل. افتحه تاني لما يكون متاح.');
    });
    await Promise.allSettled([...voicePeers.values()].map(peer=>peer.sender?.replaceTrack(track)));
    return true;
   }catch(error){
-   if(voiceRoom!==room)return false;
+   if(voiceRoom!==room||document.hidden||!(voiceLive||voiceHeld))return false;
+   stopVoiceCapture();
    const message=error.name==='NotAllowedError'?'المتصفح مانع الميكروفون. اسمح بيه من إعدادات الموقع.':error.name==='NotFoundError'?'المتصفح مش لاقي ميكروفون متوصل.':error.name==='NotReadableError'?'الميكروفون مش متاح دلوقتي. اقفل التطبيق اللي بيستخدمه وجرّب تاني.':userFacingError(error,'جرّب تفتح الميكروفون تاني.');
    voiceStatusText(message);
    showError(message);
@@ -324,47 +332,10 @@ function updateRoomVoiceView(room){
 }
 voiceOpen.onclick=()=>{
  resumeVoiceOutput();
- updateVoiceNotificationSetting();
  openSheet(voicePanel,voiceOpen);
 };
-function updateVoiceNotificationSetting(){
- const permission=window.Notification?.permission;
- voiceNotificationButton.hidden=permission!=='default'||!navigator.serviceWorker;
- voiceNotificationStatus.textContent=permission==='granted'?'لو خرجت والمايك مفتوح، هيوصلك تنبيه يرجّعك لنفس الأوضة.':
-   permission==='denied'?'لو عايز تنبيه المايك، اسمح بالإشعارات من إعدادات الجهاز.':
-   'على الآيفون، افتح لمّة لعب من أيقونتها على الشاشة الرئيسية عشان تقدر تفعّل التنبيه.';
-}
-voiceNotificationButton.onclick=async()=>{
- try{await window.Notification.requestPermission();}catch{}
- updateVoiceNotificationSetting();
-};
-function showBackgroundMicNotice(){
- if(backgroundMicNotice||!document.hidden||!voiceRoom||!voiceLive||!voiceMicActive()||
-   window.Notification?.permission!=='granted'||!navigator.serviceWorker)return;
- const room=voiceRoom.id,tag='lamma-mic-'+crypto.randomUUID();
- const notice={tag,shown:null};
- backgroundMicNotice=notice;
- notice.shown=(async()=>{
-   const registration=await navigator.serviceWorker.getRegistration();
-   if(backgroundMicNotice!==notice||!registration?.active)return null;
-   await registration.showNotification('المايك كان مفتوح وقت ما خرجت',{
-     body:'اضغط عشان ترجع لأوضة لمّة لعب وتراجع المايك.',
-     icon:'/icons/192.png',tag,data:{room}
-   });
-   return registration;
- })().catch(()=>null);
-}
-function clearBackgroundMicNotice(){
- const notice=backgroundMicNotice;
- backgroundMicNotice=null;
- if(!notice)return;
- notice.shown.then(async registration=>{
-   if(!registration)return;
-   for(const notification of await registration.getNotifications({tag:notice.tag}))notification.close();
- }).catch(()=>{});
-}
 async function joinRoomVoice(){
- if(voiceRoom||voiceJoining||!state)return;
+ if(voiceRoom||voiceJoining||!state||document.hidden)return;
  voiceNextAttempt=Date.now()+15000;
  if(!voiceAudioClass||!window.RTCPeerConnection||!window.isSecureContext){
   voiceStatusText('الصوت المباشر محتاج متصفح بيدعم الصوت وصفحة HTTPS.');
@@ -409,23 +380,27 @@ for(const type of ['pointerup','keydown','click']){
  },true);
 }
 async function toggleRoomMic(){
- if(!voiceRoom)return;
+ if(!voiceRoom||document.hidden)return;
+ const room=voiceRoom;
  voiceLive=!voiceLive;
- if(!voiceLive)clearBackgroundMicNotice();
  if(voiceLive)voiceStatusMessage='';
  resumeVoiceOutput();
  resetVoiceMic();
- if(voiceLive&&!(await enableVoiceMic()))voiceLive=false;
+ if(voiceLive&&!(await enableVoiceMic())&&voiceRoom===room)voiceLive=false;
+ if(voiceRoom!==room)return;
  resetVoiceMic();
 }
 voiceMic.onclick=toggleRoomMic;
 async function startVoiceHold(){
- if(!voiceRoom||voiceHeld)return;
+ if(!voiceRoom||voiceHeld||document.hidden)return;
+ const room=voiceRoom;
  voiceHeld=true;
  voiceStatusMessage='';
  resumeVoiceOutput();
  resetVoiceMic();
- if(!(await enableVoiceMic()))releaseVoiceHold();
+ const captured=await enableVoiceMic();
+ if(voiceRoom!==room)return;
+ if(!captured)releaseVoiceHold();
  else resetVoiceMic();
 }
 voiceHold.addEventListener('pointerdown',event=>{
@@ -451,21 +426,28 @@ voiceHold.addEventListener('keyup',event=>{
 voiceHold.addEventListener('blur',releaseVoiceHold);
 window.addEventListener('blur',releaseVoiceHold);
 function restoreRoomVoice(){
- clearBackgroundMicNotice();
+ updateDeviceAudioSession();
  setVoiceOutput();
  resumeVoiceOutput();
  scheduleVoiceSync(0);
  drawVoice();
 }
+function suspendGameAudio(){
+ voiceLive=false;
+ releaseVoiceHold();
+ if(voiceOutput)voiceOutput.gain.value=0;
+ for(const {audio} of voicePeers.values())audio?.pause();
+ voiceContext?.suspend().catch(()=>{});
+ audioContext?.suspend().catch(()=>{});
+ media?.pause();
+}
 window.addEventListener('pagehide',event=>{
+ suspendGameAudio();
  if(!event.persisted)closeRoomVoice();
- else releaseVoiceHold();
 });
 window.addEventListener('pageshow',event=>{if(event.persisted)restoreRoomVoice();});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){
-  releaseVoiceHold();
-  setVoiceOutput();
-  showBackgroundMicNotice();
- }else restoreRoomVoice();
+ if(document.hidden)suspendGameAudio();
+ else restoreRoomVoice();
 });
+updateDeviceAudioSession();

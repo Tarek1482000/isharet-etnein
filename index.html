@@ -775,8 +775,7 @@ select:focus-visible,textarea:focus-visible,dialog button:focus-visible{outline:
   <p>السماعة بتستقبل كلام اللي فاتح المايك. غيّر مستوى الصوت على جهازك.</p>
   <label for="voice-volume">صوت كلام اللاعبين</label>
   <input id="voice-volume" type="range" min="0" max="100" step="5" value="80">
-  <button type="button" id="voice-notification-enable">فعّل تنبيه المايك في الخلفية</button>
-  <p id="voice-notification-status" role="status"></p>
+  <p class="field-hint">لما تخرج من اللعبة، صوت الأوضة والمايك بيقفوا. السماعة بترجع لما تفتح اللعبة، والمايك تفتحه بإيدك.</p>
 </div></dialog>
 <dialog id="sound" aria-labelledby="sound-title"><div class="sheet-inner">
   <div class="sheet-head"><h2 id="sound-title">الصوت على جهازك</h2><button type="button" data-close>رجوع</button></div>
@@ -2142,7 +2141,7 @@ try{
  if(saved&&typeof saved.muted==='boolean')audioMuted=saved.muted;
 }catch{}
 function activateAudio(){
- if(audioMuted||audioVolume===0)return;
+ if(document.hidden||audioMuted||audioVolume===0)return;
  const Context=window.AudioContext||window.webkitAudioContext;
  if(!Context)return;
  try{

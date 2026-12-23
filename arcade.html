@@ -494,7 +494,11 @@ $('demo-autoplay').onclick=()=>{
 $('demo-close').onclick=()=>closeArcadeGuide(true);
 demoMotion.addEventListener?.('change',()=>{if(demoMotion.matches)setDemoPlayback(false);});
 function soundLabel(){$('sound').textContent=soundOn?'الصوت: شغال':'الصوت: مقفول';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'كتم صوت الأركيد':'تشغيل صوت الأركيد');}soundLabel();
-function unlockAudio(){if(!soundOn)return;try{const Type=window.AudioContext||window.webkitAudioContext;if(Type){audio??=new Type();if(audio.state==='suspended')audio.resume().catch(()=>{});}}catch{}}
+function unlockAudio(){
+ if(!soundOn||document.hidden)return;
+ try{if(navigator.audioSession)navigator.audioSession.type='ambient';}catch{}
+ try{const Type=window.AudioContext||window.webkitAudioContext;if(Type){audio??=new Type();if(audio.state==='suspended')audio.resume().catch(()=>{});}}catch{}
+}
 function beep(frequency=520,duration=.1){
  if(!soundOn||!audio||audio.state!=='running')return;
  try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(frequency,t);g.gain.setValueAtTime(.075,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration);}catch{}
@@ -1044,9 +1048,13 @@ function onKey(e,down){
 }
 window.addEventListener('keydown',e=>onKey(e,true));window.addEventListener('keyup',e=>onKey(e,false));
 window.addEventListener('blur',resetControls);
-window.addEventListener('pagehide',resetControls);
+window.addEventListener('pagehide',()=>{
+ resetControls();
+ audio?.suspend().catch(()=>{});
+});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)return;
+ audio?.suspend().catch(()=>{});
  resetControls();
  if(isTimed(mode)&&!paused&&!s?.done)togglePause(true);
 });

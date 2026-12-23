@@ -148,7 +148,7 @@ try {
   await page.goBack({waitUntil: 'domcontentloaded'});
 
   const host = await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
-  await host.context().grantPermissions(['microphone','notifications'],{origin:base.origin});
+  await host.context().grantPermissions(['microphone'],{origin:base.origin});
   const guestContext=await browser.newContext({viewport:{width:320,height:720},isMobile:true,hasTouch:true});
   const guest=await guestContext.newPage();
   await host.goto(base.href, {waitUntil:'domcontentloaded'});
@@ -282,35 +282,32 @@ try {
     document.dispatchEvent(new Event('visibilitychange'));
   },hidden);
   await host.bringToFront();
-  await host.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await host.waitForFunction(()=>voiceLive&&voiceMicActive());
+  const captured=await host.evaluateHandle(()=>voiceMicTrack);
   await setBackground(host,true);
-  await host.waitForFunction(()=>voiceRoom&&voiceLive&&voiceMicTrack?.enabled);
-  await host.waitForFunction(async()=>{
-    const registration=await navigator.serviceWorker.getRegistration();
-    return (await registration.getNotifications()).some(notification=>
-      notification.tag.startsWith('lamma-mic-')&&notification.data?.room===voiceRoom.id);
-  });
+  await host.waitForFunction(track=>voiceRoom&&!voiceLive&&!voiceMicTrack&&track.readyState==='ended'&&voiceContext.state==='suspended',captured);
+  await captured.dispose();
   await setBackground(host,false);
-  await host.waitForFunction(async()=>{
-    const registration=await navigator.serviceWorker.getRegistration();
-    return !(await registration.getNotifications()).some(notification=>notification.tag.startsWith('lamma-mic-'));
-  });
+  await host.waitForFunction(()=>voiceRoom&&!voiceLive&&!voiceMicTrack);
   await setBackground(guest,true);
   await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
   await setBackground(guest,false);
   await guest.locator('#voice-speaker').press('Enter');
   await setBackground(guest,true);
-  await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].some(peer=>peer.audio&&!peer.audio.muted));
+  await guest.waitForFunction(()=>voiceOutput.gain.value===0&&[...voicePeers.values()].every(peer=>peer.audio?.paused)&&voiceContext.state==='suspended');
   await setBackground(guest,false);
   await guest.waitForFunction(()=>voiceOutput.gain.value>0&&[...voicePeers.values()].every(peer=>peer.audio?.muted));
   await host.locator('#voice-mic').press('Enter');
-  await host.waitForFunction(()=>voiceMicTrack&&!voiceMicTrack.enabled);
+  await host.waitForFunction(()=>voiceMicTrack?.enabled);
+  const reopenedMic=await host.evaluateHandle(()=>voiceMicTrack);
+  await host.locator('#voice-mic').press('Enter');
+  await host.waitForFunction(track=>!voiceMicTrack&&track.readyState==='ended',reopenedMic);
+  await reopenedMic.dispose();
   await host.locator('#voice-hold').focus();
   await host.keyboard.down('Space');
   await host.waitForFunction(()=>voiceMicTrack?.enabled&&voiceHeld);
   await host.keyboard.up('Space');
-  await host.waitForFunction(()=>!voiceMicTrack.enabled&&!voiceHeld);
+  await host.waitForFunction(()=>!voiceMicTrack&&!voiceHeld);
   await host.locator('#round-chat').tap();
   await host.locator('#chat-mention').press('Enter');
   await host.getByRole('button',{name:'منشن خاص لـ QA guest',exact:true}).press('Enter');
